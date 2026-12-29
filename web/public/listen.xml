@@ -1,170 +1,214 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
-    <title>Discover Canada: the citizenship test book</title>
+    <title>Discover Canada: Citizenship Test Audio Book</title>
     <link>https://fyodoriv.github.io/paperbeaver/</link>
     <atom:link href="https://fyodoriv.github.io/paperbeaver/listen.xml" rel="self" type="application/rss+xml"/>
     <language>en-ca</language>
-    <description>The official study guide for the Canadian citizenship test, read aloud, one chapter per episode. The audio plays from canada.ca. It is from 2017 or earlier, so names of office holders are out of date. This feed is made by paperbeaver, not by the Government of Canada.</description>
+    <description>The official study guide for the Canadian citizenship test, read aloud, one chapter per episode. The recordings are from 2017 or earlier, so some names and rules are out of date. Practice for free, with today's facts: https://fyodoriv.github.io/paperbeaver/ This feed is made by paperbeaver, a free practice app. It is not from the Government of Canada.</description>
+    <content:encoded><![CDATA[<p>The official study guide for the Canadian citizenship test, read aloud, one chapter per episode.</p><p>The recordings are from 2017 or earlier, so some names and rules are out of date.</p><ul><li><a href="https://fyodoriv.github.io/paperbeaver/">Practice questions and mock tests, free</a></li><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html">The official audio page</a></li><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online.html">Read the guide online</a></li></ul><p>This feed is made by paperbeaver, a free practice app. It is not from the Government of Canada.</p>]]></content:encoded>
     <copyright>Audio: Immigration, Refugees and Citizenship Canada</copyright>
-    <itunes:author>Audio by Immigration, Refugees and Citizenship Canada</itunes:author>
-    <itunes:image href="https://fyodoriv.github.io/paperbeaver/icon-maskable.png"/>
-    <itunes:category text="Education"/>
+    <itunes:author>Audio: Immigration, Refugees and Citizenship Canada. Feed: paperbeaver</itunes:author>
+    <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/cover.jpg"/>
+    <image><url>https://fyodoriv.github.io/paperbeaver/art/cover.jpg</url><title>Discover Canada: Citizenship Test Audio Book</title><link>https://fyodoriv.github.io/paperbeaver/</link></image>
+    <itunes:category text="Education"><itunes:category text="Courses"/></itunes:category>
     <itunes:explicit>false</itunes:explicit>
     <itunes:type>serial</itunes:type>
     <itunes:block>Yes</itunes:block>
     <item>
       <title>The Oath of Citizenship</title>
+      <itunes:title>The Oath of Citizenship</itunes:title>
       <itunes:episode>1</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>110</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/02.jpg"/>
       <guid isPermaLink="false">discover-canada-02</guid>
       <pubDate>Wed, 08 Nov 2017 12:00:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 1 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/oath-citizenship.html</link>
+      <description>The promise that every new citizen makes at the ceremony, in English and French, and what it means. Newer than the recording: This recording is older than today’s oath. The current words name King Charles the Third and the rights of Indigenous peoples. Learn them from the official page. Read by Robert-Douglas Watt.</description>
+      <content:encoded><![CDATA[<p>The promise that every new citizen makes at the ceremony, in English and French, and what it means.</p><p><b>Newer than the recording:</b> This recording is older than today’s oath. The current words name King Charles the Third and the rights of Indigenous peoples. Learn them from the official page.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/oath-citizenship.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Robert-Douglas Watt. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/02-the-oath-of-citizenship.mp3" length="2647607" type="audio/mpeg"/>
     </item>
     <item>
       <title>Message to Our Readers</title>
+      <itunes:title>Message to Our Readers</itunes:title>
       <itunes:episode>2</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>147</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/03.jpg"/>
       <guid isPermaLink="false">discover-canada-03</guid>
       <pubDate>Wed, 08 Nov 2017 12:01:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 2 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/message-readers.html</link>
+      <description>What the guide is for, and what Canada asks of new citizens. Newer than the recording: The rules changed after this recording: today the test is for people aged 18 to 54. Read by Robert-Douglas Watt.</description>
+      <content:encoded><![CDATA[<p>What the guide is for, and what Canada asks of new citizens.</p><p><b>Newer than the recording:</b> The rules changed after this recording: today the test is for people aged 18 to 54.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/message-readers.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Robert-Douglas Watt. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/03-message-to-our-readers.mp3" length="3537877" type="audio/mpeg"/>
     </item>
     <item>
       <title>Applying for Citizenship</title>
+      <itunes:title>Applying for Citizenship</itunes:title>
       <itunes:episode>3</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>189</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/04.jpg"/>
       <guid isPermaLink="false">discover-canada-04</guid>
       <pubDate>Wed, 08 Nov 2017 12:02:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 3 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/applying-citizenship.html</link>
+      <description>How to use the guide to prepare, what the test is, and what happens after it. Newer than the recording: Follow your invitation for the test rules. This recording is older. Read by Robert-Douglas Watt.</description>
+      <content:encoded><![CDATA[<p>How to use the guide to prepare, what the test is, and what happens after it.</p><p><b>Newer than the recording:</b> Follow your invitation for the test rules. This recording is older.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/applying-citizenship.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Robert-Douglas Watt. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/04-applying-for-citizenship.mp3" length="4550387" type="audio/mpeg"/>
     </item>
     <item>
       <title>Rights and Responsibilities of Citizenship</title>
+      <itunes:title>Rights and Responsibilities of Citizenship</itunes:title>
       <itunes:episode>4</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>418</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/05.jpg"/>
       <guid isPermaLink="false">discover-canada-05</guid>
       <pubDate>Wed, 08 Nov 2017 12:03:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 4 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/rights-resonsibilities-citizenship.html</link>
+      <description>Where your rights come from, the fundamental freedoms, the equality of women and men, and the responsibilities of citizenship. Read by Robert-Douglas Watt.</description>
+      <content:encoded><![CDATA[<p>Where your rights come from, the fundamental freedoms, the equality of women and men, and the responsibilities of citizenship.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/rights-resonsibilities-citizenship.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Robert-Douglas Watt. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/05-rights-and-responsibilities.mp3" length="10056165" type="audio/mpeg"/>
     </item>
     <item>
       <title>Who We Are</title>
+      <itunes:title>Who We Are</itunes:title>
       <itunes:episode>5</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>684</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/06.jpg"/>
       <guid isPermaLink="false">discover-canada-06</guid>
       <pubDate>Wed, 08 Nov 2017 12:04:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 5 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/who-are-canadians.html</link>
+      <description>The founding peoples, English and French, and the many communities that make up Canada. Read by The Rt. Hon. Adrienne Clarkson.</description>
+      <content:encoded><![CDATA[<p>The founding peoples, English and French, and the many communities that make up Canada.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/who-are-canadians.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by The Rt. Hon. Adrienne Clarkson. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/06-who-we-are.mp3" length="16430863" type="audio/mpeg"/>
     </item>
     <item>
       <title>Canada’s History</title>
+      <itunes:title>Canada’s History</itunes:title>
       <itunes:episode>6</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>2469</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/07.jpg"/>
       <guid isPermaLink="false">discover-canada-07</guid>
       <pubDate>Wed, 08 Nov 2017 12:05:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 6 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadas-history.html</link>
+      <description>From Aboriginal peoples and New France to Confederation, the railway, and the two world wars. The longest chapter: take it in two or three walks. Read by Richard Margison and The Rt. Hon. Adrienne Clarkson.</description>
+      <content:encoded><![CDATA[<p>From Aboriginal peoples and New France to Confederation, the railway, and the two world wars. The longest chapter: take it in two or three walks.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadas-history.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Richard Margison and The Rt. Hon. Adrienne Clarkson. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/07-canada-history.mp3" length="59285267" type="audio/mpeg"/>
     </item>
     <item>
       <title>Modern Canada</title>
+      <itunes:title>Modern Canada</itunes:title>
       <itunes:episode>7</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>920</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/08.jpg"/>
       <guid isPermaLink="false">discover-canada-08</guid>
       <pubDate>Wed, 08 Nov 2017 12:06:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 7 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/modern-canada.html</link>
+      <description>Trade and growth after the war, Canada in the world, Quebec, the arts, and Canadian discoveries and inventions. Read by The Rt. Hon. Adrienne Clarkson.</description>
+      <content:encoded><![CDATA[<p>Trade and growth after the war, Canada in the world, Quebec, the arts, and Canadian discoveries and inventions.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/modern-canada.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by The Rt. Hon. Adrienne Clarkson. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/08-modern-canada.mp3" length="22101527" type="audio/mpeg"/>
     </item>
     <item>
       <title>How Canadians Govern Themselves</title>
+      <itunes:title>How Canadians Govern Themselves</itunes:title>
       <itunes:episode>8</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>465</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/09.jpg"/>
       <guid isPermaLink="false">discover-canada-09</guid>
       <pubDate>Wed, 08 Nov 2017 12:07:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 8 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/how-canadians-govern-themselves.html</link>
+      <description>The federal state, Parliament, how a bill becomes law, and the constitutional monarchy. Newer than the recording: The King is now the Head of State. The app’s questions name who holds office today. Read by Albert Schultz.</description>
+      <content:encoded><![CDATA[<p>The federal state, Parliament, how a bill becomes law, and the constitutional monarchy.</p><p><b>Newer than the recording:</b> The King is now the Head of State. The app’s questions name who holds office today.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/how-canadians-govern-themselves.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Albert Schultz. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/09-how-canadians-govern-themselves.mp3" length="11157071" type="audio/mpeg"/>
     </item>
     <item>
       <title>Federal Elections</title>
+      <itunes:title>Federal Elections</itunes:title>
       <itunes:episode>9</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>798</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/10.jpg"/>
       <guid isPermaLink="false">discover-canada-10</guid>
       <pubDate>Wed, 08 Nov 2017 12:08:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 9 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/federal-elections.html</link>
+      <description>Who can vote, how voting works step by step, and what each level of government does. Newer than the recording: The number of seats in the House of Commons changes. Check the official page. Read by Ian Hanomansing.</description>
+      <content:encoded><![CDATA[<p>Who can vote, how voting works step by step, and what each level of government does.</p><p><b>Newer than the recording:</b> The number of seats in the House of Commons changes. Check the official page.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/federal-elections.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Ian Hanomansing. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/10-federal-elections.mp3" length="19149903" type="audio/mpeg"/>
     </item>
     <item>
       <title>The Justice System</title>
+      <itunes:title>The Justice System</itunes:title>
       <itunes:episode>10</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>241</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/11.jpg"/>
       <guid isPermaLink="false">discover-canada-11</guid>
       <pubDate>Wed, 08 Nov 2017 12:09:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 10 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/justice-system.html</link>
+      <description>The courts, the police, and how to get legal help. Read by Ian Hanomansing.</description>
+      <content:encoded><![CDATA[<p>The courts, the police, and how to get legal help.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/justice-system.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Ian Hanomansing. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/11-the-justice-system.mp3" length="5793600" type="audio/mpeg"/>
     </item>
     <item>
       <title>Canadian Symbols</title>
+      <itunes:title>Canadian Symbols</itunes:title>
       <itunes:episode>11</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>885</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/12.jpg"/>
       <guid isPermaLink="false">discover-canada-12</guid>
       <pubDate>Wed, 08 Nov 2017 12:10:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 11 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadian-symbols.html</link>
+      <description>The Crown, the flag, the beaver, the anthem, the honours system and the holidays. Newer than the recording: The words of O Canada and the Royal Anthem have changed. The official page has the current words. Read by The Rt. Hon. Adrienne Clarkson.</description>
+      <content:encoded><![CDATA[<p>The Crown, the flag, the beaver, the anthem, the honours system and the holidays.</p><p><b>Newer than the recording:</b> The words of O Canada and the Royal Anthem have changed. The official page has the current words.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadian-symbols.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by The Rt. Hon. Adrienne Clarkson. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/12-canadian-symbols.mp3" length="21247017" type="audio/mpeg"/>
     </item>
     <item>
       <title>Canada’s Economy</title>
+      <itunes:title>Canada’s Economy</itunes:title>
       <itunes:episode>12</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>193</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/13.jpg"/>
       <guid isPermaLink="false">discover-canada-13</guid>
       <pubDate>Wed, 08 Nov 2017 12:11:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 12 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadas-economy.html</link>
+      <description>Trade, the three main types of industries, and the ties with the United States. Read by Albert Schultz.</description>
+      <content:encoded><![CDATA[<p>Trade, the three main types of industries, and the ties with the United States.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadas-economy.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Albert Schultz. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/13-canadas-economy.mp3" length="4635643" type="audio/mpeg"/>
     </item>
     <item>
       <title>Canada’s Regions</title>
+      <itunes:title>Canada’s Regions</itunes:title>
       <itunes:episode>13</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>863</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/14.jpg"/>
       <guid isPermaLink="false">discover-canada-14</guid>
       <pubDate>Wed, 08 Nov 2017 12:12:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 13 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadas-regions.html</link>
+      <description>The five regions, every province and territory, and their capital cities. Read by Geraint Wyn Davies.</description>
+      <content:encoded><![CDATA[<p>The five regions, every province and territory, and their capital cities.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadas-regions.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Geraint Wyn Davies. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/14-canadas-regions.mp3" length="20816307" type="audio/mpeg"/>
     </item>
     <item>
       <title>Study Questions</title>
+      <itunes:title>Study Questions</itunes:title>
       <itunes:episode>14</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>320</itunes:duration>
+      <itunes:image href="https://fyodoriv.github.io/paperbeaver/art/15.jpg"/>
       <guid isPermaLink="false">discover-canada-15</guid>
       <pubDate>Wed, 08 Nov 2017 12:13:00 GMT</pubDate>
-      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
-      <description>Chapter 14 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/study-questions.html</link>
+      <description>Sample questions to answer out loud. Pause after each one. Read by Patricia E. Phenix.</description>
+      <content:encoded><![CDATA[<p>Sample questions to answer out loud. Pause after each one.</p><ul><li><a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/study-questions.html">Read this chapter on canada.ca</a></li><li><a href="https://fyodoriv.github.io/paperbeaver/#practice">Practice questions on this topic</a></li></ul><p>Read by Patricia E. Phenix. Audio: Immigration, Refugees and Citizenship Canada.</p>]]></content:encoded>
       <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/15-study-questions.mp3" length="7685071" type="audio/mpeg"/>
     </item>
   </channel>

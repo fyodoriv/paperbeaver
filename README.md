@@ -33,7 +33,7 @@ Docs map: [docs/README.md](docs/README.md).
 ## Use cases
 
 - **Pass the citizenship test.** Practice daily, take timed mock tests, follow the test-day list.
-- **Listen to the official book.** One tap on an iPhone: **Listen to the book**, **Open in Podcasts**, **Follow**.
+- **Listen to the official book.** In the app, **Listen to the book** gives an address to paste in Podcasts.
   Or say "listen to the citizenship book" to your agent.
 - **Do the paperwork in order.** Tick each step for citizenship, a first passport, the changes after
   citizenship, and PR card renewal. Each step links the official page.

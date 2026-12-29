@@ -26,6 +26,8 @@ jobs:
       # The documented install. The runner has no pnpm, so Homebrew installs it as on a user's Mac.
       - run: scripts/setup.sh
       - run: scripts/check.sh
+      # The podcast pictures: drawn here, so no picture file is in git.
+      - run: node web/art/make-art.mjs web/dist/art
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main'
         with:

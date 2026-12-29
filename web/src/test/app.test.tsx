@@ -271,10 +271,14 @@ test("delete in one tab ends the test that runs in another tab, so nothing is wr
   expect(localStorage).toHaveLength(0);
 });
 
-test("the audio book: one tap opens it in Podcasts, and every chapter has a link", () => {
+test("the audio book: the address is copied, the steps are shown, and every chapter has a link", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   render(<App now={now} />);
-  const open = screen.getByRole("link", { name: "Open in Podcasts" }).getAttribute("href");
-  expect(open).toBe("podcast://fyodoriv.github.io/paperbeaver/listen.xml");
+  await act(async () => click("Copy the podcast address"));
+  expect(writeText).toHaveBeenCalledWith("https://fyodoriv.github.io/paperbeaver/listen.xml");
+  expect(screen.getByText(/Follow a Show by URL/)).toBeTruthy();
+  vi.unstubAllGlobals();
   const chapters = [...document.querySelectorAll<HTMLAnchorElement>(".chapters a")];
   expect(chapters).toHaveLength(14);
   expect(chapters.every((a) => a.href.startsWith("https://www.canada.ca/") && a.href.endsWith(".mp3"))).toBe(true);

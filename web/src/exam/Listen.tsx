@@ -14,18 +14,20 @@ export function Listen() {
         The official guide, read aloud: {audio.chapters.length} chapters, {Math.floor(total / 60)} hours {total % 60}{" "}
         minutes. Podcasts keeps your place. Download the chapters there to play them offline.
       </p>
-      <div className="row">
-        <a className="btn main" href={FEED.replace("https:", "podcast:")}>
-          Open in Podcasts
-        </a>
-        <span className="small">iPhone, iPad or Mac. Then tap Follow.</span>
-      </div>
+      <ol>
+        <li>
+          Copy the address: <Copy text={FEED} label="Copy the podcast address" />
+        </li>
+        <li>In Podcasts on an iPhone: Library, the … button, Follow a Show by URL.</li>
+        <li>Paste, then tap Follow.</li>
+      </ol>
+      <p className="small">
+        On a Mac: Podcasts, File, Follow a Show by URL. On Android: add the address in your podcast app.
+      </p>
       <details>
         <summary>
-          <span className="grow">Android, or one chapter without an app</span>
+          <span className="grow">Play one chapter without an app</span>
         </summary>
-        <p>In any podcast app, add a show by its address:</p>
-        <Copy text={FEED} label="Copy the podcast address" />
         <ul className="chapters">
           {audio.chapters.map((c) => (
             <li key={c.file}>
