@@ -48,10 +48,12 @@ export function App({ now = realNow }: { now?: () => number }) {
   }, [erased, close]);
   // The browser brings back a frozen copy of this page: its memory can be older than the storage.
   useEffect(() => {
-    const on = (e: PageTransitionEvent) => e.persisted && location.reload();
+    // Blocked storage: this memory is the only copy, so keep it.
+    const on = (e: PageTransitionEvent) =>
+      e.persisted && runSaved && write(RUN_KEY, read(RUN_KEY)) && location.reload();
     window.addEventListener("pageshow", on);
     return () => window.removeEventListener("pageshow", on);
-  }, []);
+  }, [runSaved]);
   // The round was answered, stopped or finished in another tab: show the same here.
   useEffect(() => {
     const on = (e: StorageEvent) => {
@@ -91,6 +93,7 @@ export function App({ now = realNow }: { now?: () => number }) {
   };
   const finish = useCallback(
     (r: Run) => {
+      if (!open.current.run) return; // already finished
       if (r.mode === "mock") {
         // Finished or deleted in another tab, before this one heard of it: count nothing here.
         if (runSaved && cleanRun(read(RUN_KEY))?.ends !== r.ends) return close();

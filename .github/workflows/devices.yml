@@ -1,4 +1,4 @@
-# The web page on real Windows, in Safari's engine, and on an Android phone emulator. The gate (ci.yml) covers the Mac.
+# The web page on real Windows, in Safari's engine, and on an Android phone emulator. ci.yml runs the full gate on Linux.
 name: devices
 on:
   pull_request:
