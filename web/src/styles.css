@@ -54,7 +54,8 @@ h3 {
   margin: 0 0 6px;
 }
 h1:focus,
-h2:focus {
+h2:focus,
+main:focus {
   outline: none;
 }
 p {
@@ -127,9 +128,19 @@ main .btn.quiet {
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, filter
     0.15s ease;
 }
-.btn:hover:not(:disabled) {
-  border-color: var(--red);
-  background: var(--card);
+a.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  margin: 0;
+}
+/* A phone keeps "hover" on the last tapped place: the next answer there would look picked. */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    border-color: var(--red);
+    background: var(--card);
+  }
 }
 .btn:active:not(:disabled) {
   filter: brightness(0.9);
@@ -167,6 +178,7 @@ input:focus-visible {
 }
 .btn.option {
   display: flex;
+  justify-content: flex-start;
   gap: 12px;
   align-items: center;
   width: 100%;
@@ -222,6 +234,7 @@ nav {
   padding: 4px 4px max(4px, env(safe-area-inset-bottom, 0px));
 }
 nav .btn.quiet {
+  width: auto;
   text-decoration: none;
   padding: 8px 2px;
   font-size: 0.95rem;
@@ -678,5 +691,41 @@ code {
 @media (prefers-reduced-motion: reduce) {
   progress::-webkit-progress-value {
     transition: none;
+  }
+}
+.apps {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 12px 0;
+}
+.apps dt {
+  font-weight: 600;
+}
+.apps dd {
+  margin: 0;
+}
+/* Windows high contrast replaces every colour: show the state with a line instead. */
+@media (forced-colors: active) {
+  .option.picked,
+  nav .btn[aria-current] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  .btn.option:focus-visible {
+    outline: 3px dashed CanvasText;
+    outline-offset: 2px;
+  }
+  progress,
+  .card,
+  .why {
+    border: 1px solid CanvasText;
+  }
+  progress::-webkit-progress-value {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .done .tick {
+    border-color: Highlight;
   }
 }

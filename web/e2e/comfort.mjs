@@ -17,11 +17,10 @@ const at = process.argv.indexOf("--shots");
 const shots = at > 0 ? path.resolve(process.argv[at + 1]) : null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
-const tap = (p, name) =>
-  p
-    .getByRole("button", { name, exact: typeof name === "string" })
-    .first()
-    .click();
+const tap = (p, name) => {
+  const by = { name, exact: typeof name === "string" };
+  return p.getByRole("button", by).or(p.getByRole("link", by)).first().click();
+};
 /** Every view a person reaches: name and the taps from the start page. */
 const VIEWS = {
   today: async () => {},
@@ -34,7 +33,7 @@ const VIEWS = {
   },
   "move progress": (p) => p.getByText("Use your progress on another device").click(),
   listen: async (p) => {
-    await p.getByText("Android, or one chapter without an app").click();
+    await p.getByText("Play one chapter without an app").click();
     await p.locator("#listen").scrollIntoViewIfNeeded();
   },
   "your data": async (p) => {
@@ -42,6 +41,10 @@ const VIEWS = {
     await tap(p, "Delete my data");
   },
   practice: (p) => tap(p, "Practice"),
+  "open test on a view": async (p) => {
+    await tap(p, "Take a mock test");
+    await p.goBack();
+  },
   "test day": (p) => tap(p, "Test day"),
   paperwork: (p) => tap(p, "Paperwork"),
   "one checklist": async (p) => {
@@ -173,6 +176,13 @@ await p.waitForTimeout(250);
 const pressed = await look();
 if (hover === rest) problems.push("hover changes nothing");
 if (pressed === hover) problems.push("press changes nothing");
+// Windows high contrast drops our colours: a picked answer must still look different.
+const high = await (await b.newContext({ viewport: SCREENS.desktop, forcedColors: "active" })).newPage();
+await high.goto(page);
+await tap(high, "Take a mock test");
+await high.locator(".option").nth(1).click();
+const lines = await high.$$eval(".option", (all) => all.map((e) => getComputedStyle(e).outlineStyle));
+if (lines[1] === "none" || lines[0] !== "none") problems.push(`high contrast: a picked answer has no line: ${lines}`);
 await b.close();
 
 for (const m of problems) console.log(`✗ ${m}`);

@@ -40,6 +40,7 @@ Run from the repo root.
 | Change a view | `web/src/` | `docs/user-stories.md`, `README.md` if users see it |
 | Change a process fact | `engine/processes/*.json` or `engine/src/paperwork/facts.rs`, then `scripts/export-guides.sh` | `docs/paperwork.md` |
 | Add a process | a JSON file, listed in `engine/src/processes.rs` | `knowledge/README.md` |
+| Change the podcast | `web/src/exam/audio.json`, then `node scripts/make-feed.mjs --live`; pictures: `web/art/make-art.mjs` | `skills/listen/SKILL.md` |
 | Add an action | `engine/src/app.rs`, then `scripts/export-guides.sh` | `docs/paperwork.md` |
 | Change what is private or sealed | `engine/src/paperwork/` | `docs/threat-model.md`, `docs/privacy.md` |
 | Change agent behavior | `skills/`, `prompts/`, `commands/` | a case in `evals/cases/` |

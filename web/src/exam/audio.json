@@ -2,90 +2,169 @@
   "site": "https://fyodoriv.github.io/paperbeaver/",
   "files": "https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/",
   "page": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html",
+  "read": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/",
   "chapters": [
     {
       "title": "The Oath of Citizenship",
       "file": "02-the-oath-of-citizenship.mp3",
       "bytes": 2647607,
-      "seconds": 110
+      "seconds": 110,
+      "read": "oath-citizenship",
+      "reader": "Robert-Douglas Watt",
+      "about": "The promise that every new citizen makes at the ceremony, in English and French, and what it means.",
+      "now": {
+        "text": "The oath now names King Charles the Third, and it includes the Aboriginal and treaty rights of First Nations, Inuit and Métis peoples. Learn the words on the official page, not from this audio.",
+        "source": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/oath-citizenship.html"
+      }
     },
     {
       "title": "Message to Our Readers",
       "file": "03-message-to-our-readers.mp3",
       "bytes": 3537877,
-      "seconds": 147
+      "seconds": 147,
+      "read": "message-readers",
+      "reader": "Robert-Douglas Watt",
+      "about": "What the guide is for, and what Canada asks of new citizens.",
+      "now": {
+        "text": "The test is now for people who are 18 to 54 when they apply.",
+        "source": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html"
+      }
     },
     {
       "title": "Applying for Citizenship",
       "file": "04-applying-for-citizenship.mp3",
       "bytes": 4550387,
-      "seconds": 189
+      "seconds": 189,
+      "read": "applying-citizenship",
+      "reader": "Robert-Douglas Watt",
+      "about": "How to use the guide to prepare, what the test is, and what happens after it.",
+      "now": {
+        "text": "For how and when you take the test, follow the official test page and your own invitation.",
+        "source": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/study.html"
+      }
     },
     {
       "title": "Rights and Responsibilities of Citizenship",
       "file": "05-rights-and-responsibilities.mp3",
       "bytes": 10056165,
-      "seconds": 418
+      "seconds": 418,
+      "read": "rights-resonsibilities-citizenship",
+      "reader": "Robert-Douglas Watt",
+      "about": "Where your rights come from, the fundamental freedoms, the equality of women and men, and the responsibilities of citizenship."
     },
     {
       "title": "Who We Are",
       "file": "06-who-we-are.mp3",
       "bytes": 16430863,
-      "seconds": 684
+      "seconds": 684,
+      "read": "who-are-canadians",
+      "reader": "The Rt. Hon. Adrienne Clarkson",
+      "about": "The three founding peoples (Aboriginal, French and British), the two official languages, and the many communities of Canada."
     },
     {
       "title": "Canada’s History",
       "file": "07-canada-history.mp3",
       "bytes": 59285267,
-      "seconds": 2469
+      "seconds": 2469,
+      "read": "canadas-history",
+      "reader": "Richard Margison and The Rt. Hon. Adrienne Clarkson",
+      "about": "From Aboriginal peoples and New France to Confederation, the railway, and the two world wars. The longest chapter: take it in two or three walks."
     },
     {
       "title": "Modern Canada",
       "file": "08-modern-canada.mp3",
       "bytes": 22101527,
-      "seconds": 920
+      "seconds": 920,
+      "read": "modern-canada",
+      "reader": "The Rt. Hon. Adrienne Clarkson",
+      "about": "Trade and growth after the war, Canada in the world, Quebec, the arts, and Canadian discoveries and inventions."
     },
     {
       "title": "How Canadians Govern Themselves",
       "file": "09-how-canadians-govern-themselves.mp3",
       "bytes": 11157071,
-      "seconds": 465
+      "seconds": 465,
+      "read": "how-canadians-govern-themselves",
+      "reader": "Albert Schultz",
+      "about": "The federal state, Parliament, how a bill becomes law, and the constitutional monarchy.",
+      "now": {
+        "text": "The Sovereign is King Charles III. The Commonwealth has 56 member countries.",
+        "source": "https://www.canada.ca/en/canadian-heritage/services/crown-canada/monarch.html"
+      }
     },
     {
       "title": "Federal Elections",
       "file": "10-federal-elections.mp3",
       "bytes": 19149903,
-      "seconds": 798
+      "seconds": 798,
+      "read": "federal-elections",
+      "reader": "Ian Hanomansing",
+      "about": "Who can vote, how voting works step by step, and what each level of government does.",
+      "now": {
+        "text": "Canada has 343 electoral districts, not 308. It is now called His Majesty’s Loyal Opposition.",
+        "source": "https://www.ourcommons.ca/members/en/constituencies"
+      }
     },
     {
       "title": "The Justice System",
       "file": "11-the-justice-system.mp3",
       "bytes": 5793600,
-      "seconds": 241
+      "seconds": 241,
+      "read": "justice-system",
+      "reader": "Ian Hanomansing",
+      "about": "The courts, the police, and how to get legal help.",
+      "now": {
+        "text": "The Court of Queen’s Bench is now called the Court of King’s Bench.",
+        "source": "https://www.manitobacourts.mb.ca/court-of-queens-bench/news/court-of-king-s-bench/"
+      }
     },
     {
       "title": "Canadian Symbols",
       "file": "12-canadian-symbols.mp3",
       "bytes": 21247017,
-      "seconds": 885
+      "seconds": 885,
+      "read": "canadian-symbols",
+      "reader": "The Rt. Hon. Adrienne Clarkson",
+      "about": "The Crown, the flag, the beaver, the anthem, the honours system and the holidays.",
+      "now": {
+        "text": "In O Canada, “in all thy sons command” is now “in all of us command”. The Sovereign is King Charles III.",
+        "source": "https://www.canada.ca/en/canadian-heritage/services/anthem-canada.html"
+      }
     },
     {
       "title": "Canada’s Economy",
       "file": "13-canadas-economy.mp3",
       "bytes": 4635643,
-      "seconds": 193
+      "seconds": 193,
+      "read": "canadas-economy",
+      "reader": "Albert Schultz",
+      "about": "Trade, the three main types of industries, and the ties with the United States.",
+      "now": {
+        "text": "NAFTA was replaced by CUSMA in 2020. The G8 is now the G7.",
+        "source": "https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g7/index.aspx?lang=eng"
+      }
     },
     {
       "title": "Canada’s Regions",
       "file": "14-canadas-regions.mp3",
       "bytes": 20816307,
-      "seconds": 863
+      "seconds": 863,
+      "read": "canadas-regions",
+      "reader": "Geraint Wyn Davies",
+      "about": "The five regions, every province and territory, and their capital cities."
     },
     {
       "title": "Study Questions",
       "file": "15-study-questions.mp3",
       "bytes": 7685071,
-      "seconds": 320
+      "seconds": 320,
+      "read": "study-questions",
+      "reader": "Patricia E. Phenix",
+      "about": "Sample questions to answer out loud. Pause after each one.",
+      "now": {
+        "text": "The Sovereign is King Charles III, not Queen Elizabeth II.",
+        "source": "https://www.canada.ca/en/canadian-heritage/services/crown-canada/monarch.html"
+      }
     }
   ]
 }

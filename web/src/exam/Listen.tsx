@@ -12,20 +12,31 @@ export function Listen() {
       <h2>Listen to the book</h2>
       <p>
         The official guide, read aloud: {audio.chapters.length} chapters, {Math.floor(total / 60)} hours {total % 60}{" "}
-        minutes. Podcasts keeps your place. Download the chapters there to play them offline.
+        minutes. A podcast app keeps your place.
       </p>
-      <div className="row">
-        <a className="btn main" href={FEED.replace("https:", "podcast:")}>
-          Open in Podcasts
-        </a>
-        <span className="small">iPhone, iPad or Mac. Then tap Follow.</span>
-      </div>
+      <ol>
+        <li>
+          Copy the address: <Copy text={FEED} label="Copy the podcast address" />
+        </li>
+        <li>Add the show by its address in your podcast app:</li>
+      </ol>
+      <dl className="apps">
+        <dt>iPhone</dt>
+        <dd>In Podcasts: Library, the … button, Follow a Show by URL. Paste, then tap Follow.</dd>
+        <dt>Android</dt>
+        <dd>
+          In <Out href="https://antennapod.org/documentation/getting-started/subscribe">AntennaPod</Out> (free, no
+          account): the … button, Add Podcast, the choice for an RSS address. Paste and confirm.
+        </dd>
+        <dt>Windows</dt>
+        <dd>Nothing to add: open a chapter below. It plays in your browser, and you can save the file.</dd>
+        <dt>Mac</dt>
+        <dd>In Podcasts: File, Follow a Show by URL. Paste, then click Follow.</dd>
+      </dl>
       <details>
         <summary>
-          <span className="grow">Android, or one chapter without an app</span>
+          <span className="grow">Play one chapter without an app</span>
         </summary>
-        <p>In any podcast app, add a show by its address:</p>
-        <Copy text={FEED} label="Copy the podcast address" />
         <ul className="chapters">
           {audio.chapters.map((c) => (
             <li key={c.file}>
