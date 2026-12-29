@@ -102,6 +102,8 @@ if [ -d web/node_modules ]; then :; else step web-install web pnpm install --fro
 step processes node scripts/check-processes.mjs
 # Never cached and never skipped: official pages change, and an unchecked quote is not a pass.
 key="" step guide node scripts/check-guide.mjs
+# Also never cached: canada.ca can move an audio file.
+key="" step audio node scripts/make-feed.mjs --check --live
 step rust-format engine cargo fmt --check
 step web-lint web pnpm -s lint
 step web-types web pnpm -s typecheck

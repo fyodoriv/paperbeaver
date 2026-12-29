@@ -3,7 +3,7 @@
 # desktop, light and dark (web/e2e/comfort.mjs drives it in a real browser).
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
-[ -d "$ROOT/web/node_modules" ] || pnpm -C "$ROOT/web" install --frozen-lockfile --silent
+[ -d "$ROOT/web/node_modules" ] || (cd "$ROOT/web" && pnpm install --frozen-lockfile --silent)
 ok web --print
 page="$ROOT/web/dist/index.html"
 [ -s "$page" ] || fail "no built page"

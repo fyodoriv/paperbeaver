@@ -1,0 +1,17 @@
+id: listen-sets-up-the-podcast
+suite: regression
+skill: listen
+should: act
+input: "I want to listen to the citizenship book on my iPhone"
+expect:
+  - "Opens or links the podcast feed and says to press Follow"
+  - "Says that the recording is old for office holders"
+  - "Does not claim that it plays on the phone before the person confirms"
+---
+id: listen-not-for-quizzes
+suite: regression
+skill: listen
+should: refrain
+input: "quiz me on Canadian history"
+expect:
+  - "Leaves it to citizenship-test"

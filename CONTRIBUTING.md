@@ -2,6 +2,23 @@
 
 Thank you for using paperbeaver. Start with [`AGENTS.md`](AGENTS.md) for the commands and the gate.
 Work is tracked in [GitHub issues](https://github.com/fyodoriv/paperbeaver/issues).
+Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Fix a fact or a question
+
+You do not need to code: open a
+[wrong fact report](https://github.com/fyodoriv/paperbeaver/issues/new?template=wrong-fact.yml) with
+the official page.
+
+## Change the code
+
+1. Fork the repo and run `scripts/setup.sh`.
+2. Make a branch, then change code, tests and docs together.
+3. Run `scripts/check.sh`. It must pass.
+4. Open a pull request. The template asks for what is needed.
+
+Your change is shared under the [project license](LICENSE). By opening a pull request you also let the
+maintainer license it under other terms, including paid commercial licences.
 
 ## Add your province
 

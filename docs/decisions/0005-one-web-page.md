@@ -11,7 +11,8 @@ developer tools. A private claude.ai page gave phone access, but only to one per
 ## Decision
 
 - **No hosted agent page.** The built HTML file is the only page. It is the same file on a Mac, as a
-  website (GitHub Pages) and as an attachment.
+  website (GitHub Pages) and as an attachment. The website adds only an icon, a share picture and a
+  manifest, so a phone can keep it on the home screen.
 - **Paperwork checklists can be ticked in the page.** Ticks hold a step id and a time, nothing typed.
   The sealed Mac tracker stays the place for dates, trips and scans. The two never mix.
 - **Progress moves by file.** There is no account and no server. Two sides merge; the newest answer wins.

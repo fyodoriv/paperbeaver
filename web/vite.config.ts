@@ -1,10 +1,42 @@
 /// <reference types="vitest" />
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { createHash } from "node:crypto";
+import { type Plugin, defineConfig } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
+
+/**
+ * The privacy promise, enforced by the browser: the page runs only its own script and may not
+ * contact other sites. Only its icons and manifest load, from the same folder (limits: docs/privacy.md).
+ */
+const sealed = (): Plugin => ({
+  name: "sealed-page",
+  enforce: "post",
+  generateBundle(_, bundle) {
+    const page = bundle["index.html"];
+    if (page?.type !== "asset") throw new Error("sealed-page: no index.html to protect");
+    const html = String(page.source);
+    const hashes = (tag: string) => {
+      const found = [...html.matchAll(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "g"))];
+      if (found.length !== 1) throw new Error(`sealed-page: expected one <${tag}>, found ${found.length}`);
+      return `'sha256-${createHash("sha256").update(found[0][1]).digest("base64")}'`;
+    };
+    const policy = [
+      "default-src 'none'",
+      `script-src ${hashes("script")}`,
+      `style-src ${hashes("style")}`,
+      "img-src 'self'",
+      "manifest-src 'self'",
+      "form-action 'none'",
+      "base-uri 'none'",
+    ].join("; ");
+    const at = '<meta charset="utf-8" />';
+    if (!html.includes(at)) throw new Error("sealed-page: no charset line to add the policy after");
+    page.source = html.replace(at, `${at}\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+  },
+});
 
 // One self-contained file: it opens with no server, and the same file is the website.
 export default defineConfig({
-  plugins: [react(), viteSingleFile()],
+  plugins: [react(), viteSingleFile(), sealed()],
   test: { environment: "jsdom", globals: true },
 });

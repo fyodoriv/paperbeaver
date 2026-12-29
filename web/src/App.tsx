@@ -7,13 +7,14 @@ import { Today } from "./exam/Today";
 import { EXAM, answer, localDay, missed, mockTest, shuffle, stamp, today } from "./exam/core";
 import { Paperwork } from "./paperwork/Paperwork";
 import { read, useProgress, write } from "./store";
+import { YourData } from "./ui/YourData";
 import { Button, Out } from "./ui/kit";
 
 const VIEWS = { today: "Today", practice: "Practice", "test-day": "Test day", paperwork: "Paperwork" } as const;
 type View = keyof typeof VIEWS;
 const RUN_KEY = "paperbeaver-run";
 const SAVED = {
-  browser: "Your progress stays in this browser. Anyone who uses this browser can see it.",
+  browser: "Your answers, dates and ticks are saved only in this browser, on this device.",
   off: "This browser does not save your progress. Use a normal window, not a private one.",
 };
 const fromHash = (): View => {
@@ -23,16 +24,23 @@ const fromHash = (): View => {
 const realNow = () => Date.now();
 
 export function App({ now = realNow }: { now?: () => number }) {
-  const { progress, change, saved, load } = useProgress();
+  const { progress, change, saved, load, erase, erased } = useProgress();
   const [run, setRunState] = useState<Run | null>(() => cleanRun(read(RUN_KEY)));
   const [done, setDone] = useState<Run | null>(null);
   const [view, setView] = useState<View>(fromHash);
   const [guide, setGuide] = useState<string | null>(null);
 
+  const [runSaved, setRunSaved] = useState(true);
   const setRun = useCallback((r: Run | null) => {
-    write(RUN_KEY, r);
+    setRunSaved(write(RUN_KEY, r));
     setRunState(r);
   }, []);
+  // Deleted: a running test or a result would write its answers back.
+  useEffect(() => {
+    if (!erased) return;
+    setRun(null);
+    setDone(null);
+  }, [erased, setRun]);
   useEffect(() => {
     const on = () => {
       setView(fromHash());
@@ -142,10 +150,11 @@ export function App({ now = realNow }: { now?: () => number }) {
             ))}
           </nav>
         )}
+        {run && !runSaved && <p className="notice">{SAVED.off}</p>}
         <main>{body}</main>
         {!run && (
           <footer className="small">
-            <p>{SAVED[saved]}</p>
+            <YourData saved={SAVED[saved]} erase={erase} />
             <p>
               A free practice app. It is not from the Government of Canada, and it is not legal advice. Your invitation
               and <Out href="https://www.canada.ca/en/services/immigration-citizenship.html">canada.ca</Out> are always

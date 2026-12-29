@@ -1,22 +1,31 @@
+<p align="center"><img src="web/public/icon.svg" width="112" alt=""></p>
+
 # paperbeaver
 
 Free practice for the Canadian citizenship test, and step-by-step checklists for Canadian paperwork.
-One web page does both. It has no account, no ads and no tracking.
+No account, no ads, no tracking.
 
-**Start here: <https://fyodoriv.github.io/paperbeaver/>** (phone or computer, nothing to install)
+**Private:** your answers, dates and ticks are saved only in your browser's local storage. The page
+sends them nowhere, your browser blocks it from contacting other sites, and one button deletes them. [How it works](docs/privacy.md).
 
-On a Mac, paperbeaver can also keep your application dates and documents sealed on your own computer.
+**[Open paperbeaver](https://fyodoriv.github.io/paperbeaver/)**: phone or computer, nothing to install.
 
-Start with your coding agent (Claude Code or another). Copy this:
+To keep it on your phone, open the link, then **Share** and **Add to Home Screen** (iPhone), or the
+menu and **Add to home screen** (Android).
+
+## Mac app
+
+You need this only to seal your application dates and documents on your own Mac, or to work with an
+AI agent. With Claude Code or another agent, say:
 
 ```text
 Set up paperbeaver from https://github.com/fyodoriv/paperbeaver: follow INSTALL.md (it runs scripts/setup.sh), then run /paperbeaver and tell me what needs me now.
 ```
 
-No agent? Use the shell:
+Or run one line. It is safe to run again, and it also updates:
 
 ```bash
-git clone https://github.com/fyodoriv/paperbeaver && cd paperbeaver && scripts/setup.sh && bin/paperbeaver
+[ -d ~/paperbeaver ] || git clone https://github.com/fyodoriv/paperbeaver ~/paperbeaver; cd ~/paperbeaver && git pull --ff-only && scripts/setup.sh && bin/paperbeaver
 ```
 
 Docs map: [docs/README.md](docs/README.md).
@@ -24,6 +33,8 @@ Docs map: [docs/README.md](docs/README.md).
 ## Use cases
 
 - **Pass the citizenship test.** Practice daily, take timed mock tests, follow the test-day list.
+- **Listen to the official book.** One tap on an iPhone: **Listen to the book**, **Open in Podcasts**, **Follow**.
+  Or say "listen to the citizenship book" to your agent.
 - **Do the paperwork in order.** Tick each step for citizenship, a first passport, the changes after
   citizenship, and PR card renewal. Each step links the official page.
 - **Study on two devices.** Save your progress as a file on one and add it on the other.
@@ -68,5 +79,7 @@ bin/paperbeaver config set data /full/path/to/folder
 - [How to use the tracker](docs/paperwork.md)
 - [Threat model](docs/threat-model.md)
 - [Report problems and ideas](CONTRIBUTING.md#report-problems-and-ideas)
-- [License](LICENSE): PolyForm Noncommercial 1.0.0. Free to use, change and share, not to sell.
+- [Contributing](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md)
+- [License](LICENSE): PolyForm Noncommercial 1.0.0. Free to use, change and share for
+  noncommercial purposes. Commercial use needs a separate licence.
 - Agents start at [AGENTS.md](AGENTS.md).

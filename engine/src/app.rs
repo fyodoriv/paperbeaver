@@ -12,6 +12,7 @@ use crate::paths;
 const HELP: &str = "paperbeaver: Canadian paperwork, private, on this Mac
 
   bin/paperbeaver                           open the web app (exam trainer and guides)
+  bin/paperbeaver listen                    the official audio book in Podcasts
   bin/paperbeaver list                      every process, how far you are, what is next
   bin/paperbeaver steps <process>           the public checklist (citizenship, passport, ...)
   bin/paperbeaver show <process>            your progress; --reveal in a terminal shows dates
@@ -29,6 +30,11 @@ const HELP: &str = "paperbeaver: Canadian paperwork, private, on this Mac
 /// Every action: name, where it runs, what it does. The web app shows this list
 /// and `actions --json` gives it to agents (`tests/action-parity.sh`).
 pub const ACTIONS: &[(&str, &str, &str)] = &[
+    (
+        "listen",
+        "agent",
+        "Open the official audio book in Podcasts",
+    ),
     ("list", "agent", "Show every process and what is next"),
     ("steps", "agent", "Show the public checklist of a process"),
     (
@@ -231,6 +237,11 @@ fn dispatch(args: &[String]) -> Said {
             use std::io::IsTerminal;
             adopt(std::io::stdin().is_terminal() && std::io::stdout().is_terminal())
         }
+        // bin/paperbeaver opens it; the engine only says the address.
+        "listen" => Ok((
+            "https://fyodoriv.github.io/paperbeaver/listen.xml\n".into(),
+            0,
+        )),
         "actions" => {
             let rows: Vec<_> = ACTIONS
                 .iter()

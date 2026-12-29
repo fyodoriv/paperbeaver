@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/fyodoriv/paperbeaver/security/advisories/new
+    about: Report it in private. Do not open an issue.
+  - name: Question about your own application
+    url: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/contact-ircc.html
+    about: Ask the immigration department (IRCC). Nobody here can see or change your application.

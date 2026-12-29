@@ -160,6 +160,15 @@ test("blocked storage: the app works and says that it does not save", () => {
   expect(screen.getByText(/does not save your progress/)).toBeTruthy();
 });
 
+test("blocked storage: a mock test says at once that a reload loses it", () => {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  render(<App now={now} />);
+  click("Take a mock test");
+  expect(screen.getByText(/does not save your progress/)).toBeTruthy();
+});
+
 test("a progress file from another device is added, and a wrong file changes nothing", async () => {
   const [a, b] = QUESTIONS;
   localStorage.setItem("paperbeaver-progress", pack(answer(EMPTY, b.id, false, NOW)));
@@ -249,4 +258,44 @@ test("a tick from a device with a fast clock can be undone here", () => {
   time -= 60 * 60_000;
   fireEvent.click(box());
   expect(box().checked).toBe(false);
+});
+
+test("delete in one tab ends the test that runs in another tab, so nothing is written back", () => {
+  render(<App now={now} />);
+  click("Save the dates");
+  click("Take a mock test");
+  choose(right()[0]);
+  localStorage.clear();
+  act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-progress", newValue: null })));
+  expect(screen.getByRole("button", { name: "Take a mock test" })).toBeTruthy();
+  expect(localStorage).toHaveLength(0);
+});
+
+test("the audio book: one tap opens it in Podcasts, and every chapter has a link", () => {
+  render(<App now={now} />);
+  const open = screen.getByRole("link", { name: "Open in Podcasts" }).getAttribute("href");
+  expect(open).toBe("podcast://fyodoriv.github.io/paperbeaver/listen.xml");
+  const chapters = [...document.querySelectorAll<HTMLAnchorElement>(".chapters a")];
+  expect(chapters).toHaveLength(14);
+  expect(chapters.every((a) => a.href.startsWith("https://www.canada.ca/") && a.href.endsWith(".mp3"))).toBe(true);
+});
+
+test("delete my data: asks first, then removes all of it, also in another open tab", () => {
+  render(<App now={now} />);
+  click("Save the dates");
+  expect(screen.getByText(/Nothing you do here is sent anywhere/)).toBeTruthy();
+  click("Delete my data");
+  click("Keep it");
+  expect(localStorage.getItem("paperbeaver-progress")).toBeTruthy();
+  click("Delete my data");
+  click("Delete everything");
+  expect(localStorage).toHaveLength(0);
+  expect(screen.getByRole("heading", { name: "Set your dates" })).toBeTruthy();
+
+  // This page is now the other tab: it holds dates, and the delete happens elsewhere.
+  click("Save the dates");
+  localStorage.removeItem("paperbeaver-progress");
+  act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-progress", newValue: null })));
+  expect(screen.getByRole("heading", { name: "Set your dates" })).toBeTruthy();
+  expect(localStorage).toHaveLength(0);
 });

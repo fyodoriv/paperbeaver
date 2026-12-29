@@ -264,6 +264,37 @@ main {
 footer {
   margin-top: 40px;
 }
+.btn[href] {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.chapters li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chapters a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+}
+.chapters .small {
+  white-space: nowrap;
+}
+#listen .row {
+  margin-top: 12px;
+}
+footer details {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+footer li {
+  margin: 6px 0;
+}
 
 /* Today */
 .lake {

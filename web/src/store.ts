@@ -4,7 +4,7 @@
  * dates, a place from a list of three, and ticks: never a name, an ID number or a document.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Progress, clean, merge, pack } from "./exam/core";
+import { EMPTY, type Progress, clean, merge, pack } from "./exam/core";
 
 const KEY = "paperbeaver-progress";
 
@@ -32,6 +32,8 @@ export function useProgress() {
   const [progress, setProgress] = useState<Progress>(() => clean(read(KEY)));
   const [saved, setSaved] = useState<Saved>("browser");
   const latest = useRef(progress);
+  /** Goes up each time the progress is deleted, here or in another tab. */
+  const [erased, setErased] = useState(0);
 
   const put = useCallback((change: Progress) => {
     // Another tab may have saved since this one read: keep its answers too.
@@ -43,15 +45,25 @@ export function useProgress() {
   }, []);
   const change = useCallback((f: (p: Progress) => Progress) => put(f(latest.current)), [put]);
 
+  /** Deletes the progress. Without this reset, the next save would write it all back. */
+  const erase = useCallback(() => {
+    write(KEY, null);
+    latest.current = EMPTY;
+    setProgress(EMPTY);
+    setErased((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     const on = (e: StorageEvent) => {
-      if (e.key !== KEY) return;
+      if (e.key !== KEY && e.key !== null) return;
+      // Deleted in another tab: this tab must not bring it back.
+      if (e.newValue === null) return erase();
       const both = merge(latest.current, clean(read(KEY)));
       if (pack(both) !== pack(latest.current)) put(both);
     };
     window.addEventListener("storage", on);
     return () => window.removeEventListener("storage", on);
-  }, [put]);
+  }, [put, erase]);
 
   /** Adds progress from a saved file. False when the text is not a paperbeaver file. */
   const load = useCallback(
@@ -69,5 +81,5 @@ export function useProgress() {
     [put],
   );
 
-  return { progress, change, saved, load };
+  return { progress, change, saved, load, erase, erased };
 }

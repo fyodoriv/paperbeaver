@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Discover Canada: the citizenship test book</title>
+    <link>https://fyodoriv.github.io/paperbeaver/</link>
+    <atom:link href="https://fyodoriv.github.io/paperbeaver/listen.xml" rel="self" type="application/rss+xml"/>
+    <language>en-ca</language>
+    <description>The official study guide for the Canadian citizenship test, read aloud, one chapter per episode. The audio plays from canada.ca. It is from 2017 or earlier, so names of office holders are out of date. This feed is made by paperbeaver, not by the Government of Canada.</description>
+    <copyright>Audio: Immigration, Refugees and Citizenship Canada</copyright>
+    <itunes:author>Audio by Immigration, Refugees and Citizenship Canada</itunes:author>
+    <itunes:image href="https://fyodoriv.github.io/paperbeaver/icon-maskable.png"/>
+    <itunes:category text="Education"/>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:type>serial</itunes:type>
+    <itunes:block>Yes</itunes:block>
+    <item>
+      <title>The Oath of Citizenship</title>
+      <itunes:episode>1</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>110</itunes:duration>
+      <guid isPermaLink="false">discover-canada-02</guid>
+      <pubDate>Wed, 08 Nov 2017 12:00:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 1 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/02-the-oath-of-citizenship.mp3" length="2647607" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Message to Our Readers</title>
+      <itunes:episode>2</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>147</itunes:duration>
+      <guid isPermaLink="false">discover-canada-03</guid>
+      <pubDate>Wed, 08 Nov 2017 12:01:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 2 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/03-message-to-our-readers.mp3" length="3537877" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Applying for Citizenship</title>
+      <itunes:episode>3</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>189</itunes:duration>
+      <guid isPermaLink="false">discover-canada-04</guid>
+      <pubDate>Wed, 08 Nov 2017 12:02:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 3 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/04-applying-for-citizenship.mp3" length="4550387" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Rights and Responsibilities of Citizenship</title>
+      <itunes:episode>4</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>418</itunes:duration>
+      <guid isPermaLink="false">discover-canada-05</guid>
+      <pubDate>Wed, 08 Nov 2017 12:03:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 4 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/05-rights-and-responsibilities.mp3" length="10056165" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Who We Are</title>
+      <itunes:episode>5</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>684</itunes:duration>
+      <guid isPermaLink="false">discover-canada-06</guid>
+      <pubDate>Wed, 08 Nov 2017 12:04:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 5 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/06-who-we-are.mp3" length="16430863" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Canada’s History</title>
+      <itunes:episode>6</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>2469</itunes:duration>
+      <guid isPermaLink="false">discover-canada-07</guid>
+      <pubDate>Wed, 08 Nov 2017 12:05:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 6 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/07-canada-history.mp3" length="59285267" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Modern Canada</title>
+      <itunes:episode>7</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>920</itunes:duration>
+      <guid isPermaLink="false">discover-canada-08</guid>
+      <pubDate>Wed, 08 Nov 2017 12:06:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 7 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/08-modern-canada.mp3" length="22101527" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>How Canadians Govern Themselves</title>
+      <itunes:episode>8</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>465</itunes:duration>
+      <guid isPermaLink="false">discover-canada-09</guid>
+      <pubDate>Wed, 08 Nov 2017 12:07:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 8 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/09-how-canadians-govern-themselves.mp3" length="11157071" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Federal Elections</title>
+      <itunes:episode>9</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>798</itunes:duration>
+      <guid isPermaLink="false">discover-canada-10</guid>
+      <pubDate>Wed, 08 Nov 2017 12:08:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 9 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/10-federal-elections.mp3" length="19149903" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>The Justice System</title>
+      <itunes:episode>10</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>241</itunes:duration>
+      <guid isPermaLink="false">discover-canada-11</guid>
+      <pubDate>Wed, 08 Nov 2017 12:09:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 10 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/11-the-justice-system.mp3" length="5793600" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Canadian Symbols</title>
+      <itunes:episode>11</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>885</itunes:duration>
+      <guid isPermaLink="false">discover-canada-12</guid>
+      <pubDate>Wed, 08 Nov 2017 12:10:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 11 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/12-canadian-symbols.mp3" length="21247017" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Canada’s Economy</title>
+      <itunes:episode>12</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>193</itunes:duration>
+      <guid isPermaLink="false">discover-canada-13</guid>
+      <pubDate>Wed, 08 Nov 2017 12:11:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 12 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/13-canadas-economy.mp3" length="4635643" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Canada’s Regions</title>
+      <itunes:episode>13</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>863</itunes:duration>
+      <guid isPermaLink="false">discover-canada-14</guid>
+      <pubDate>Wed, 08 Nov 2017 12:12:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 13 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/14-canadas-regions.mp3" length="20816307" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Study Questions</title>
+      <itunes:episode>14</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>320</itunes:duration>
+      <guid isPermaLink="false">discover-canada-15</guid>
+      <pubDate>Wed, 08 Nov 2017 12:13:00 GMT</pubDate>
+      <link>https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</link>
+      <description>Chapter 14 of 14. Official page: https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html</description>
+      <enclosure url="https://www.canada.ca/content/dam/ircc/migration/ircc/english/department/media/multimedia/audio/discover/15-study-questions.mp3" length="7685071" type="audio/mpeg"/>
+    </item>
+  </channel>
+</rss>
