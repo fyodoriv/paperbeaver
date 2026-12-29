@@ -70,7 +70,7 @@ export function Today({
           <p>
             {EXAM.questions} questions in {EXAM.minutes} minutes. {EXAM.pass} right is a pass.
           </p>
-          <p>Private: your progress stays in this browser.</p>
+          <p>Private: nothing you do here is sent anywhere.</p>
           {left !== null && left < 0 && end && (
             <p>
               {end >= day
@@ -264,7 +264,7 @@ function PlanForm({
       <h2>Set your dates</h2>
       <p>
         You have {EXAM.windowDays} days and {EXAM.tries} tries, counted from the start date in your invitation. Take the
-        first try early. The dates decide how many new questions you get each day. They are saved only in this browser.
+        first try early. The dates decide how many new questions you get each day. They are never sent anywhere.
       </p>
       <div className="row fields">
         <label>

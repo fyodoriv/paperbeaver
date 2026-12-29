@@ -7,10 +7,26 @@ export const ACTIONS = data.actions;
 type Guide = (typeof GUIDES)[number];
 type Item = Guide["steps"][number]["items"][number];
 const tickId = (g: Guide, i: Item) => `${g.id}/${i.id}`;
-const items = (g: Guide) => g.steps.flatMap((s) => s.items);
+/** Who a step is for. A step with no label is for everyone who applies this way. */
+const WHO: Record<string, string> = {
+  "age-18-54": "If you are 18 to 54",
+  "if-applicable": "If it applies to you",
+  police: "If it applies to you",
+};
+/** The learner says how they apply. A guess from the ticks is wrong: a tick can mean "not for me". */
+const paperId = (g: Guide) => `${g.id}/way-paper`;
+const hasWays = (g: Guide) => g.steps.some((s) => s.items.some((i) => i.when === "paper"));
+/** The steps of the way to apply that the learner chose; online when they did not say. */
+const stepsFor = (g: Guide, p: Progress) => {
+  const other = p.ticks[paperId(g)]?.on ? "online" : "paper";
+  return g.steps
+    .map((s) => ({ ...s, items: s.items.filter((i) => i.when !== other) }))
+    .filter((s) => s.items.length > 0);
+};
+const counted = (g: Guide, p: Progress) => stepsFor(g, p).flatMap((s) => s.items);
 
 function Head({ g, p }: { g: Guide; p: Progress }) {
-  const all = items(g);
+  const all = counted(g, p);
   const done = all.filter((i) => p.ticks[tickId(g, i)]?.on);
   const next = all.find((i) => !p.ticks[tickId(g, i)]?.on);
   return (
@@ -52,7 +68,20 @@ export function Paperwork({
           Tick a step when it is done, or when it does not apply to you. This page never asks for your documents, dates
           or ID numbers.
         </p>
-        {g.steps.map((s) => (
+        {hasWays(g) && (
+          <div className="places">
+            <label>
+              <input
+                id="way-paper"
+                type="checkbox"
+                checked={p.ticks[paperId(g)]?.on ?? false}
+                onChange={(e) => tick(paperId(g), e.target.checked)}
+              />
+              I apply on paper, not online
+            </label>
+          </div>
+        )}
+        {stepsFor(g, p).map((s) => (
           <div key={s.id}>
             <h2>{s.title}</h2>
             {s.items.map((i) => (
@@ -68,7 +97,10 @@ export function Paperwork({
                 </label>
                 <details>
                   <summary>
-                    <span className="grow">{i.title}</span>
+                    <span className="grow">
+                      {i.title}
+                      {i.when && WHO[i.when] && <span className="small"> {WHO[i.when]}</span>}
+                    </span>
                   </summary>
                   <p>{i.how}</p>
                   {i.sources.map((x) => (
@@ -89,7 +121,7 @@ export function Paperwork({
       <p>Each checklist says what to do, what to have ready, and which official page says so.</p>
       <ul className="topics">
         {GUIDES.map((x) => {
-          const all = items(x);
+          const all = counted(x, p);
           const done = all.filter((i) => p.ticks[tickId(x, i)]?.on).length;
           return (
             <li key={x.id}>

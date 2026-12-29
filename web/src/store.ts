@@ -15,7 +15,7 @@ export function read(key: string): unknown {
     return null;
   }
 }
-/** False when the browser blocks storage (a private window): the app then says so. */
+/** False when the browser blocks storage: the app then says so. */
 export function write(key: string, value: unknown): boolean {
   try {
     if (value === null) localStorage.removeItem(key);
@@ -27,10 +27,12 @@ export function write(key: string, value: unknown): boolean {
 }
 
 export type Saved = "browser" | "off";
+/** Tries one write and removes it, so the first page can warn before anything is lost. */
+const works = () => write("paperbeaver-check", 1) && write("paperbeaver-check", null);
 
 export function useProgress() {
   const [progress, setProgress] = useState<Progress>(() => clean(read(KEY)));
-  const [saved, setSaved] = useState<Saved>("browser");
+  const [saved, setSaved] = useState<Saved>(() => (works() ? "browser" : "off"));
   const latest = useRef(progress);
   /** Goes up each time the progress is deleted, here or in another tab. */
   const [erased, setErased] = useState(0);

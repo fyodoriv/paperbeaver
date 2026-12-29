@@ -158,7 +158,59 @@ test("blocked storage: the app works and says that it does not save", () => {
   click("Start today’s questions");
   choose(right()[0]);
   click("Stop here");
-  expect(screen.getByText(/does not save your progress/)).toBeTruthy();
+  expect(screen.getAllByText(/does not save your progress/).length).toBeGreaterThan(0);
+});
+
+test("blocked storage: the first page says so, before anything is lost", () => {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  render(<App now={now} />);
+  expect(screen.getAllByText(/does not save your progress/).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/saved only in this browser/)).toBeNull();
+});
+
+test("the storage check leaves nothing behind", () => {
+  render(<App now={now} />);
+  expect(Object.keys(localStorage)).toEqual([]);
+});
+
+test("Stop on the last question asks about stopping, and Finish asks about finishing", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 1; i < 20; i++) click("Skip");
+  click("Stop the test");
+  expect(screen.getByText(/^Stop this test\?/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Finish and see the score" })).toBeNull();
+  click("Keep going");
+  click("Finish");
+  expect(screen.getByText(/^20 questions have no answer/)).toBeTruthy();
+});
+
+test("a running test still says that it is private", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  expect(screen.getByText(/your answers stay in this browser/)).toBeTruthy();
+});
+
+test("the citizenship checklist shows one way to apply, and a tick never changes the way", () => {
+  location.hash = "#paperwork/ca-citizenship-adult";
+  render(<App now={now} />);
+  const box = (name: string) => screen.queryByRole("checkbox", { name });
+  const sign = "Done: Sign in to your IRCC citizenship account";
+  expect(screen.getAllByText("If you are 18 to 54").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("If it applies to you").length).toBeGreaterThan(0);
+  expect(screen.getByText("0 of 35 steps done")).toBeTruthy();
+  expect(box("Done: Mail the application")).toBeNull();
+  fireEvent.click(box(sign) as HTMLElement);
+  expect(screen.getByText("1 of 35 steps done")).toBeTruthy();
+  fireEvent.click(box("I apply on paper, not online") as HTMLElement);
+  // The online tick is kept, does not count here, and does not hide a paper step.
+  expect(screen.getByText("0 of 36 steps done")).toBeTruthy();
+  expect(box(sign)).toBeNull();
+  expect(box("Done: Mail the application")).toBeTruthy();
+  fireEvent.click(box("I apply on paper, not online") as HTMLElement);
+  expect(screen.getByText("1 of 35 steps done")).toBeTruthy();
 });
 
 test("blocked storage: a mock test says at once that a reload loses it", () => {
