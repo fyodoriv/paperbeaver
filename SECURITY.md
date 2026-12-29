@@ -17,7 +17,7 @@ Only the latest `main` and the website. Update with `git pull` and `scripts/setu
 
 - A way to read sealed files, the key or an ID number without the owner.
 - Personal data in the repo, a log or a page.
-- The website sending data anywhere, or running code from a progress file.
+- The website sending anything beyond the [three anonymous counts](docs/privacy.md), or running code from a progress file.
 
 Known limits are in [docs/threat-model.md](docs/threat-model.md).
 

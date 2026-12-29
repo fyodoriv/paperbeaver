@@ -70,7 +70,7 @@ export function Today({
           <p>
             {EXAM.questions} questions in {EXAM.minutes} minutes. {EXAM.pass} right is a pass.
           </p>
-          <p>Private: nothing you do here is sent anywhere.</p>
+          <p>Private: your answers and dates are never sent anywhere.</p>
           {left !== null && left < 0 && end && (
             <p>
               {end >= day

@@ -1,5 +1,6 @@
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { countRound, countVisit } from "./count";
 import { Practice } from "./exam/Practice";
 import { Result, type Run, Session, cleanRun, isRight, makeItem, score } from "./exam/Session";
 import { TestDay } from "./exam/TestDay";
@@ -27,6 +28,9 @@ export function App({ now = realNow }: { now?: () => number }) {
   const { route, go, replace, leave } = useRoute((r: Route) =>
     (r === "test" && !open.current.run) || (r === "result" && !open.current.done) ? "today" : r,
   );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each time the page opens
+  useEffect(() => countVisit(localDay(now())), []);
 
   const [runSaved, setRunSaved] = useState(true);
   const setRun = useCallback((r: Run | null) => {
@@ -105,6 +109,7 @@ export function App({ now = realNow }: { now?: () => number }) {
           return { ...next, mocks: [...next.mocks, { at, right: score(r.items), of: r.items.length }].slice(-50) };
         });
       }
+      countRound(r.mode);
       setRun(null);
       setDone(r);
       open.current = { run: null, done: r };

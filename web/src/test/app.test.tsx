@@ -340,7 +340,7 @@ test("the audio book: the address is copied, the steps are shown, and every chap
 test("delete my data: asks first, then removes all of it, also in another open tab", () => {
   render(<App now={now} />);
   click("Save the dates");
-  expect(screen.getByText(/Nothing you do here is sent anywhere/)).toBeTruthy();
+  expect(screen.getByText(/Your answers and dates are never sent anywhere\. No account/)).toBeTruthy();
   click("Delete my data");
   click("Keep it");
   expect(localStorage.getItem("paperbeaver-progress")).toBeTruthy();
