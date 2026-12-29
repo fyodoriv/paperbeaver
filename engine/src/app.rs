@@ -30,7 +30,11 @@ const HELP: &str = "paperbeaver: Canadian paperwork, private, on this Mac
 /// Every action: name, where it runs, what it does. The web app shows this list
 /// and `actions --json` gives it to agents (`tests/action-parity.sh`).
 pub const ACTIONS: &[(&str, &str, &str)] = &[
-    ("listen", "agent", "Open the official audio book in Podcasts"),
+    (
+        "listen",
+        "agent",
+        "Open the official audio book in Podcasts",
+    ),
     ("list", "agent", "Show every process and what is next"),
     ("steps", "agent", "Show the public checklist of a process"),
     (
