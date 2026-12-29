@@ -30,7 +30,8 @@ The app sends no telemetry, so the metrics below are read by the person or by th
 | day plan: every question is met before the test day | `web/src/test/core.test.ts`: "the plan meets every question" |
 | 30-day window: the start day counts, and a day outside is refused | `web/src/test/core.test.ts`: "the window is 30 days"; `app.test.tsx`: "the dates" |
 | test-day list: the ticks stay after a reload | `web/src/test/app.test.tsx`: "test-day ticks" |
-| phone and Mac page share progress: both sides merge (simulated store) | `web/src/test/app.test.tsx`: "devices share progress" |
+| another device: a saved progress file is added, and a wrong file changes nothing | `web/src/test/app.test.tsx`: "a progress file" |
+| my place: office questions for Ontario and Toronto are only for people there | `web/src/test/app.test.tsx`: "the place decides"; `core.test.ts`: "local office holders" |
 | error: storage is blocked, and the app says that it does not save | `web/src/test/app.test.tsx`: "blocked storage" |
 | error: the page cannot build and the command says why | `tests/e2e/us-02-no-pnpm.sh` |
 
@@ -48,6 +49,16 @@ The app sends no telemetry, so the metrics below are read by the person or by th
 | adopt: old sealed files are copied exactly, and the old ones stay | `engine/tests/app.rs`: `adopt_copy_is_exact_keeps_the_source_and_refuses_an_existing_target` |
 | error: adopt refuses an agent, a link, and a folder other people use | `engine/tests/app.rs`: tests that start with `adopt_` |
 | error: a changed or swapped sealed file is refused | `engine/tests/paperwork.rs`: `a_tampered_or_swapped_file_is_refused` |
+
+## US-05: Follow a paperwork checklist on the web
+
+- **As** anyone with Canadian paperwork, **I want** a checklist that needs no install, **so that** I miss no step.
+- **Metric**: steps with no official source. **Target**: 0.
+
+| Case | Test |
+|---|---|
+| happy: a tick stays after a reload, and the next step moves on | `web/src/test/app.test.tsx`: "a paperwork step" |
+| every checklist opens and shows its sources | `web/src/test/app.test.tsx`: "every guide opens" |
 
 ## US-04: Trust the facts
 

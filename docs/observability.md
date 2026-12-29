@@ -27,7 +27,7 @@ The only log is the gate's: `.metrics/events.jsonl`, never committed.
 | Guide and official-page quote problems | 0 | any | `node scripts/check-guide.mjs` |
 | Clone to a passing doctor (US-01) | under 5 minutes | 2x | `time E2E_COLD=1 bash tests/e2e/us-01-setup.sh` |
 | Private values printed to an agent (US-03) | 0 | any | `bash tests/e2e/us-03-agent-refused.sh` |
-| Changed official pages | 0 | unfixed for 30 days | `bin/loonleaf sources --live` |
+| Changed official pages | 0 | unfixed for 30 days | `bin/paperbeaver sources --live` |
 | Comfort problems on the page | 0 | any | `node web/e2e/comfort.mjs` |
 | Gate time | under 120 s | 2x | `scripts/metrics.sh` |
 | Cost per run | none: no paid service | any paid call | none |
@@ -35,7 +35,7 @@ The only log is the gate's: `.metrics/events.jsonl`, never committed.
 ## Health check
 
 - `scripts/doctor.sh`: tools and folders. One `ok` or `FAIL` line each, with the fix.
-- `bin/loonleaf doctor`: the sealed folder (modes, links, key, leftovers).
+- `bin/paperbeaver doctor`: the sealed folder (modes, links, key, leftovers).
 
 ## Checkup and caching
 

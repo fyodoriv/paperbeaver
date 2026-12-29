@@ -1,5 +1,5 @@
 [package]
-name = "loonleaf"
+name = "paperbeaver"
 version = "0.1.0"
 edition = "2024"
 description = "Private, local-first helper for Canadian paperwork: sealed answers, steps and deadlines."

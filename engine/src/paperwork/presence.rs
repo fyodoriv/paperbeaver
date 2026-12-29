@@ -16,7 +16,7 @@ pub type Ask = Box<dyn Fn(&str) -> bool>;
 // login password when Touch ID is off or fails. Exit 0 means the owner said yes.
 const SWIFT: &str = r#"import LocalAuthentication
 import Foundation
-let reason = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "use loonleaf"
+let reason = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "use paperbeaver"
 let ctx = LAContext()
 var err: NSError?
 guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else { exit(3) }

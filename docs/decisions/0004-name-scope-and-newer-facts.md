@@ -11,7 +11,9 @@ it names no current office holder.
 
 ## Decision
 
-- **Name**: loonleaf = loon + loose-leaf paper + maple leaf. It was free on npm, crates.io and GitHub.
+- **Name**: paperbeaver. The beaver is a national symbol of Canada and a hard worker; paper is what it works
+  on. The owner picked it over the first name, which nobody could guess. A quick look found no app
+  with this name; it was not a trademark check.
 - **Scope**: any government paperwork of a person in Canada. Each process is one JSON file or one
   Rust module. It starts with citizenship, the passport, changes after citizenship, and the PR card.
 - **The owner's dates** live in three private places, never in this repo: the sealed tracker, the

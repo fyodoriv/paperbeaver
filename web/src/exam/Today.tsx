@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Bar, Button, Loon } from "../ui/kit";
+import { Bar, Beaver, Button } from "../ui/kit";
 import {
   EXAM,
+  PLACES,
+  type Place,
   type Progress,
   type Today as Work,
   addDays,
@@ -12,6 +14,7 @@ import {
   lastDay,
   localDay,
   missed,
+  pack,
   passed,
   ready,
 } from "./core";
@@ -29,6 +32,8 @@ export function Today({
   mock,
   repeat,
   plan,
+  live,
+  load,
 }: {
   progress: Progress;
   work: Work;
@@ -37,6 +42,8 @@ export function Today({
   mock: () => void;
   repeat: () => void;
   plan: (start: string, test: string) => void;
+  live: (place: Place) => void;
+  load: (text: string) => boolean;
 }) {
   const day = localDay(now);
   const e = estimate(p);
@@ -66,11 +73,11 @@ export function Today({
             <p>
               {end >= day
                 ? `Passed? Congratulations. If not, pick a new day below. Your window ends ${friendly(end)}.`
-                : "If you have not passed, read your invitation and contact IRCC. You can set new dates below."}
+                : "If you have not passed, read your invitation and contact the immigration department (IRCC). You can set new dates below."}
             </p>
           )}
         </div>
-        <Loon />
+        <Beaver />
       </header>
 
       <div className="two">
@@ -118,6 +125,25 @@ export function Today({
 
       <PlanForm key={`${p.plan?.start}-${p.plan?.test}`} progress={p} day={day} save={plan} />
 
+      <fieldset className="card">
+        <legend>Where do you live?</legend>
+        <p className="small">The test can ask who holds office there.</p>
+        <div className="places">
+          {(Object.keys(PLACES) as Place[]).map((id) => (
+            <label key={id}>
+              <input
+                id={`place-${id}`}
+                type="radio"
+                name="place"
+                checked={p.place?.id === id}
+                onChange={() => live(id)}
+              />
+              <span>{PLACES[id]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
       <h2>{all ? "You are ready for the real test" : "You are ready when all three are done"}</h2>
       <ul className="ready">
         {steps.map((s) => (
@@ -148,7 +174,51 @@ export function Today({
           </ul>
         </>
       )}
+      <Move progress={p} day={day} load={load} />
     </section>
+  );
+}
+
+/** Progress to another device: a file out, a file in. Both sides are kept. */
+function Move({ progress, day, load }: { progress: Progress; day: string; load: (text: string) => boolean }) {
+  const [said, setSaid] = useState("");
+  const save = () => {
+    const url = URL.createObjectURL(new Blob([pack(progress)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `paperbeaver-progress-${day}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setSaid("Saved to your downloads. Send the file to your other device and open it there on this page.");
+  };
+  const open = async (file: File | undefined) => {
+    if (!file) return;
+    const good = load(await file.text().catch(() => ""));
+    setSaid(good ? "Added. Your progress from both devices is here now." : "This is not a paperbeaver progress file.");
+  };
+  return (
+    <details>
+      <summary>
+        <span className="grow">Use your progress on another device</span>
+      </summary>
+      <p>Save your progress as a file here. Then open this page on the other device and add the file.</p>
+      <div className="row">
+        <Button onClick={save}>Save my progress as a file</Button>
+        <label className="file">
+          Add a progress file
+          <input
+            id="progress-file"
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => {
+              void open(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </div>
+      <output className="small">{said}</output>
+    </details>
   );
 }
 

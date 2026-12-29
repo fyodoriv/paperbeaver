@@ -1,4 +1,4 @@
-//! `loonleaf <verb> …`: the private tracker, in a terminal only.
+//! `paperbeaver <verb> …`: the private tracker, in a terminal only.
 //!
 //! Private values (dates, places, notes) are typed at a prompt, never after
 //! the command: `ps` shows a command's words to every account on the Mac, and
@@ -21,7 +21,7 @@ pub struct Owner<'a> {
     pub ask: &'a mut dyn FnMut(&str) -> Option<String>,
 }
 
-const USAGE: &str = "usage: loonleaf <list|show|mark|set|trip|untrip|temp|untemp|presence|attach|files|export-file|sources|doctor>";
+const USAGE: &str = "usage: paperbeaver <list|show|mark|set|trip|untrip|temp|untemp|presence|attach|files|export-file|sources|doctor>";
 
 /// Verbs only the owner runs, in a terminal: an agent that could change dates
 /// could probe the redacted view for the private values, and documents never
@@ -113,20 +113,20 @@ pub fn run_as(
     let terminal = owner.terminal;
     if f.reveal && !terminal {
         return Ok((
-            "loonleaf: --reveal works only in a terminal: dates, notes and files never go to agents or pipes".into(),
+            "paperbeaver: --reveal works only in a terminal: dates, notes and files never go to agents or pipes".into(),
             2,
         ));
     }
     let owner_only = OWNER_ONLY.contains(&verb);
     if !terminal && owner_only {
         return Ok((
-            format!("loonleaf: {OWNER_ONLY_REASON}; agents and pipes cannot"),
+            format!("paperbeaver: {OWNER_ONLY_REASON}; agents and pipes cannot"),
             2,
         ));
     }
     if !terminal && (f.sign || f.add_note) {
         return Ok((
-            "loonleaf: only you type sign days and notes, in a terminal; agents and pipes cannot"
+            "paperbeaver: only you type sign days and notes, in a terminal; agents and pipes cannot"
                 .into(),
             2,
         ));
@@ -135,11 +135,11 @@ pub fn run_as(
     if terminal
         && (f.reveal || owner_only || f.sign || f.add_note)
         && !presence::confirm(&format!(
-            "show or change your private paperwork (loonleaf {verb})"
+            "show or change your private paperwork (paperbeaver {verb})"
         ))
     {
         return Ok((
-            "loonleaf: macOS did not confirm you (Touch ID or your login password), so nothing private was shown or changed".into(),
+            "paperbeaver: macOS did not confirm you (Touch ID or your login password), so nothing private was shown or changed".into(),
             2,
         ));
     }
@@ -262,7 +262,7 @@ pub fn run_as(
         let ids: Vec<&str> = facts::processes().iter().map(|p| p.id).collect();
         return Ok((
             format!(
-                "usage: loonleaf {verb} <process> … (processes: {})",
+                "usage: paperbeaver {verb} <process> … (processes: {})",
                 ids.join(", ")
             ),
             2,
@@ -285,7 +285,7 @@ pub fn run_as(
         };
         Some((
             format!(
-                "loonleaf: type private values at the prompt, not after the command: `ps` shows a command's words to every account on this Mac, and your shell history keeps them (delete that line from it). Run `loonleaf {how}` and answer the questions."
+                "paperbeaver: type private values at the prompt, not after the command: `ps` shows a command's words to every account on this Mac, and your shell history keeps them (delete that line from it). Run `paperbeaver {how}` and answer the questions."
             ),
             2,
         ))
@@ -382,7 +382,7 @@ pub fn run_as(
         "mark" => {
             let (Some(item), Some(state)) = (rest.first().copied(), rest.get(1).copied()) else {
                 return Ok((
-                    format!("usage: loonleaf mark {pid} <item> <todo|done|na> [--add-note]"),
+                    format!("usage: paperbeaver mark {pid} <item> <todo|done|na> [--add-note]"),
                     2,
                 ));
             };
@@ -504,7 +504,7 @@ pub fn run_as(
             else {
                 return Ok((
                     format!(
-                        "enter the day you became a PR first: run bin/loonleaf set {pid} pr_date in a terminal"
+                        "enter the day you became a PR first: run bin/paperbeaver set {pid} pr_date in a terminal"
                     ),
                     1,
                 ));
@@ -558,7 +558,7 @@ pub fn run_as(
         }
         "attach" => {
             let (Some(item), Some(file)) = (rest.first().copied(), rest.get(1).copied()) else {
-                return Ok((format!("usage: loonleaf attach {pid} <item> <file>"), 2));
+                return Ok((format!("usage: paperbeaver attach {pid} <item> <file>"), 2));
             };
             let path = absolute(file);
             let r = store::update(user_dir, pid, |ps, p| {

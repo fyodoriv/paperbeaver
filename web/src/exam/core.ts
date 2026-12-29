@@ -31,6 +31,8 @@ interface Raw {
   now?: { text: string; source: string; checked: string };
   source?: string;
   checked?: string;
+  /** Only for people who live there. */
+  place?: string;
 }
 export type Topic = keyof typeof BANK;
 export interface Question extends Raw {
@@ -55,6 +57,15 @@ export const TOPIC_IDS = Object.keys(BANK) as Topic[];
 export const QUESTIONS: Question[] = TOPIC_IDS.flatMap((topic) => (BANK[topic] as Raw[]).map((q) => ({ ...q, topic })));
 const BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
 export const question = (id: string) => BY_ID.get(id);
+
+/** Where the learner lives decides which local office holders they study. */
+export const PLACES = {
+  toronto: "Toronto",
+  ontario: "Ontario, outside Toronto",
+  other: "Another province or territory",
+};
+export type Place = keyof typeof PLACES;
+const isPlace = (x: unknown): x is Place => typeof x === "string" && Object.hasOwn(PLACES, x);
 
 /** What the learner knows about one question. `t` is when it last changed, in ms. */
 export interface Card {
@@ -82,9 +93,17 @@ export interface Progress {
   cards: Record<string, Card>;
   mocks: Mock[];
   plan: Plan | null;
+  /** Test-day items, and paperwork steps as `<guide>/<step>`. */
   ticks: Record<string, { on: boolean; t: number }>;
+  place: { id: Place; t: number } | null;
 }
-export const EMPTY: Progress = { v: 1, cards: {}, mocks: [], plan: null, ticks: {} };
+export const EMPTY: Progress = { v: 1, cards: {}, mocks: [], plan: null, ticks: {}, place: null };
+
+/** The questions for this learner. With no place set, only the ones for all of Canada. */
+export function bank(p: Progress): Question[] {
+  const here = p.place?.id;
+  return QUESTIONS.filter((q) => !q.place || q.place === here || (q.place === "ontario" && here === "toronto"));
+}
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
@@ -148,10 +167,17 @@ const trueFalse = (q: Question) => q.answers.length === 2;
 export const options = (q: Question, random = Math.random) =>
   trueFalse(q) ? q.answers.slice().sort().reverse() : shuffle(q.answers, random);
 
-export const missed = (p: Progress) => QUESTIONS.filter((q) => p.cards[q.id] && !p.cards[q.id].last).map((q) => q.id);
-export const unseen = (p: Progress) => QUESTIONS.filter((q) => !p.cards[q.id]).map((q) => q.id);
+export const missed = (p: Progress) =>
+  bank(p)
+    .filter((q) => p.cards[q.id] && !p.cards[q.id].last)
+    .map((q) => q.id);
+export const unseen = (p: Progress) =>
+  bank(p)
+    .filter((q) => !p.cards[q.id])
+    .map((q) => q.id);
 export const due = (p: Progress, today: string) =>
-  QUESTIONS.filter((q) => p.cards[q.id] && p.cards[q.id].due <= today)
+  bank(p)
+    .filter((q) => p.cards[q.id] && p.cards[q.id].due <= today)
     .sort((a, b) => p.cards[a.id].box - p.cards[b.id].box)
     .map((q) => q.id);
 
@@ -173,7 +199,7 @@ const CALM_DAYS = 2;
 /** Today's work: every question that is due, and enough new ones to finish before the test. */
 export function today(p: Progress, now: number, random = Math.random): Today {
   const day = localDay(now);
-  const met = Object.values(p.cards).filter((c) => c.first === day).length;
+  const met = bank(p).filter((q) => p.cards[q.id]?.first === day).length;
   const left = unseen(p);
   const until = p.plan ? daysBetween(day, p.plan.test) : -1;
   const days = until < 0 ? FREE_DAYS : Math.max(1, until - CALM_DAYS);
@@ -190,9 +216,9 @@ export function today(p: Progress, now: number, random = Math.random): Today {
 }
 
 /** A mock test: 20 different questions, at most two about who holds office. */
-export function mockTest(random = Math.random): string[] {
+export function mockTest(p: Progress, random = Math.random): string[] {
   let office = 0;
-  return shuffle(QUESTIONS, random)
+  return shuffle(bank(p), random)
     .filter((q) => q.topic !== "office" || office++ < 2)
     .slice(0, EXAM.questions)
     .map((q) => q.id);
@@ -214,7 +240,8 @@ export interface Estimate {
 }
 /** An estimate, not a promise: it assumes the real questions are like these. */
 export function estimate(p: Progress): Estimate {
-  const mean = QUESTIONS.reduce((s, q) => s + chance(q, p.cards[q.id]), 0) / QUESTIONS.length;
+  const list = bank(p);
+  const mean = list.reduce((s, q) => s + chance(q, p.cards[q.id]), 0) / list.length;
   const n = EXAM.questions;
   let pass = 0;
   let ways = 1; // n choose k, for k from n down to the pass mark
@@ -222,7 +249,7 @@ export function estimate(p: Progress): Estimate {
     pass += ways * mean ** k * (1 - mean) ** (n - k);
     ways = (ways * k) / (n - k + 1);
   }
-  return { score: Math.round(mean * n), pass, seen: QUESTIONS.length - unseen(p).length };
+  return { score: Math.round(mean * n), pass, seen: list.length - unseen(p).length };
 }
 
 export interface Ready {
@@ -234,10 +261,11 @@ const READY_SCORE = 18;
 /** Three signs that the real test is safe to start. */
 export function ready(p: Progress): Ready[] {
   const e = estimate(p);
+  const all = bank(p).length;
   const good = [...p.mocks].reverse().findIndex((m) => m.right < READY_SCORE);
   const row = good === -1 ? p.mocks.length : good;
   return [
-    { label: "Meet every question once", done: e.seen === QUESTIONS.length, now: `${e.seen} of ${QUESTIONS.length}` },
+    { label: "Meet every question once", done: e.seen === all, now: `${e.seen} of ${all}` },
     {
       label: `Reach an estimated score of ${READY_SCORE}`,
       done: e.score >= READY_SCORE,
@@ -250,7 +278,9 @@ export function ready(p: Progress): Ready[] {
 /** The last day of the 30-day window that starts on `start`. */
 export const lastDay = (start: string) => addDays(start, EXAM.windowDays - 1);
 
-const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+/** Year 2100: a later time in a progress file is a mistake and would win every merge. */
+const LATEST = 4_102_444_800_000;
+const num = (x: unknown): x is number => typeof x === "number" && x >= 0 && x < LATEST;
 /**
  * Saved progress as read from storage: anything broken is left out. A question this version
  * does not know stays: dropping it would undo a newer version of the page on another device.
@@ -287,7 +317,9 @@ export function clean(raw: unknown): Progress {
   const pl = r.plan as Plan | null | undefined;
   const plan =
     pl && isDay(pl.start) && isDay(pl.test) && num(pl.t) ? { start: pl.start, test: pl.test, t: pl.t } : null;
-  return { v: 1, cards, mocks, plan, ticks };
+  const at = r.place as Progress["place"] | undefined;
+  const place = at && isPlace(at.id) && num(at.t) ? { id: at.id, t: at.t } : null;
+  return { v: 1, cards, mocks, plan, ticks, place };
 }
 
 /** Two devices' progress as one: the newest change of each item wins, no mock is lost. */
@@ -304,6 +336,7 @@ export function merge(a: Progress, b: Progress): Progress {
     mocks: [...mocks.values()].sort((x, y) => x.at - y.at).slice(-50),
     plan: !a.plan || (b.plan && b.plan.t > a.plan.t) ? b.plan : a.plan,
     ticks: newest(a.ticks, b.ticks),
+    place: !a.place || (b.place && b.place.t > a.place.t) ? b.place : a.place,
   };
 }
 
@@ -311,5 +344,12 @@ export function merge(a: Progress, b: Progress): Progress {
 export function pack(p: Progress): string {
   const sorted = <T>(x: Record<string, T>) =>
     Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)));
-  return JSON.stringify({ v: 1, cards: sorted(p.cards), mocks: p.mocks, plan: p.plan, ticks: sorted(p.ticks) });
+  return JSON.stringify({
+    v: 1,
+    cards: sorted(p.cards),
+    mocks: p.mocks,
+    plan: p.plan,
+    ticks: sorted(p.ticks),
+    place: p.place,
+  });
 }

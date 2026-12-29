@@ -104,7 +104,7 @@
     "id": "capital-ontario",
     "q": "What is the capital of Ontario?",
     "answers": ["Toronto", "Ottawa", "Hamilton", "Kingston"],
-    "why": "Your own province. Toronto is the capital; Ottawa is the national capital.",
+    "why": "Toronto is the capital of the province; Ottawa is the national capital.",
     "level": 1,
     "chapter": "canadas-regions",
     "quote": "Central Canada Quebec Ontario Québec City Toronto"

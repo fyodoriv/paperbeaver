@@ -7,4 +7,4 @@ Cases that pin how an agent behaves with the skills. Synthetic data only.
 - `run.sh`: checks the case files (fields, skill exists). **It does not run a model.**
 
 To grade behavior, give an agent each case's `input` with a scratch data folder
-(`LOONLEAF_PRIVATE` in the temp folder) and judge the answer against `expect` and the rubric.
+(`PAPERBEAVER_PRIVATE` in the temp folder) and judge the answer against `expect` and the rubric.

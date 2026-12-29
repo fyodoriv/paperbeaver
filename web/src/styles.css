@@ -1,4 +1,4 @@
-/* A loon on a northern lake: black, white, deep water, and the loon's red eye as the one accent. */
+/* A beaver on a northern lake: deep water, white paper, and one red tick as the accent. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#ffffff, #0c181c);
@@ -279,7 +279,7 @@ footer {
   z-index: 1;
   padding: 24px 20px 0;
 }
-.loon {
+.mascot {
   display: block;
   overflow: visible;
   width: 100%;
@@ -299,17 +299,50 @@ footer {
   stroke-width: 2;
   stroke-linecap: round;
 }
-.mirror {
-  fill: #051f28;
+.fur {
+  fill: #8a5532;
+}
+.belly {
+  fill: #d9ac7f;
+}
+.tail {
+  fill: #4b2f20;
+}
+.log {
+  fill: #6b4a33;
+}
+.cut {
+  fill: #e3c49b;
+}
+.weave,
+.line,
+.tick,
+.paw {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.weave {
+  stroke: #7d5638;
+  stroke-width: 1.5;
+}
+.line {
+  stroke: #7c9097;
+  stroke-width: 2.5;
+}
+.tick {
+  stroke: #c2183a;
+  stroke-width: 3.5;
+}
+.paw {
+  stroke: #744526;
+  stroke-width: 12;
 }
 .black {
   fill: #0b0f10;
 }
 .white {
   fill: #f4f8f8;
-}
-.eye {
-  fill: #e0243f;
 }
 @media (min-width: 720px) {
   .lake {
@@ -322,7 +355,7 @@ footer {
     flex: 1;
     padding: 24px 28px;
   }
-  .loon {
+  .mascot {
     width: 48%;
     max-height: none;
   }
@@ -501,6 +534,68 @@ input[type="date"] {
   .topics {
     grid-template-columns: 1fr 1fr;
   }
+}
+/* A paperwork step: a tick box, and the text that opens */
+.step {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--card);
+}
+.step details {
+  flex: 1;
+  border: 0;
+}
+.box {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.box input,
+.places input {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--red);
+}
+.step:has(input:checked) summary {
+  color: var(--soft);
+}
+fieldset {
+  border: 0;
+}
+legend {
+  float: left;
+  width: 100%;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+.places label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+}
+.file {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.file input {
+  font: inherit;
+  min-height: 48px;
+  padding: 8px 0;
+  max-width: 100%;
 }
 details {
   border-bottom: 1px solid var(--card);

@@ -1,11 +1,11 @@
-//! The `loonleaf` command itself: settings, the data folder, the copy and the
+//! The `paperbeaver` command itself: settings, the data folder, the copy and the
 //! processes from JSON. Synthetic data only, in temp folders.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn temp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("loonleaf-app-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("paperbeaver-app-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     std::fs::canonicalize(d).unwrap()
@@ -13,15 +13,15 @@ fn temp(name: &str) -> PathBuf {
 
 /// Runs the real binary with its own root and settings; `private` pins the data folder.
 fn run(dir: &Path, private: bool, args: &[&str]) -> (i32, String, String) {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_loonleaf"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_paperbeaver"));
     c.args(args)
-        .env("LOONLEAF_ROOT", dir)
-        .env("LOONLEAF_SETTINGS", dir.join("settings.toml"))
-        .env_remove("LOONLEAF_USER")
-        .env_remove("LOONLEAF_PRIVATE")
-        .env("LOONLEAF_TEST_VAULT_KEY", "ab".repeat(32));
+        .env("PAPERBEAVER_ROOT", dir)
+        .env("PAPERBEAVER_SETTINGS", dir.join("settings.toml"))
+        .env_remove("PAPERBEAVER_USER")
+        .env_remove("PAPERBEAVER_PRIVATE")
+        .env("PAPERBEAVER_TEST_VAULT_KEY", "ab".repeat(32));
     if private {
-        c.env("LOONLEAF_PRIVATE", dir.join("private"));
+        c.env("PAPERBEAVER_PRIVATE", dir.join("private"));
     }
     let Output {
         status,
@@ -108,10 +108,10 @@ fn adopt_copy_is_exact_keeps_the_source_and_refuses_an_existing_target() {
     std::fs::create_dir_all(from.join("docs")).unwrap();
     std::fs::write(from.join("a.sqv"), b"CANARY-A").unwrap();
     std::fs::write(from.join("docs/b.sqv"), b"CANARY-B").unwrap();
-    assert_eq!(loonleaf::app::copy_sealed(&from, &to), Ok(2));
+    assert_eq!(paperbeaver::app::copy_sealed(&from, &to), Ok(2));
     assert_eq!(std::fs::read(to.join("docs/b.sqv")).unwrap(), b"CANARY-B");
     assert_eq!(std::fs::read(from.join("a.sqv")).unwrap(), b"CANARY-A");
-    let again = loonleaf::app::copy_sealed(&from, &to).unwrap_err();
+    let again = paperbeaver::app::copy_sealed(&from, &to).unwrap_err();
     assert!(again.contains("already exists"));
     assert!(!d.join("own/paperwork.copying").exists());
 }
@@ -123,7 +123,7 @@ fn adopt_copy_refuses_links_and_leaves_nothing_behind() {
     let from = d.join("from");
     std::fs::create_dir_all(&from).unwrap();
     std::os::unix::fs::symlink("/etc/hosts", from.join("x.sqv")).unwrap();
-    let said = loonleaf::app::copy_sealed(&from, &d.join("to")).unwrap_err();
+    let said = paperbeaver::app::copy_sealed(&from, &d.join("to")).unwrap_err();
     assert!(said.contains("is a link"));
     assert!(!d.join("to").exists());
 }
@@ -194,22 +194,22 @@ fn a_changed_tmpdir_does_not_make_a_real_folder_a_test_folder() {
         .join(std::process::id().to_string());
     std::fs::create_dir_all(real.join("private")).unwrap();
     for tmp in ["/", "/no-such-folder", real.to_str().unwrap()] {
-        let out = Command::new(env!("CARGO_BIN_EXE_loonleaf"))
+        let out = Command::new(env!("CARGO_BIN_EXE_paperbeaver"))
             .args(["show", "citizenship"])
             .env("TMPDIR", tmp)
-            .env("LOONLEAF_ROOT", &real)
-            .env("LOONLEAF_SETTINGS", real.join("settings.toml"))
-            .env("LOONLEAF_PRIVATE", real.join("private"))
-            .env("LOONLEAF_TEST_VAULT_KEY", "ab".repeat(32))
+            .env("PAPERBEAVER_ROOT", &real)
+            .env("PAPERBEAVER_SETTINGS", real.join("settings.toml"))
+            .env("PAPERBEAVER_PRIVATE", real.join("private"))
+            .env("PAPERBEAVER_TEST_VAULT_KEY", "ab".repeat(32))
             .args(["--reveal"])
             .output()
             .unwrap();
-        let home = Command::new(env!("CARGO_BIN_EXE_loonleaf"))
+        let home = Command::new(env!("CARGO_BIN_EXE_paperbeaver"))
             .args(["doctor"])
             .env("TMPDIR", tmp)
-            .env("LOONLEAF_SETTINGS", real.join("settings.toml"))
-            .env("LOONLEAF_PRIVATE", real.join("private"))
-            .env("LOONLEAF_TEST_VAULT_KEY", "ab".repeat(32))
+            .env("PAPERBEAVER_SETTINGS", real.join("settings.toml"))
+            .env("PAPERBEAVER_PRIVATE", real.join("private"))
+            .env("PAPERBEAVER_TEST_VAULT_KEY", "ab".repeat(32))
             .output()
             .unwrap();
         assert!(!out.status.success(), "TMPDIR={tmp}");
@@ -258,13 +258,13 @@ fn a_missing_key_never_gets_a_new_one_over_sealed_files() {
         ),
     );
     let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
-    let out = Command::new(env!("CARGO_BIN_EXE_loonleaf"))
+    let out = Command::new(env!("CARGO_BIN_EXE_paperbeaver"))
         .args(["mark", "passport", "submit-application", "done"])
         .env("PATH", path)
-        .env("LOONLEAF_ROOT", &d)
-        .env("LOONLEAF_SETTINGS", d.join("settings.toml"))
-        .env("LOONLEAF_PRIVATE", d.join("private"))
-        .env_remove("LOONLEAF_TEST_VAULT_KEY")
+        .env("PAPERBEAVER_ROOT", &d)
+        .env("PAPERBEAVER_SETTINGS", d.join("settings.toml"))
+        .env("PAPERBEAVER_PRIVATE", d.join("private"))
+        .env_remove("PAPERBEAVER_TEST_VAULT_KEY")
         .output()
         .unwrap();
     assert!(!out.status.success());
@@ -303,7 +303,7 @@ fn any_command_removes_an_old_report_page() {
 #[test]
 fn adopt_is_refused_when_other_people_have_files_there() {
     let d = temp("others");
-    assert!(!loonleaf::app::other_people(&d));
+    assert!(!paperbeaver::app::other_people(&d));
     std::fs::create_dir_all(d.join("users/sam/paperwork")).unwrap();
-    assert!(loonleaf::app::other_people(&d));
+    assert!(paperbeaver::app::other_people(&d));
 }

@@ -23,7 +23,7 @@ GITIGNORE_EXTRA: '
     # Personal data stays local (see docs/privacy.md)
 
     private/'
-NAME: loonleaf
+NAME: paperbeaver
 OWNER: Fyodor
 PROFILE: assistant
 PROFILE_LABEL: personal AI assistant
@@ -48,7 +48,7 @@ ROUTING_ROWS: '| Add an assistant feature | `skills/<feature>/SKILL.md` and a ca
 
     | Add reference material | `knowledge/<topic>.md` | `knowledge/README.md` |
 
-    | Report a problem or idea in loonleaf | follow [`CONTRIBUTING.md`](CONTRIBUTING.md#report-problems-and-ideas):
+    | Report a problem or idea in paperbeaver | follow [`CONTRIBUTING.md`](CONTRIBUTING.md#report-problems-and-ideas):
     ask before posting | none |'
 SETUP_EXTRA: mkdir -p private
 STACK: rust

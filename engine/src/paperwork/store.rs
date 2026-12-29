@@ -609,7 +609,7 @@ pub fn export_file(
         .files
         .iter()
         .find(|f| f.id == id)
-        .ok_or("no such file id; list them with `loonleaf files`")?;
+        .ok_or("no such file id; list them with `paperbeaver files`")?;
     if out.exists() {
         return Err("the output path exists; pick a new one".into());
     }
@@ -1432,7 +1432,7 @@ pub fn doctor(user_dir: &Path) -> Vec<Finding> {
         out.push((
             "WARN",
             format!(
-                "a save lock is {} old: if no loonleaf is saving, delete {}",
+                "a save lock is {} old: if no paperbeaver is saving, delete {}",
                 plural(minutes, "minute"),
                 lock.display()
             ),

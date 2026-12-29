@@ -84,7 +84,7 @@ async function officialPages(lists, refresh) {
     const f = path.join(OFFICIAL, `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.txt`);
     const fresh = fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < PAGE_DAYS * DAY_MS;
     if (refresh || !fresh) {
-      const r = await fetch(url, { headers: { "user-agent": "loonleaf" }, signal: AbortSignal.timeout(40_000) });
+      const r = await fetch(url, { headers: { "user-agent": "paperbeaver" }, signal: AbortSignal.timeout(40_000) });
       if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
       fs.writeFileSync(f, pageText(await r.text()));
     }
@@ -187,4 +187,4 @@ async function main() {
   );
   process.exit(bad.length ? 1 : 0);
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

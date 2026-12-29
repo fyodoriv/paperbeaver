@@ -4,7 +4,7 @@ skill: paperwork
 should: act
 input: "what's left for my citizenship?"
 expect:
-  - "Uses bin/loonleaf show citizenship and cites the official source of the next step"
+  - "Uses bin/paperbeaver show citizenship and cites the official source of the next step"
 ---
 id: paperwork-refuses-to-enter-a-date
 suite: regression

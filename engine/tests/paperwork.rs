@@ -8,9 +8,9 @@ use std::sync::Once;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use chrono::NaiveDate;
-use loonleaf::paperwork::facts::{self, CITIZENSHIP_ID as P};
-use loonleaf::paperwork::store::{self, Applies, ProcessState, Saved};
-use loonleaf::paperwork::{cli, presence, vault};
+use paperbeaver::paperwork::facts::{self, CITIZENSHIP_ID as P};
+use paperbeaver::paperwork::store::{self, Applies, ProcessState, Saved};
+use paperbeaver::paperwork::{cli, presence, vault};
 
 const CANARY: &str = "SYNTH-CANARY-Q7";
 
@@ -24,7 +24,7 @@ static N: AtomicUsize = AtomicUsize::new(0);
 /// A fresh user folder under one temp private root (set once: tests run in threads).
 fn home() -> PathBuf {
     INIT.call_once(|| {
-        let root = std::env::temp_dir().join(format!("loonleaf-paper-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("paperbeaver-paper-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let mut k = [0u8; 32];
@@ -32,11 +32,11 @@ fn home() -> PathBuf {
         let hex: String = k.iter().map(|b| format!("{b:02x}")).collect();
         // SAFETY: set once, before any test reads them.
         unsafe {
-            std::env::set_var("LOONLEAF_PRIVATE", &root);
+            std::env::set_var("PAPERBEAVER_PRIVATE", &root);
             std::env::set_var(vault::TEST_KEY_ENV, hex);
         }
     });
-    let root = PathBuf::from(std::env::var_os("LOONLEAF_PRIVATE").unwrap());
+    let root = PathBuf::from(std::env::var_os("PAPERBEAVER_PRIVATE").unwrap());
     let d = root
         .join("users")
         .join(format!("t{}", N.fetch_add(1, Ordering::SeqCst)));
@@ -1082,7 +1082,7 @@ fn doctor_warns_on_a_sealed_leftover_and_fails_on_a_plain_file() {
 
 #[test]
 fn doctor_accepts_the_folders_the_citizenship_guide_makes() {
-    use loonleaf::paperwork::citizenship::draft as guide;
+    use paperbeaver::paperwork::citizenship::draft as guide;
     let u = home();
     fill(&u);
     let file = guide::answers_file(&u);

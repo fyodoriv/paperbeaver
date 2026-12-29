@@ -9,26 +9,25 @@ Personal data stays out of git. Details and limits: [threat-model.md](threat-mod
 | Code, questions, official facts | the repo | yes, it holds no personal data |
 | Tracker: dates, trips, notes, scans, progress marks | `private/paperwork/`, encrypted | no |
 | Application answers and proofs | `private/paperwork/citizenship/`, encrypted | to your agent, if you use the guide |
-| Encryption key | macOS Keychain, service `loonleaf`, account `paperwork-key` | no |
-| Exam progress | your browser; on the claude.ai page also your private page store | only with the claude.ai page |
+| Encryption key | macOS Keychain, service `paperbeaver`, account `paperwork-key` | no |
+| Exam progress and paperwork ticks | your browser | only in a file that you save and send |
 | Agent preferences (optional) | `private/profile/`, `private/memory/`, plain text | your agent reads them |
 
-The data folder is, in this order: `LOONLEAF_PRIVATE` (tests), the `data` setting, `private/`.
+The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` setting, `private/`.
 
-## Exam progress
+## Progress on the web page
 
 - **What it is**: per question, how often you were right or wrong and when it returns; mock test
-  scores and times; test-day ticks; your two plan dates.
+  scores and times; test-day and paperwork ticks; your two plan dates; Toronto, Ontario or elsewhere.
 - **Where**: in this browser (`localStorage`). A running test is kept there too, so a refresh keeps it.
-- **On the claude.ai page**: the same progress is also saved in that page's store under your own
-  user id. It is shared between devices that open that page. Only you can see it.
-- **The local file and the claude.ai page do not share progress** with each other.
+- **Another device**: you save a file and add it there. The page sends nothing by itself.
+- **A paperwork tick can show what you apply for** to someone who uses the same browser.
 - **It never holds** a name, an ID number or tracker data. The only dates you type are the test
   window dates. The rest are study timestamps.
-- **To delete it**: clear the site data in your browser. For the page, ask your agent to delete the
-  stored record, or delete the page.
+- **To delete it**: clear the site data in your browser. Delete the saved files too.
 
-The page holds only public facts. It never shows private tracker progress.
+The page holds only public facts. Its ticks and the sealed tracker are separate: it never shows
+private tracker progress.
 
 ## The guided application
 

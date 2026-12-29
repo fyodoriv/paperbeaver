@@ -1,6 +1,6 @@
 //! Paperwork beyond citizenship: each process is one JSON file of public facts
 //! in `engine/processes/`, built into the binary. Every item cites an official
-//! page and a quote; `loonleaf sources --live` re-reads them all.
+//! page and a quote; `paperbeaver sources --live` re-reads them all.
 
 use serde::Deserialize;
 use std::sync::OnceLock;

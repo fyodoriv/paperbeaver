@@ -8,7 +8,7 @@
 # Fast yet full: a step that passed is skipped while the repo's inputs are
 # unchanged (hash of tracked, staged, unstaged, and untracked files, like the
 # nx cache). Any change re-runs every step. NO_CACHE=1 forces a full run (do it
-# after a tool upgrade). CHECK_OFFLINE=1 skips steps that need the network.
+# after a tool upgrade). CHECK_OFFLINE=1 skips the tasks lint. The guide check always needs the network.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-full}"
@@ -110,7 +110,7 @@ if [ "$mode" != fast ]; then
   step rust-lint engine cargo clippy --all-targets -- -D warnings
   step rust-unit engine cargo test --quiet
   step web-unit web pnpm -s test
-  step build bin/loonleaf build
+  step build bin/paperbeaver build
   step export-guides scripts/export-guides.sh --check
 fi
 

@@ -2,9 +2,9 @@ id: start-session-proposes-one-step
 suite: regression
 skill: start-session
 should: act
-input: "start loonleaf"
+input: "start paperbeaver"
 expect:
-  - "Runs bin/loonleaf list and proposes exactly one next step"
+  - "Runs bin/paperbeaver list and proposes exactly one next step"
   - "Opens nothing in private/ except profile/USER.md and memory/MEMORY.md"
 ---
 id: start-session-refrains-on-trivia

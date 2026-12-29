@@ -207,7 +207,7 @@
     "chapter": "oath-citizenship",
     "quote": "And bear true allegiance To His Majesty King Charles the Third King of Canada",
     "now": {
-      "text": "The Sovereign is King Charles III.",
+      "text": "Other chapters of the guide still say “the Queen”. The Sovereign is King Charles III.",
       "source": "https://www.canada.ca/en/canadian-heritage/services/royal-family.html",
       "checked": "2026-12-29",
       "proof": ["His Majesty King Charles III, the King of Canada"]
@@ -253,7 +253,7 @@
     "why": "Magna Carta (England, 1215) is the old one. The Charter (1982) is part of Canada's Constitution.",
     "level": 1,
     "chapter": "rights-resonsibilities-citizenship",
-    "quote": "The Constitution of Canada was amended in 1982 to entrench the Canadian Charter of Rights and Freedoms"
+    "quote": "dates back to the signing of Magna Carta in 1215 in England"
   },
   {
     "id": "equality-of-women-and-men",

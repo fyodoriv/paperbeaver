@@ -1,5 +1,5 @@
 //! Vault: AES-256-GCM files that stay byte-compatible with sidequest's.
-use loonleaf::paperwork::vault;
+use paperbeaver::paperwork::vault;
 
 const K: [u8; 32] = [7u8; 32];
 
@@ -37,6 +37,6 @@ fn opens_a_sidequest_blob() {
 #[test]
 fn write_command_never_replaces_an_item() {
     let c = vault::keychain_write_command("ab");
-    assert!(c.starts_with("add-generic-password -s loonleaf -a paperwork-key"));
+    assert!(c.starts_with("add-generic-password -s paperbeaver -a paperwork-key"));
     assert!(!c.contains(" -U"));
 }

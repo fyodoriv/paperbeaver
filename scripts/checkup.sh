@@ -25,7 +25,7 @@ checkup_step() {
   return "$step_status"
 }
 
-checkup_id="${CHECKUP_RUN_ID-loonleaf}"
+checkup_id="${CHECKUP_RUN_ID-paperbeaver}"
 checkup_record_available=0
 checkup_record_incomplete=0
 if ! command -v agentbrew >/dev/null 2>&1; then
@@ -107,7 +107,7 @@ if [ "$rc" = 0 ] && [ "$checkup_record_incomplete" = 1 ]; then
 fi
 printf '\ncheckup: %s\n' "$([ "$rc" = 0 ] && echo healthy || echo "needs work (see above)")"
 # The HTML page (verdict, blockers, next steps, every section) stays local in .metrics/.
-scripts/report-html.sh "loonleaf checkup" "$log" .metrics/checkup.html &&
+scripts/report-html.sh "paperbeaver checkup" "$log" .metrics/checkup.html &&
   printf 'report: %s\n' "$PWD/.metrics/checkup.html"
 rm -f "$log"
 exit "$rc"

@@ -949,7 +949,7 @@
             {
               "id": "sin-documents",
               "title": "Prepare your certificate and a second ID for the SIN update",
-              "how": "Use your citizenship certificate as the main document. Add a secondary ID, such as a passport or an Ontario ID or driver's licence.",
+              "how": "Use your citizenship certificate as the main document. Add a secondary ID, such as a passport, a provincial ID or a driver's licence.",
               "owner_only": true,
               "sources": [
                 {
@@ -1282,115 +1282,115 @@
   ],
   "actions": [
     {
-      "command": "bin/loonleaf list",
+      "command": "bin/paperbeaver list",
       "name": "list",
       "runs": "agent",
       "what": "Show every process and what is next"
     },
     {
-      "command": "bin/loonleaf steps",
+      "command": "bin/paperbeaver steps",
       "name": "steps",
       "runs": "agent",
       "what": "Show the public checklist of a process"
     },
     {
-      "command": "bin/loonleaf show",
+      "command": "bin/paperbeaver show",
       "name": "show",
       "runs": "agent",
       "what": "Show your progress, with private values hidden"
     },
     {
-      "command": "bin/loonleaf mark",
+      "command": "bin/paperbeaver mark",
       "name": "mark",
       "runs": "agent",
       "what": "Mark a step done, to do or not needed"
     },
     {
-      "command": "bin/loonleaf presence",
+      "command": "bin/paperbeaver presence",
       "name": "presence",
       "runs": "agent",
       "what": "Say if you have enough days in Canada"
     },
     {
-      "command": "bin/loonleaf files",
+      "command": "bin/paperbeaver files",
       "name": "files",
       "runs": "agent",
       "what": "Count the sealed documents of a process"
     },
     {
-      "command": "bin/loonleaf sources",
+      "command": "bin/paperbeaver sources",
       "name": "sources",
       "runs": "agent",
       "what": "Re-read the official pages"
     },
     {
-      "command": "bin/loonleaf doctor",
+      "command": "bin/paperbeaver doctor",
       "name": "doctor",
       "runs": "agent",
       "what": "Check that private files are sealed"
     },
     {
-      "command": "bin/loonleaf citizenship",
+      "command": "bin/paperbeaver citizenship",
       "name": "citizenship",
       "runs": "agent",
       "what": "Guide and check the citizenship application"
     },
     {
-      "command": "bin/loonleaf config",
+      "command": "bin/paperbeaver config",
       "name": "config",
       "runs": "agent",
       "what": "Show or change a setting"
     },
     {
-      "command": "bin/loonleaf actions",
+      "command": "bin/paperbeaver actions",
       "name": "actions",
       "runs": "agent",
       "what": "List every action"
     },
     {
-      "command": "bin/loonleaf set",
+      "command": "bin/paperbeaver set",
       "name": "set",
       "runs": "terminal",
       "what": "Enter a private date"
     },
     {
-      "command": "bin/loonleaf trip",
+      "command": "bin/paperbeaver trip",
       "name": "trip",
       "runs": "terminal",
       "what": "Add a trip outside Canada"
     },
     {
-      "command": "bin/loonleaf untrip",
+      "command": "bin/paperbeaver untrip",
       "name": "untrip",
       "runs": "terminal",
       "what": "Remove a trip"
     },
     {
-      "command": "bin/loonleaf temp",
+      "command": "bin/paperbeaver temp",
       "name": "temp",
       "runs": "terminal",
       "what": "Add time in Canada before permanent residence"
     },
     {
-      "command": "bin/loonleaf untemp",
+      "command": "bin/paperbeaver untemp",
       "name": "untemp",
       "runs": "terminal",
       "what": "Remove time before permanent residence"
     },
     {
-      "command": "bin/loonleaf attach",
+      "command": "bin/paperbeaver attach",
       "name": "attach",
       "runs": "terminal",
       "what": "Seal a document"
     },
     {
-      "command": "bin/loonleaf export-file",
+      "command": "bin/paperbeaver export-file",
       "name": "export-file",
       "runs": "terminal",
       "what": "Get a sealed document back"
     },
     {
-      "command": "bin/loonleaf adopt",
+      "command": "bin/paperbeaver adopt",
       "name": "adopt",
       "runs": "terminal",
       "what": "Copy your sealed files into this app's own folder"

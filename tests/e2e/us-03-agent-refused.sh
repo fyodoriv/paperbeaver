@@ -24,5 +24,5 @@ for verb in show files presence; do
   refused "works only in a terminal" "$verb" citizenship --reveal
 done
 refused "only in your own terminal" citizenship show --reveal
-[ ! -e "$LOONLEAF_PRIVATE/paperwork/state.sqv" ] || fail "a value was saved without the owner"
+[ ! -e "$PAPERBEAVER_PRIVATE/paperwork/state.sqv" ] || fail "a value was saved without the owner"
 echo "ok US-03 agent refused"

@@ -11,7 +11,7 @@ Say so once before you collect anything.
 The owner opens a Claude session in this repo and the IRCC application in Chrome, then asks
 you to guide them. You read each screen, say what goes in each field, and run a judge before
 they move on. Every rule comes from an official page: `engine/src/paperwork/facts.rs`
-(quotes, re-checked live). The judges are `bin/loonleaf citizenship`
+(quotes, re-checked live). The judges are `bin/paperbeaver citizenship`
 (logic: `engine/src/paperwork/citizenship/answers.rs`, tests: `engine/tests/citizenship.rs`).
 
 ## Hard rules
@@ -22,7 +22,7 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
   owner asks you to type a plain field (an address, a date, a job title), do it only on that
   screen with their yes, and never an ID number.
 - **Private data stays private.** The answers live only in the sealed draft,
-  `<data folder>/paperwork/citizenship/answers.sqv`. Read them with `bin/loonleaf citizenship show`:
+  `<data folder>/paperwork/citizenship/answers.sqv`. Read them with `bin/paperbeaver citizenship show`:
   it hides ID numbers, but not names, dates or addresses. Never run `show --reveal`: only the owner
   does, in their own terminal. Never open the file another way. Never copy a value into git, a PR,
   an issue, a test, a log, memory, an artifact or a published page. Never repeat an ID number in
@@ -36,13 +36,13 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
 
 ## 0. Start of every session
 
-1. Facts: `bin/loonleaf sources --live` outside the agent sandbox (canada.ca
+1. Facts: `bin/paperbeaver sources --live` outside the agent sandbox (canada.ca
    resets connections from it). Need 0 CHANGED and 0 UNREACHABLE. MANUAL is a PDF: read it.
-2. Answers: `bin/loonleaf citizenship answers`. Exit 0 and "ready: yes" means go.
+2. Answers: `bin/paperbeaver citizenship answers`. Exit 0 and "ready: yes" means go.
    - ASK lines: the owner's batch. Print them all at once with
-     `bin/loonleaf citizenship questions`, ask the owner for them, write them to a
+     `bin/paperbeaver citizenship questions`, ask the owner for them, write them to a
      scratch TOML file under `$TMPDIR` made mode 600 (`umask 077` first), and run
-     `bin/loonleaf citizenship put <file>`. `put` seals the answers and removes the
+     `bin/paperbeaver citizenship put <file>`. `put` seals the answers and removes the
      scratch file, also on an error. A section merges key by key (a file with only
      `[taxes]` `cra_consent` keeps the SIN and the years); a list is replaced whole,
      so write every row of a list. It refuses a `.sqv` file or any file in the citizenship
@@ -50,7 +50,7 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
    - FAIL lines: explain each in plain words with its fix. A presence FAIL names the earliest
      sign day: the owner moves `sign_date`, or waits.
    - WARN lines: say them; the owner decides.
-   - No file yet: `bin/loonleaf citizenship template --out <file>` writes a blank one, mode 600.
+   - No file yet: `bin/paperbeaver citizenship template --out <file>` writes a blank one, mode 600.
      The `answers` judge FAILs a scratch answers file in `$TMPDIR` that others can read.
 3. Documents ready (step "Gather documents" in the facts): colour scans of every passport's
    identity pages, two IDs, the language proof (ages 18 to 54), each police certificate the
@@ -61,12 +61,12 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
 
 The answers file is the draft. It grows over days: each collector merges what it finds,
 keeps a dated copy first (`versions`, `restore <name>`), and never replaces what the owner
-wrote. Start every session with `bin/loonleaf citizenship status`: one line per
+wrote. Start every session with `bin/paperbeaver citizenship status`: one line per
 question (done, fix, open, confirm) with its source, and "facts filled: N/20". The IRCC
 online form may also save progress; do not rely on it: the file is the source of truth.
 
 For each source the owner gives: read it, write its text to a scratch file under `$TMPDIR`,
-run `bin/loonleaf citizenship collect <kind> <file>`, then delete the scratch file.
+run `bin/paperbeaver citizenship collect <kind> <file>`, then delete the scratch file.
 The collector prints which keys it added, never a value.
 
 | Source the owner gives | How you read it | Kind |
@@ -96,7 +96,7 @@ The collector prints which keys it added, never a value.
 - Derived on each collect: the sign day (first day with 1,095 days), the city, the contact
   address, other names (a passport in another name), the tax years you had to file,
   and `police_certificates: []` when none is needed.
-- Police certificates: `bin/loonleaf citizenship police` names each country with
+- Police certificates: `bin/paperbeaver citizenship police` names each country with
   183+ days in a row in the last 4 years (each country of a multi-country trip counts on its
   own). Tell the owner to ask early: they take weeks to months.
 - What stays with the owner: the choices (`confirm` rows: say the usual answer, they say
@@ -144,14 +144,14 @@ since the PR date, because each wrong day moves the count by 1.
 After each collect, keep a screenshot of the source as proof, then rebuild the page:
 
 1. Proof from a photo the owner gave (PR card, passport, licence, language result,
-   marital documents): `bin/loonleaf citizenship proof <question> <photo>
+   marital documents): `bin/paperbeaver citizenship proof <question> <photo>
    --source "PR card, back"`. One photo can back several questions (run `proof` per question).
 2. Proof from a web page (nomads.com, LinkedIn, CRA, a lease email): scroll the part that
    holds the answer into view in the owner's Chrome, take a Claude in Chrome screenshot saved
    to disk at full scale, then `proof <question> <saved path> --source "<page, part>"
    --url <page URL>`. Then delete the saved copy (it is outside the sandbox: run `rm` with the
    sandbox off).
-3. `bin/loonleaf citizenship report` writes `<data folder>/paperwork/citizenship/evidence.html`
+3. `bin/paperbeaver citizenship report` writes `<data folder>/paperwork/citizenship/evidence.html`
    (mode 600): every question with its answer, source, the day it was collected and its
    screenshots, the police certificates and what is next. It prints only the path and counts.
    Tell the owner to open it on this Mac within 10 minutes: then it is removed (run `report`
@@ -171,7 +171,7 @@ Chrome tab. The owner signs in. Wait; do not touch the sign-in page.
 3. The owner types and says "done".
 4. `read_page` again. Write `{"screen": "<name>", "fields": [{"label": "...", "value": "..."}]}`
    with every field's label and current value to `$TMPDIR/screen.json`, then run
-   `bin/loonleaf citizenship screen $TMPDIR/screen.json` and delete the file.
+   `bin/paperbeaver citizenship screen $TMPDIR/screen.json` and delete the file.
    - Exit 0: every known field MATCHes; tell the owner to click Next (or Save).
    - MISMATCH or EMPTY: name the field; the owner fixes it; repeat from 4.
    - UNKNOWN: no rule for that label; check it by hand against the section guide.
@@ -213,7 +213,7 @@ they must be the same. If they differ, find the trip that differs before you go 
 1. Uploads: the owner uploads each scan from step 0.3. Read the upload list on the page and
    tick off each document against the judge's findings (police certificates, language proof).
 2. Fee: the owner pays on the official page when ready to submit. The amount is the
-   `pay-fee` item in the facts (`bin/loonleaf show citizenship`); the facts check
+   `pay-fee` item in the facts (`bin/paperbeaver show citizenship`); the facts check
    at the start confirmed it. Then the owner uploads the receipt.
 3. Final gate, all fresh: `sources --live` 0 CHANGED; `citizenship
    answers` exit 0 with today's date; every screen judged; every upload ticked off; today is
@@ -252,5 +252,5 @@ Walk the "After you apply" step in the facts (`show citizenship`):
   and signature). The PR card is collected.
 - After: check the certificate; apply for a passport before any trip abroad.
 
-Mark progress in the private tracker with `bin/loonleaf mark ca-citizenship-adult
+Mark progress in the private tracker with `bin/paperbeaver mark ca-citizenship-adult
 <item> done` (the paperwork skill).
