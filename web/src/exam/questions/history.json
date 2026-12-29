@@ -1,0 +1,777 @@
+[
+  {
+    "id": "where-does-name-come-from",
+    "q": "Where does the name \"Canada\" come from?",
+    "answers": [
+      "The Iroquoian word \"kanata\", meaning village",
+      "A French word meaning \"land of cold winters\"",
+      "The family name of an early Viking explorer",
+      "A Latin title given by the King of England"
+    ],
+    "why": "Jacques Cartier heard two captured guides say kanata. By the 1550s the name was appearing on maps. Hook: Canada began as a village.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "Cartier heard two captured guides speak the Iroquoian word kanata , meaning “village.”"
+  },
+  {
+    "id": "why-europeans-said-indians",
+    "q": "Why did the first European explorers call the native peoples \"Indians\"?",
+    "answers": [
+      "They thought they had reached the East Indies",
+      "The native peoples used that name themselves",
+      "It was the name of the largest First Nation",
+      "The Vikings had written that name on maps"
+    ],
+    "why": "The explorers were looking for Asia and thought they had arrived. The name came from their mistake.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "because the first explorers thought they had reached the East Indies"
+  },
+  {
+    "id": "huron-wendat-way-of-life",
+    "q": "How did the Huron-Wendat of the Great Lakes region live?",
+    "answers": [
+      "As farmers and hunters",
+      "As nomads following the bison",
+      "As fishers who smoked their catch",
+      "As hunters of Arctic wildlife"
+    ],
+    "why": "Like the Iroquois, the Huron-Wendat grew crops and hunted. The bison followers were the Sioux.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The Huron-Wendat of the Great Lakes region, like the Iroquois, were farmers and hunters."
+  },
+  {
+    "id": "sioux-followed-bison",
+    "q": "True or false: The Sioux were settled farmers.",
+    "answers": ["False", "True"],
+    "why": "Nomadic means moving from place to place. The Sioux moved with the bison, their source of food.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The Sioux were nomadic, following the bison (buffalo) herd."
+  },
+  {
+    "id": "aboriginal-disease-deaths",
+    "q": "True or false: Many Aboriginal people died of European diseases because they had no immunity to them.",
+    "answers": ["True", "False"],
+    "why": "Contact with traders, missionaries, soldiers and colonists changed native life forever. Disease was one of the harshest effects.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "Large numbers of Aboriginals died of European diseases to which they lacked immunity."
+  },
+  {
+    "id": "vikings-anse-aux-meadows",
+    "q": "Which Europeans left the remains of a settlement at l'Anse aux Meadows?",
+    "answers": [
+      "The Vikings from Iceland",
+      "French fur traders",
+      "English fishermen led by Cabot",
+      "Explorers sent by Spain"
+    ],
+    "why": "The Vikings came about 1,000 years ago, long before Cabot. The site is now a World Heritage site.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "The Vikings from Iceland who colonized Greenland 1,000 years ago also reached Labrador and the island of Newfoundland. The remains of their settlement, l’Anse aux Meadows"
+  },
+  {
+    "id": "john-cabot-first-map",
+    "q": "Who was the first to draw a map of Canada's East Coast, in 1497?",
+    "answers": ["John Cabot", "Jacques Cartier", "Samuel de Champlain", "Henry Hudson"],
+    "why": "Cabot, an Italian who moved to England, claimed the land for England. Hook: Cabot came first, Cartier came later.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "European exploration began in earnest in 1497 with the expedition of John Cabot, who was the first to draw a map of Canada’s East Coast."
+  },
+  {
+    "id": "english-settlement-1610",
+    "q": "True or false: English settlement in Canada began in 1497, the year John Cabot arrived.",
+    "answers": ["False", "True"],
+    "why": "Cabot claimed the land for England in 1497, but English settlers came more than a century later.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "English settlement did not begin until 1610."
+  },
+  {
+    "id": "made-three-voyages-across-atlantic",
+    "q": "Who made three voyages across the Atlantic between 1534 and 1542, claiming land for France?",
+    "answers": ["Jacques Cartier", "Samuel de Champlain", "John Cabot", "Pierre de Monts"],
+    "why": "Cartier claimed the land for King Francis I. He was also the first European to explore the St. Lawrence River.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "Between 1534 and 1542, Jacques Cartier made three voyages across the Atlantic, claiming the land for King Francis I of France."
+  },
+  {
+    "id": "first-settlement-north-of-florida",
+    "q": "Who established the first European settlement north of Florida, in 1604?",
+    "answers": [
+      "Pierre de Monts and Samuel de Champlain",
+      "Jacques Cartier and King Francis I",
+      "John Cabot and Henry Hudson",
+      "Jean Talon and Count Frontenac"
+    ],
+    "why": "They settled first on St. Croix Island and then at Port-Royal in Acadia, today's Nova Scotia.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "In 1604, the first European settlement north of Florida was established by French explorers Pierre de Monts and Samuel de Champlain"
+  },
+  {
+    "id": "founded-quebec-city-1608",
+    "q": "Who built a fortress in 1608 at what is now Québec City?",
+    "answers": ["Samuel de Champlain", "Jacques Cartier", "Count Frontenac", "Sir Guy Carleton"],
+    "why": "Dates to link: Champlain was at Port-Royal in 1604, then built at Québec in 1608.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "In 1608 Champlain built a fortress at what is now Québec City."
+  },
+  {
+    "id": "french-iroquois-peace-1701",
+    "q": "In which year did the French and the Iroquois make peace?",
+    "answers": ["1701", "1608", "1759", "1774"],
+    "why": "The Iroquois, a confederation of First Nations, had battled the French settlements for a century.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The French and the Iroquois made peace in 1701."
+  },
+  {
+    "id": "fur-trade-beaver",
+    "q": "What drove the fur trade between the French and Aboriginal peoples?",
+    "answers": [
+      "European demand for beaver pelts",
+      "British demand for bison hides",
+      "Asian demand for seal skins",
+      "American demand for fox furs"
+    ],
+    "why": "The fur trade was a vast shared economy. The beaver is still a Canadian symbol.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The French and Aboriginal people collaborated in the vast fur-trade economy, driven by the demand for beaver pelts in Europe."
+  },
+  {
+    "id": "frontenac-refused-surrender",
+    "q": "Who refused to surrender Quebec to the English in 1690?",
+    "answers": ["Count Frontenac", "The Marquis de Montcalm", "Jean Talon", "Bishop Laval"],
+    "why": "Frontenac said his only reply would come from the mouths of his cannons. Montcalm fought later, in 1759.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "Count Frontenac refused to surrender Quebec to the English in 1690"
+  },
+  {
+    "id": "company-got-exclusive-trading-rights",
+    "q": "Which company got exclusive trading rights over the Hudson Bay watershed in 1670?",
+    "answers": [
+      "The Hudson's Bay Company",
+      "The North West Company",
+      "The Canadian Pacific Company",
+      "The East India Company"
+    ],
+    "why": "King Charles II of England granted the rights. The company later dominated the fur trade in the northwest.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "In 1670, King Charles II of England granted the Hudson’s Bay Company exclusive trading rights over the watershed draining into Hudson Bay."
+  },
+  {
+    "id": "happened-at-battle-plains-abraham",
+    "q": "What happened at the Battle of the Plains of Abraham in 1759?",
+    "answers": [
+      "The British defeated the French",
+      "The French defeated the British",
+      "The Americans defeated the British",
+      "The British defeated the Americans"
+    ],
+    "why": "Fought at Québec City, it ended France's empire in America. Both commanders, Wolfe and Montcalm, were killed.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "In 1759, the British defeated the French in the Battle of the Plains of Abraham at Québec City"
+  },
+  {
+    "id": "habitants-meaning",
+    "q": "True or false: The \"habitants\" or \"Canadiens\" were the French-speaking Catholic people.",
+    "answers": ["True", "False"],
+    "why": "They worked to keep their way of life inside an English-speaking, Protestant-ruled Empire.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The Frenchspeaking Catholic people, known as habitants or Canadiens"
+  },
+  {
+    "id": "quebec-act-1774-do",
+    "q": "What did the Quebec Act of 1774 do?",
+    "answers": [
+      "Allowed religious freedom for Catholics",
+      "Divided the colony into two Canadas",
+      "Abolished slavery across the Empire",
+      "United the colonies into one Dominion"
+    ],
+    "why": "It also let Catholics hold public office. Hook: 1774 accommodates, 1791 divides.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "It allowed religious freedom for Catholics and permitted them to hold public office"
+  },
+  {
+    "id": "quebec-act-civil-law",
+    "q": "Under the Quebec Act of 1774, which legal system was restored?",
+    "answers": [
+      "French civil law, with British criminal law",
+      "British civil law, with French criminal law",
+      "French law for both civil and criminal cases",
+      "British law for both civil and criminal cases"
+    ],
+    "why": "Civil law was French and criminal law was British. The mix helped govern the French Catholic majority.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "The Quebec Act restored French civil law while maintaining British criminal law."
+  },
+  {
+    "id": "were-united-empire-loyalists",
+    "q": "Who were the United Empire Loyalists?",
+    "answers": [
+      "People loyal to the Crown who fled the American Revolution",
+      "French settlers who stayed loyal to France after the conquest",
+      "British soldiers sent from England to fight the War of 1812",
+      "Reformers who took up arms in the rebellions of 1837 and 1838"
+    ],
+    "why": "More than 40,000 of them settled in Nova Scotia and Quebec. They came from many origins and religions.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "More than 40,000 people loyal to the Crown, called “Loyalists,” fled the oppression of the American Revolution"
+  },
+  {
+    "id": "joseph-brant-mohawk",
+    "q": "Who led thousands of Loyalist Mohawk into Canada?",
+    "answers": ["Joseph Brant", "Chief Tecumseh", "Gabriel Dumont", "John Graves Simcoe"],
+    "why": "Brant belongs to the Loyalist era. Tecumseh is linked to the War of 1812.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "Joseph Brant led thousands of Loyalist Mohawk Indians into Canada."
+  },
+  {
+    "id": "newfoundland-joined-1949",
+    "q": "Which province joined Canada in 1949?",
+    "answers": ["Newfoundland and Labrador", "Prince Edward Island", "British Columbia", "Alberta"],
+    "why": "It was the last province to join. Only Nunavut is newer, and it is a territory.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "1949 — Newfoundland and Labrador"
+  },
+  {
+    "id": "where-first-representative-assembly-elected",
+    "q": "Where was the first representative assembly elected, in 1758?",
+    "answers": ["Halifax, Nova Scotia", "Québec City", "Kingston, Ontario", "Charlottetown"],
+    "why": "Hook: democracy started on the East Coast. Prince Edward Island followed in 1773 and New Brunswick in 1785.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The first representative assembly was elected in Halifax, Nova Scotia, in 1758."
+  },
+  {
+    "id": "constitutional-act-1791-do",
+    "q": "What did the Constitutional Act of 1791 do?",
+    "answers": [
+      "Divided Quebec into Upper and Lower Canada",
+      "United Upper and Lower Canada as one province",
+      "Joined four provinces into a new Dominion",
+      "Restored French civil law in the province"
+    ],
+    "why": "Upper Canada became Ontario and Lower Canada became Quebec. The name Canada also became official.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "The Constitutional Act of 1791 divided the Province of Quebec into Upper Canada (later Ontario)"
+  },
+  {
+    "id": "1793-province-first-empire-move",
+    "q": "In 1793, which province was the first in the Empire to move toward ending slavery?",
+    "answers": ["Upper Canada", "Lower Canada", "Nova Scotia", "New Brunswick"],
+    "why": "Lieutenant Governor John Graves Simcoe led it. Britain abolished slavery throughout the Empire in 1833.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "In 1793, Upper Canada, led by Lieutenant Governor John Graves Simcoe, a Loyalist military officer, became the first province in the Empire to move toward abolition."
+  },
+  {
+    "id": "underground-railroad",
+    "q": "What was the Underground Railroad?",
+    "answers": [
+      "A Christian anti-slavery network",
+      "The first subway in Toronto",
+      "A secret route for fur traders",
+      "A tunnel used in the War of 1812"
+    ],
+    "why": "It was not a real railway. It helped thousands of people escape slavery in the United States and reach Canada.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "settled in Canada via the Underground Railroad, a Christian anti-slavery network."
+  },
+  {
+    "id": "mary-ann-shadd-cary",
+    "q": "Who became the first woman publisher in Canada, in 1853?",
+    "answers": ["Mary Ann Shadd Cary", "Laura Secord", "Agnes Macphail", "Dr. Emily Stowe"],
+    "why": "She helped found The Provincial Freeman, a weekly newspaper against slavery.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "In 1853 she became the first woman publisher in Canada"
+  },
+  {
+    "id": "result-war-1812",
+    "q": "What was the result of the War of 1812?",
+    "answers": [
+      "The American invasion of Canada failed",
+      "The United States took over Upper Canada",
+      "France won back its colony in Acadia",
+      "Britain gave Quebec to the Americans"
+    ],
+    "why": "British soldiers, Canadian volunteers and First Nations defended Canada. The war ensured Canada stayed independent of the U.S.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "By 1814, the American attempt to conquer Canada had failed."
+  },
+  {
+    "id": "brock-queenston-heights",
+    "q": "Which general captured Detroit in 1812 and was killed near Niagara Falls?",
+    "answers": ["Sir Isaac Brock", "Robert Ross", "James Wolfe", "Charles de Salaberry"],
+    "why": "Brock died defending against an American attack at Queenston Heights, a battle the Americans lost.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "In July, Major-General Sir Isaac Brock captured Detroit but was killed while defending against an American attack at Queenston Heights"
+  },
+  {
+    "id": "salaberry-chateauguay",
+    "q": "In 1813, who turned back 4,000 American invaders at Châteauguay with 460 soldiers?",
+    "answers": ["Charles de Salaberry", "Sir Isaac Brock", "Chief Tecumseh", "James FitzGibbon"],
+    "why": "His troops were mostly French Canadiens. Châteauguay is south of Montreal.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "In 1813, Lieutenant-Colonel Charles de Salaberry and 460 soldiers, mostly French Canadiens, turned back 4,000 American invaders"
+  },
+  {
+    "id": "laura-secord",
+    "q": "Who walked about 30 km in 1813 to warn of a planned American attack?",
+    "answers": ["Laura Secord", "Agnes Macphail", "Mary Ann Shadd Cary", "Thérèse Casgrain"],
+    "why": "Her warning helped win the Battle of Beaver Dams. She is still honoured as a heroine.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "In 1813, Laura Secord, pioneer wife and mother of five children, made a dangerous 19 mile (30 km) journey on foot"
+  },
+  {
+    "id": "durham-report",
+    "q": "What did Lord Durham recommend after the rebellions of 1837-38?",
+    "answers": [
+      "Merging Upper and Lower Canada",
+      "Joining the United States",
+      "Splitting Quebec into two parts",
+      "Ending elected assemblies"
+    ],
+    "why": "He also advised giving responsible government. The two Canadas were united in 1840.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "recommended that Upper and Lower Canada be merged and given responsible government"
+  },
+  {
+    "id": "does-responsible-government-mean",
+    "q": "What does \"responsible government\" mean?",
+    "answers": [
+      "Ministers need the support of most elected representatives",
+      "Ministers need the approval of the governor for each decision",
+      "Judges choose which ministers may sit in the assembly",
+      "Each minister pays personally for government mistakes"
+    ],
+    "why": "If the government loses a confidence vote in the assembly, it must resign. This is still our system.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "This meant that the ministers of the Crown must have the support of a majority of the elected representatives in order to govern."
+  },
+  {
+    "id": "first-colony-responsible-government",
+    "q": "Which colony was the first to get full responsible government, in 1847-48?",
+    "answers": ["Nova Scotia", "United Canada", "New Brunswick", "Prince Edward Island"],
+    "why": "Joseph Howe worked for it in Nova Scotia. United Canada followed in 1848-49.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The first British North American colony to attain full responsible government was Nova Scotia in 1847–48."
+  },
+  {
+    "id": "lafontaine-first-responsible-leader",
+    "q": "Who became the first leader of a responsible government in the Canadas?",
+    "answers": [
+      "Sir Louis-Hippolyte La Fontaine",
+      "Sir George-Étienne Cartier",
+      "Sir Étienne-Paschal Taché",
+      "Sir John Alexander Macdonald"
+    ],
+    "why": "La Fontaine was a champion of democracy and French language rights. His role was similar to a prime minister.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "La Fontaine, a champion of democracy and French language rights, became the first leader of a responsible government in the Canadas."
+  },
+  {
+    "id": "on-date-confederation-happen",
+    "q": "On what date was the Dominion of Canada officially born?",
+    "answers": ["July 1, 1867", "July 1, 1840", "January 11, 1867", "April 9, 1867"],
+    "why": "July 1 was called Dominion Day until 1982. Today it is Canada Day.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "The Dominion of Canada was officially born on July 1, 1867."
+  },
+  {
+    "id": "four-provinces-first-formed-confederation",
+    "q": "Which four provinces first formed Confederation?",
+    "answers": [
+      "Ontario, Quebec, Nova Scotia, New Brunswick",
+      "Ontario, Quebec, Manitoba, British Columbia",
+      "Quebec, Nova Scotia, Newfoundland, Manitoba",
+      "Ontario, Quebec, New Brunswick, Prince Edward Island"
+    ],
+    "why": "The old Province of Canada split into Ontario and Quebec, which joined Nova Scotia and New Brunswick.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "1867 — Ontario, Quebec, Nova Scotia, New Brunswick"
+  },
+  {
+    "id": "two-levels-of-government-1867",
+    "q": "True or false: The Fathers of Confederation created two levels of government, federal and provincial.",
+    "answers": ["True", "False"],
+    "why": "Each province got its own legislature, with control of areas such as education and health.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "They created two levels of government: federal and provincial."
+  },
+  {
+    "id": "tilley-dominion-name",
+    "q": "Who suggested the name \"Dominion of Canada\" in 1864?",
+    "answers": ["Sir Leonard Tilley", "Sir John A. Macdonald", "Sir George-Étienne Cartier", "Sir Wilfrid Laurier"],
+    "why": "Tilley, from New Brunswick, was inspired by a Bible psalm: \"dominion from sea to sea\".",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "Sir Leonard Tilley, an elected official and Father of Confederation from New Brunswick, suggested the term Dominion of Canada in 1864."
+  },
+  {
+    "id": "first-prime-minister",
+    "q": "Who was the first Prime Minister of Canada?",
+    "answers": [
+      "Sir John Alexander Macdonald",
+      "Sir Wilfrid Laurier",
+      "Sir George-Étienne Cartier",
+      "Sir Louis-Hippolyte La Fontaine"
+    ],
+    "why": "He was born in Scotland on January 11, 1815. The guide shows him on the $10 bill, but newer $10 notes show Viola Desmond.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "In 1867, Sir John Alexander Macdonald , a Father of Confederation, became Canada’s first Prime Minister."
+  },
+  {
+    "id": "cartier-architect-confederation",
+    "q": "Who was the key architect of Confederation from Quebec?",
+    "answers": [
+      "Sir George-Étienne Cartier",
+      "Sir Louis-Hippolyte La Fontaine",
+      "Sir Étienne-Paschal Taché",
+      "Sir Wilfrid Laurier"
+    ],
+    "why": "Cartier was Macdonald's close ally. Do not confuse him with Jacques Cartier, the explorer of the 1530s.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "Sir George-Étienne Cartier was the key architect of Confederation from Quebec."
+  },
+  {
+    "id": "louis-riel",
+    "q": "Who is seen by many as a defender of Métis rights and the father of Manitoba?",
+    "answers": ["Louis Riel", "Gabriel Dumont", "Sir Sam Steele", "Donald Smith"],
+    "why": "Riel led uprisings in 1869-70 and 1885. He was tried and executed for high treason. Dumont was the military leader.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "Riel is seen by many as a hero, a defender of Métis rights and the father of Manitoba."
+  },
+  {
+    "id": "nwmp-established-1873",
+    "q": "Why did Prime Minister Macdonald create the North West Mounted Police in 1873?",
+    "answers": [
+      "To pacify the West and help negotiate with the Indians",
+      "To guard the border during an American invasion attempt",
+      "To protect the Parliament Buildings from armed rebels",
+      "To collect the Head Tax from workers on the new railway"
+    ],
+    "why": "The NWMP became today's RCMP, the Mounties, our national police force.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "established the North West Mounted Police (NWMP) in 1873 to pacify the West and assist in negotiations with the Indians."
+  },
+  {
+    "id": "completed-1885-joined-country-from",
+    "q": "What was completed on November 7, 1885, as a powerful symbol of unity?",
+    "answers": [
+      "The Canadian Pacific Railway",
+      "The Trans-Canada Highway",
+      "The Rideau Canal waterway",
+      "The first telegraph line"
+    ],
+    "why": "British Columbia had joined Canada on the promise of this railway. Donald Smith drove the last spike.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "On November 7, 1885, a powerful symbol of unity was completed when Donald Smith (Lord Strathcona), the Scottish-born director of the Canadian Pacific Railway"
+  },
+  {
+    "id": "chinese-head-tax",
+    "q": "What was the Head Tax?",
+    "answers": [
+      "A race-based entry fee charged to Chinese immigrants",
+      "A yearly tax on every worker who built the railway",
+      "A fee paid by settlers for each farm in the West",
+      "A war tax charged to Austro-Hungarian immigrants"
+    ],
+    "why": "Chinese workers helped build the CPR and then faced this discrimination. The government apologized in 2006.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "Afterwards the Chinese were subject to discrimination, including the Head Tax, a race-based entry fee."
+  },
+  {
+    "id": "laurier-first-french-canadian-pm",
+    "q": "Who was the first French-Canadian prime minister since Confederation?",
+    "answers": ["Sir Wilfrid Laurier", "Sir George-Étienne Cartier", "Sir Robert Borden", "Louis Riel"],
+    "why": "Laurier encouraged immigration to the West. His portrait is on the $5 bill.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "Sir Wilfrid Laurier became the first French-Canadian prime minister since Confederation"
+  },
+  {
+    "id": "vimy-day-date",
+    "q": "Which date is celebrated as Vimy Day?",
+    "answers": ["April 9", "June 6", "November 11", "August 8"],
+    "why": "The Canadian Corps captured Vimy Ridge in April 1917. June 6 is D-Day and August 8 is the Battle of Amiens.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "April 9 is celebrated as Vimy Day."
+  },
+  {
+    "id": "happened-at-vimy-ridge-april",
+    "q": "What happened at Vimy Ridge in April 1917?",
+    "answers": [
+      "The Canadian Corps captured the ridge",
+      "Canadian troops failed to take the ridge",
+      "The armistice ending the war was signed",
+      "Canadian troops surrendered at the ridge"
+    ],
+    "why": "The victory, with 10,000 killed or wounded, built Canada's reputation for bravery.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "The Canadian Corps captured Vimy Ridge in April 1917"
+  },
+  {
+    "id": "arthur-currie",
+    "q": "Who is called Canada's greatest soldier for leading the Canadian Corps in 1918?",
+    "answers": [
+      "General Sir Arthur Currie",
+      "Major-General Sir Isaac Brock",
+      "Major General Sir Sam Steele",
+      "Lieutenant-Colonel John McCrae"
+    ],
+    "why": "Currie led the Corps through the last hundred days, starting with victory at Amiens.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "under the command of General Sir Arthur Currie, Canada’s greatest soldier, the Canadian Corps advanced"
+  },
+  {
+    "id": "womens-suffrage-founder",
+    "q": "Who founded the women's suffrage movement in Canada?",
+    "answers": ["Dr. Emily Stowe", "Agnes Macphail", "Thérèse Casgrain", "Laura Secord"],
+    "why": "Suffrage means the right to vote. Stowe was also the first Canadian woman to practise medicine in Canada.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "Its founder in Canada was Dr. Emily Stowe, the first Canadian woman to practise medicine in Canada."
+  },
+  {
+    "id": "province-first-give-women-right",
+    "q": "Which province was the first to give women the right to vote, in 1916?",
+    "answers": ["Manitoba", "Ontario", "Quebec", "Saskatchewan"],
+    "why": "Hook: Manitoba first in 1916, Quebec much later in 1940.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "In 1916, Manitoba became the first province to grant voting rights to women."
+  },
+  {
+    "id": "when-most-canadian-women-over",
+    "q": "When did most Canadian women aged 21 and over get the right to vote in federal elections?",
+    "answers": ["1918", "1916", "1921", "1940"],
+    "why": "In 1917 only some women could vote federally. 1918 opened it to most. Agnes Macphail became the first woman MP in 1921.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "In 1918, most Canadian female citizens aged 21 and over were granted the right to vote in federal elections."
+  },
+  {
+    "id": "do-canadians-remember-on-november",
+    "q": "What do Canadians remember on November 11, Remembrance Day?",
+    "answers": [
+      "The sacrifices of veterans and the fallen",
+      "The birth of the Dominion of Canada",
+      "The capture of Juno Beach on D-Day",
+      "The service of the first Prime Minister"
+    ],
+    "why": "People wear the red poppy and keep silence at 11 a.m. John McCrae wrote the poem \"In Flanders Fields\".",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "Canadians remember the sacrifices of our veterans and brave fallen in all wars up to the present day in which Canadians took part, each year on November 11: Remembrance Day."
+  },
+  {
+    "id": "great-depression-cause",
+    "q": "True or false: The stock market crash that led to the Great Depression happened in 1939.",
+    "answers": ["False", "True"],
+    "why": "Unemployment reached 27% in 1933. Low grain prices and drought hit western farmers hardest.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The stock market crash of 1929, however, led to the Great Depression or the “Dirty Thirties.”"
+  },
+  {
+    "id": "on-dday-june-6-1944",
+    "q": "On D-Day, June 6, 1944, which beach did Canadians capture?",
+    "answers": ["Juno Beach", "Omaha Beach", "Gold Beach", "Dieppe"],
+    "why": "15,000 Canadian troops took Juno. Dieppe was a failed raid two years earlier, in 1942.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "15,000 Canadian troops stormed and captured Juno Beach from the German Army"
+  },
+  {
+    "id": "japanese-canadian-relocation",
+    "q": "True or false: In 1988 the Government of Canada apologized for its wartime treatment of Japanese Canadians.",
+    "answers": ["True", "False"],
+    "why": "They were forcibly moved and their property was sold without compensation. Victims were later compensated.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The Government of Canada apologized in 1988 for wartime wrongs and compensated the victims."
+  },
+  {
+    "id": "voyageurs-coureurs-des-bois",
+    "q": "What were the voyageurs and coureurs des bois?",
+    "answers": [
+      "Fur traders who travelled by canoe",
+      "Soldiers who guarded Quebec City",
+      "Farmers who settled in Acadia",
+      "Priests who opened the first schools"
+    ],
+    "why": "They travelled by canoe and made strong alliances with First Nations.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "The skilled and courageous men who travelled by canoe were called voyageurs and coureurs des bois"
+  },
+  {
+    "id": "who-wrote-in-flanders-fields",
+    "q": "Who wrote the poem \"In Flanders Fields\"?",
+    "answers": ["John McCrae", "Robert W. Service", "Stephen Leacock", "Arthur Currie"],
+    "why": "McCrae was a Canadian medical officer. The poem is often read on Remembrance Day.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "Lieutenant-Colonel John McCrae composed the poem “In Flanders Fields” in 1915"
+  },
+  {
+    "id": "provinces-joined-1870",
+    "q": "Which province joined Canada in 1870?",
+    "answers": ["Manitoba", "Alberta", "British Columbia", "Saskatchewan"],
+    "why": "Manitoba joined in 1870 with the Northwest Territories. British Columbia followed in 1871.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "1870 — Manitoba, Northwest Territories"
+  },
+  {
+    "id": "bc-joined-year",
+    "q": "In what year did British Columbia join Canada?",
+    "answers": ["1871", "1867", "1905", "1949"],
+    "why": "It joined after Ottawa promised to build a railway to the West Coast.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "1871 — British Columbia"
+  },
+  {
+    "id": "provinces-joined-1905",
+    "q": "Which two provinces joined Canada in 1905?",
+    "answers": ["Alberta and Saskatchewan", "Manitoba and Alberta", "British Columbia and Yukon", "Ontario and Quebec"],
+    "why": "The two Prairie neighbours became provinces in the same year.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "1905 — Alberta, Saskatchewan"
+  },
+  {
+    "id": "second-world-war-began",
+    "q": "How did the Second World War begin in 1939?",
+    "answers": [
+      "Germany invaded Poland",
+      "Japan attacked Hong Kong",
+      "Germany invaded Belgium",
+      "France attacked Germany"
+    ],
+    "why": "Adolf Hitler, the Nazi dictator of Germany, invaded Poland in 1939 and then took much of Europe.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "The Second World War began in 1939 when Adolf Hitler"
+  },
+  {
+    "id": "ww1-canadians-served",
+    "q": "About how many Canadians served in the First World War?",
+    "answers": ["More than 600,000", "About 60,000", "About 170,000", "More than eight million"],
+    "why": "Most were volunteers. Canada had only about eight million people then.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "More than 600,000 Canadians served in the war, most of them volunteers"
+  },
+  {
+    "id": "ww1-canadians-killed",
+    "q": "How many Canadians were killed in the First World War?",
+    "answers": ["60,000", "170,000", "8,000", "600,000"],
+    "why": "Another 170,000 were wounded. The war made Canada prouder and more confident.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "60,000 Canadians were killed and 170,000 wounded"
+  },
+  {
+    "id": "navy-battle-of-the-atlantic",
+    "q": "In which battle did the Royal Canadian Navy protect merchant ships from German submarines?",
+    "answers": [
+      "The Battle of the Atlantic",
+      "The Battle of Hong Kong",
+      "The Battle of Vimy Ridge",
+      "The Battle of Britain"
+    ],
+    "why": "The guide calls it the finest hour of the Royal Canadian Navy.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "saw its finest hour in the Battle of the Atlantic"
+  },
+  {
+    "id": "army-liberated-netherlands",
+    "q": "Which country did the Canadian Army liberate in 1944–45?",
+    "answers": ["The Netherlands", "Poland", "Norway", "Greece"],
+    "why": "The Canadian Army then helped force the German surrender of May 8, 1945.",
+    "level": 1,
+    "chapter": "canadas-history",
+    "quote": "The Canadian Army liberated the Netherlands in 1944–45"
+  },
+  {
+    "id": "slavery-abolished-empire",
+    "q": "In what year was slavery abolished in the whole British Empire?",
+    "answers": ["1833", "1807", "1867", "1793"],
+    "why": "In 1807 Parliament banned buying and selling slaves. In 1833 it ended slavery itself.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "in 1833 abolished slavery throughout the Empire"
+  },
+  {
+    "id": "rideau-canal-endpoint",
+    "q": "Which town did the Duke of Wellington choose as the endpoint of the Rideau Canal?",
+    "answers": ["Bytown, now Ottawa", "York, now Toronto", "Kingston", "Montreal"],
+    "why": "The canal was part of a network of forts to stop another American invasion.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "He then chose Bytown (Ottawa) as the endpoint of the Rideau Canal"
+  },
+  {
+    "id": "burned-white-house",
+    "q": "Which building did a British expedition from Nova Scotia burn down in the War of 1812?",
+    "answers": ["The White House", "The Parliament Buildings in York", "Fort York", "The Citadel in Quebec City"],
+    "why": "Major-General Robert Ross led it in 1814. American troops had burned buildings in York in 1813.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "led an expedition from Nova Scotia that burned down the White House"
+  },
+  {
+    "id": "bank-of-canada-created",
+    "q": "Why was the Bank of Canada created in 1934?",
+    "answers": ["To manage the money supply", "To pay for the railway", "To sell war bonds", "To collect income tax"],
+    "why": "It is a central bank. It also brings stability to the financial system.",
+    "level": 2,
+    "chapter": "canadas-history",
+    "quote": "a central bank to manage the money supply and bring stability to the financial system"
+  }
+]

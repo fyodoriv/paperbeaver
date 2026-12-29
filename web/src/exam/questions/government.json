@@ -1,0 +1,299 @@
+[
+  {
+    "id": "three-key-facts-about-system",
+    "q": "What are the three key facts about Canada's system of government?",
+    "answers": [
+      "A federal state, a parliamentary democracy and a constitutional monarchy",
+      "A federal republic, a direct democracy and an elected presidency",
+      "A unitary state, a parliamentary democracy and an absolute monarchy",
+      "A federal state, a presidential democracy and an independent republic"
+    ],
+    "why": "Remember F-P-C: federal state, parliamentary democracy, constitutional monarchy.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "our country is a federal state, a parliamentary democracy and a constitutional monarchy"
+  },
+  {
+    "id": "three-parts-parliament",
+    "q": "What are the three parts of Parliament?",
+    "answers": [
+      "The Sovereign, the Senate and the House of Commons",
+      "The Prime Minister, the Cabinet and the Supreme Court",
+      "The Governor General, the premiers and the Senate",
+      "The House of Commons, the Supreme Court and the Senate"
+    ],
+    "why": "Crown + two chambers. A bill needs both chambers and then royal assent.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "Parliament has three parts: the Sovereign (Queen or King), the Senate and the House of Commons"
+  },
+  {
+    "id": "head-state",
+    "q": "Who is Canada's Head of State?",
+    "answers": ["The Sovereign", "The Prime Minister", "The Governor General", "The Chief Justice"],
+    "why": "Head of State = Sovereign (King or Queen). Head of government = Prime Minister.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "Canada’s Head of State is a hereditary Sovereign",
+    "now": {
+      "text": "Today the Sovereign is King Charles III.",
+      "source": "https://www.canada.ca/en/canadian-heritage/services/crown-canada/monarch.html"
+    }
+  },
+  {
+    "id": "head-of-government",
+    "q": "Who is the head of government in Canada?",
+    "answers": ["The Prime Minister", "The Sovereign", "The Governor General", "The Speaker of the House"],
+    "why": "The Prime Minister actually directs how the country is governed. The Sovereign is head of state.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "the head of government —the Prime Minister, who actually directs the governing of the country"
+  },
+  {
+    "id": "represents-sovereign",
+    "q": "Who represents the Sovereign in Canada at the federal level?",
+    "answers": ["The Governor General", "The Prime Minister", "The Lieutenant Governor", "The Chief Justice"],
+    "why": "Governor General for Canada; Lieutenant Governors for the provinces.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "The Sovereign is represented in Canada by the Governor General"
+  },
+  {
+    "id": "appoints-governor-general",
+    "q": "How is the Governor General chosen?",
+    "answers": [
+      "Appointed by the Sovereign on the Prime Minister's advice",
+      "Elected by all voters at each federal election",
+      "Elected by the members of the House of Commons",
+      "Appointed by the Senate on the premiers' advice"
+    ],
+    "why": "The Sovereign appoints, the Prime Minister advises. The term is usually five years.",
+    "level": 2,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "the Governor General , who is appointed by the Sovereign on the advice of the Prime Minister, usually for five years"
+  },
+  {
+    "id": "represents-sovereign-each-province",
+    "q": "Who represents the Sovereign in each of the ten provinces?",
+    "answers": ["The Lieutenant Governor", "The Premier", "The Commissioner", "The Governor General"],
+    "why": "Province: Lieutenant Governor. Territory: a Commissioner, who represents the federal government instead.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "In each of the ten provinces, the Sovereign is represented by the Lieutenant Governor"
+  },
+  {
+    "id": "commissioner-territories",
+    "q": "In the three territories, whom does the Commissioner represent?",
+    "answers": ["The federal government", "The Sovereign", "The territorial Premier", "The Supreme Court"],
+    "why": "Territories are not provinces. Their Commissioner represents Ottawa and has a ceremonial role.",
+    "level": 2,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "In the three territories, the Commissioner represents the federal government and plays a ceremonial role."
+  },
+  {
+    "id": "premier-role",
+    "q": "In a province, whose role is similar to that of the Prime Minister?",
+    "answers": ["The Premier", "The Lieutenant Governor", "The Commissioner", "The Mayor"],
+    "why": "Pairs to remember: Premier is like the Prime Minister; Lieutenant Governor is like the Governor General.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "In each province, the Premier has a role similar to that of the Prime Minister in the federal government"
+  },
+  {
+    "id": "how-do-senators-get-their",
+    "q": "How do senators get their seats?",
+    "answers": [
+      "Appointed by the Governor General on the Prime Minister's advice",
+      "Elected by the voters of their province every four years",
+      "Chosen by the premier of the province they represent",
+      "Appointed by the Supreme Court on the Cabinet's advice"
+    ],
+    "why": "Senators are appointed, not elected. MPs are elected.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "Senators are appointed by the Governor General on the advice of the Prime Minister"
+  },
+  {
+    "id": "senators-serve-until",
+    "q": "Until what age do senators serve?",
+    "answers": ["75", "65", "70", "80"],
+    "why": "Hook: Senators stay until 75.",
+    "level": 2,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "Prime Minister and serve until age 75"
+  },
+  {
+    "id": "last-step-before-bill-becomes",
+    "q": "What is the last step before a bill becomes law?",
+    "answers": ["Royal assent", "Third Reading", "A Cabinet meeting", "A court review"],
+    "why": "After both chambers pass it, the Governor General grants royal assent for the Sovereign.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "No bill can become law in Canada until it has been passed by both chambers and has received royal assent"
+  },
+  {
+    "id": "committee-stage-bill",
+    "q": "At which stage of a bill do members study it clause by clause?",
+    "answers": ["Committee Stage", "First Reading", "Second Reading", "Royal Assent"],
+    "why": "Order: First Reading (printed), Second (principle), Committee (clauses), Report, Third (vote), Senate, Royal Assent.",
+    "level": 2,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "Committee Stage — Committee members study the bill clause by clause."
+  },
+  {
+    "id": "second-reading-debate",
+    "q": "What do members do at Second Reading of a bill?",
+    "answers": [
+      "Debate the bill's principle",
+      "Study the bill clause by clause",
+      "Give the bill royal assent",
+      "Print the bill for the first time"
+    ],
+    "why": "Second Reading is about the big idea. Details come later, in committee.",
+    "level": 2,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "Second Reading — Members debate the bill’s principle."
+  },
+  {
+    "id": "three-branches-government",
+    "q": "What are the three branches of government?",
+    "answers": [
+      "Executive, Legislative and Judicial",
+      "Federal, Provincial and Municipal",
+      "Sovereign, Senate and Commons",
+      "Police, Courts and Corrections"
+    ],
+    "why": "Executive runs, Legislative makes laws, Judicial judges. Do not mix them up with the three levels.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "The interplay between the three branches of government—the Executive, Legislative and Judicial"
+  },
+  {
+    "id": "federal-responsibility",
+    "q": "Which of these is a federal responsibility?",
+    "answers": ["National defence", "Education", "Highways", "Natural resources"],
+    "why": "Federal: defence, foreign policy, currency, citizenship, criminal law, trade between provinces.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "the federal government takes responsibility for matters of national and international concern. These include defence"
+  },
+  {
+    "id": "provincial-responsibility",
+    "q": "Which of these is a provincial responsibility?",
+    "answers": ["Education", "Foreign policy", "Currency", "Criminal law"],
+    "why": "Provinces: education, health, natural resources, highways, property and civil rights, municipal government.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "The provinces are responsible for municipal government, education, health, natural resources"
+  },
+  {
+    "id": "two-areas-do-federal-provincial",
+    "q": "Which two areas do the federal and provincial governments share?",
+    "answers": [
+      "Agriculture and immigration",
+      "Defence and currency",
+      "Education and health",
+      "Citizenship and criminal law"
+    ],
+    "why": "Hook: farms and newcomers. Both levels share agriculture and immigration.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "The federal government and the provinces share jurisdiction over agriculture and immigration."
+  },
+  {
+    "id": "chooses-cabinet-ministers",
+    "q": "Who selects the Cabinet ministers?",
+    "answers": ["The Prime Minister", "The Governor General", "The voters", "The Senate"],
+    "why": "The Prime Minister picks the Cabinet and is responsible for government policy.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "In the federal government, the Prime Minister selects the Cabinet ministers"
+  },
+  {
+    "id": "confidence-of-the-house",
+    "q": "True or false: Cabinet ministers have to resign if they are defeated in a non-confidence vote.",
+    "answers": ["True", "False"],
+    "why": "This is responsibility to the people's representatives: ministers must keep the \"confidence of the House\".",
+    "level": 2,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "they must retain the “confidence of the House” and have to resign if they are defeated in a non-confidence vote"
+  },
+  {
+    "id": "do-you-call-member-house",
+    "q": "What is an elected member of the House of Commons called?",
+    "answers": ["A Member of Parliament", "A Senator", "A Member of the Legislative Assembly", "A Councillor"],
+    "why": "MPs sit in the Commons in Ottawa. MLAs sit in provinces, senators are appointed, councillors serve towns.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "The House of Commons is the representative chamber, made up of members of Parliament elected by the people"
+  },
+  {
+    "id": "sovereign-role-partisan",
+    "q": "Which describes the role of the Sovereign in Canada?",
+    "answers": [
+      "A non-partisan focus of citizenship and allegiance",
+      "The leader of the party that wins an election",
+      "The person who directs day-to-day government",
+      "The judge who heads the highest court"
+    ],
+    "why": "The Sovereign stays out of party politics and is a symbol of Canadian sovereignty and freedoms.",
+    "level": 2,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "playing an important, non-partisan role as the focus of citizenship and allegiance"
+  },
+  {
+    "id": "commonwealth-link",
+    "q": "As Head of what organization does the Sovereign link Canada to dozens of other nations?",
+    "answers": ["The Commonwealth", "The United Nations", "La Francophonie", "The European Union"],
+    "why": "The Commonwealth nations work together for social, economic and cultural progress.",
+    "level": 2,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "As Head of the Commonwealth, the Sovereign links Canada to 53 other nations",
+    "now": {
+      "text": "The guide's count is old: the Commonwealth now has 56 member countries, including Canada. The answer is still the Commonwealth.",
+      "source": "https://www.canada.ca/en/canadian-heritage/services/important-commemorative-days/commonwealth-day.html"
+    }
+  },
+  {
+    "id": "phrase-from-british-north-america",
+    "q": "Which phrase from the British North America Act of 1867 names a commitment of Canada's institutions?",
+    "answers": [
+      "Peace, Order, and Good Government",
+      "Life, Liberty and the Pursuit of Happiness",
+      "Liberty, Equality and Fraternity",
+      "Unity, Strength and Freedom"
+    ],
+    "why": "A key phrase of 1867: Peace, Order, and Good Government. The others are not Canadian.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "uphold a commitment to Peace, Order, and Good Government , a key phrase in Canada’s original constitutional document in 1867"
+  },
+  {
+    "id": "bna-act-responsibilities-1867",
+    "q": "Which 1867 law defined the responsibilities of the federal and provincial governments?",
+    "answers": [
+      "The British North America Act",
+      "The Quebec Act",
+      "The Charter of Rights and Freedoms",
+      "The Magna Carta"
+    ],
+    "why": "The BNA Act is now called the Constitution Act, 1867.",
+    "level": 2,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "The responsibilities of the federal and provincial governments were defined in 1867 in the British North America Act"
+  },
+  {
+    "id": "names-for-provincial-members",
+    "q": "What does MLA stand for?",
+    "answers": [
+      "Member of the Legislative Assembly",
+      "Minister of Local Affairs",
+      "Member of the Liberal Association",
+      "Mayor of the Local Area"
+    ],
+    "why": "They sit in a provincial legislature. In Ontario they are called MPPs, and in Quebec MNAs.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "The members of the legislature are called members of the Legislative Assembly (MLAs)"
+  }
+]

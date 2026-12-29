@@ -1,0 +1,112 @@
+# Threat model
+
+The tracker holds sensitive data: immigration dates, travel history, document scans and, with the
+guided application, ID numbers. A change to it updates this page in the same PR.
+
+## Short version
+
+- Sealed data stays on the Mac: AES-256-GCM, key in the macOS Keychain, never in a file.
+- The web page holds public facts and your exam progress. It never holds tracker data.
+- loonleaf has no server, no telemetry and no event log. It calls no model.
+- Agents get a redacted tracker view. Only you enter dates, trips and documents, in a terminal,
+  after Touch ID or your login password.
+- The guided application is different: your agent reads your answers. ID numbers are hidden in
+  `citizenship show`, but other files can hold them (see "Not protected").
+
+## Assets
+
+| Id | Asset | Where |
+|---|---|---|
+| A1 | Fields (PR date, birth date, sign day, notes) | sealed state |
+| A2 | Trips and time before PR | sealed state |
+| A3 | Document scans | sealed files |
+| A4 | Progress marks | sealed state |
+| A5 | Data key | Keychain only |
+| A6 | Official facts and questions | public, in git |
+| A7 | Application answers, including UCI, SIN and passport numbers | sealed draft, versions, proofs |
+| A8 | Exam progress | browser; claude.ai page store ([privacy.md](privacy.md#exam-progress)) |
+
+The tracker never asks for ID numbers. The guided application does (A7).
+
+## Where data lives
+
+Paths are inside the data folder (default `private/`). `--user NAME` uses `users/NAME/` in it.
+
+| What | Path | Mode |
+|---|---|---|
+| State | `paperwork/state.sqv` | file 600, folder 700 |
+| Documents | `paperwork/files/<random id>.sqv` | 600, 700 |
+| Write lock | `paperwork/state.lock`, `state.lock.break` | 600; holds a process id |
+| Answers | `paperwork/citizenship/answers.sqv`, `versions/` | 600, 700 |
+| Proofs | `paperwork/citizenship/proofs/<name>.sqv` | 600, 700 |
+| Evidence page | `paperwork/citizenship/evidence.html`, **plain** | 600, removed after 10 minutes, or by the next command after that |
+
+One state file holds every process. Document file names are random; real names are inside the state.
+
+## Threats and controls
+
+Test names are functions in `engine/tests/`.
+
+| Id | Threat | Control | Test |
+|---|---|---|---|
+| T1 | Data lands in git | Data lives in ignored `private/`, sealed; tests are synthetic | `nothing_plaintext_on_disk_and_modes_are_tight` |
+| T2 | Data leaves the Mac | No server, no upload code. `sources --live` only fetches public pages over HTTPS | `config_values_cannot_break_out_of_their_quotes` (`engine/src/http.rs`) |
+| T3 | Data reaches logs | The engine writes no log or event. Errors do not quote typed values | `bad_input_names_the_rule_not_the_value` |
+| T4 | An agent or hosted model reads tracker data | Output that is not a terminal is redacted. Day count says met or not, never how many (a count gives away the PR date). Private verbs, `--reveal`, `--sign` and `--add-note` exit 2 without a terminal. Values are typed at prompts, so `ps` and shell history never see them. The tracker always uses the real today | `the_agent_view_is_redacted`, `the_agent_view_gives_away_no_date`, `agents_and_pipes_cannot_change_dates_try_sign_days_or_move_documents`, `private_values_are_typed_at_a_prompt_never_after_the_command`, `tests/e2e/us-03-agent-refused.sh` |
+| T5 | A program fakes a terminal | Private verbs first ask macOS for Touch ID or the login password, only through `/usr/bin/swift`. A no or a failure shows and changes nothing | `a_terminal_with_no_owner_present_gets_exit_2_and_no_private_value`, `a_changed_tmpdir_does_not_make_a_real_folder_a_test_folder`, `a_temp_folder_that_links_to_real_files_is_not_a_test_folder` |
+| T6 | The web page leaks private data | The page is built from public questions and `guides.json`; it has no way to read the sealed folder. It makes no request to another site when opened as a file | `tests/e2e/us-02-study.sh`, `tests/e2e/us-04-facts.sh` |
+| T7 | Disk theft, lost backup, synced folder | Encryption; files 600. The doctor fails on links, hard links and a linked paperwork folder, and warns when the folder sits under a link | `doctor_fails_on_links_and_hard_links`, `doctor_fails_when_the_paperwork_folder_is_a_link` |
+| T8 | Someone edits a sealed file | GCM tag check; format version and purpose are bound, so a swapped file fails | `a_tampered_or_swapped_file_is_refused`, `wrong_purpose_or_key_or_tamper_reads_nothing` |
+| T9 | Plain copies stay behind | `attach` seals a copy and says where the original is. `export-file` writes mode 600, never over a file. `put` removes its scratch file. Old evidence pages are removed | `put_seals_owner_answers_and_removes_its_scratch_file`, `an_old_evidence_page_is_removed_by_the_next_run`, `template_never_writes_over_a_file` |
+| T10 | Judges echo private values | `screen` and `collect` print key names and results, not values | `a_screen_field_that_differs_exits_1_and_never_echoes`, `collect_all_fills_95_percent_sealed_and_prints_no_canary` |
+| T11 | An agent acts with legal effect | No command signs in, pays, signs or submits; skills forbid it | `evals/cases/` (graded by hand) |
+| T12 | Wrong or stale facts | Each fact has an official URL, a quote and a date. `sources --live` flags a missing quote; a PDF shows as MANUAL | `every_requirement_cites_an_official_page_a_quote_and_a_day`, `sources_live_flags_a_page_that_no_longer_says_what_we_cite`, `sources_live_lists_a_pdf_to_check_by_hand` |
+| T13 | The key shows in the process list | Written through `security -i` on stdin | `write_command_never_replaces_an_item` (checks the command text) |
+| T14 | A Keychain glitch replaces the key | A new key only when `security` says the item is missing (exit 44). Added without `-U`. A missing key with any sealed file in the data folder stops the save. An older app's key is copied only if it opens the tracker | `write_command_never_replaces_an_item`, `a_missing_key_never_gets_a_new_one_over_sealed_files` |
+| T15 | Two saves lose a change | One writer through a lock file; a lock from a dead process is broken under a second lock | `saves_at_the_same_time_keep_every_change`, `a_save_removes_only_its_own_lock`, `a_lock_left_by_a_gone_writer_is_broken`, `a_live_writers_lock_is_waited_for` |
+| T16 | A move from an older app damages data | `adopt` needs a terminal and Touch ID, copies, compares every byte, refuses links and an existing target, never deletes the source | `an_agent_cannot_copy_the_sealed_files`, `the_copy_is_exact_keeps_the_source_and_refuses_an_existing_target`, `the_copy_refuses_links_and_leaves_nothing_behind` |
+
+## Crypto
+
+- Cipher: AES-256-GCM (RustCrypto `aes-gcm`), a fresh random 12-byte nonce per write.
+- Format: `SQV1`, nonce (12), tag (16), ciphertext.
+- Additional data: `sidequest-vault:v1:<purpose>`. The old name stays so old files open
+  (`opens_a_sidequest_blob`).
+- Key: 32 random bytes in the login Keychain, service `loonleaf`, account `paperwork-key`.
+  If it is missing, it is copied once from the `cashcast` or `sidequest` item, which stays.
+- Adapter: `engine/src/paperwork/vault.rs`.
+
+## Tests never use the real Keychain
+
+When the data folder, and what its `paperwork` points to, is inside `/private/tmp`, `/private/var/folders`
+or `/tmp` (fixed paths: `TMPDIR` is not used), the vault never calls `/usr/bin/security`
+and skips Touch ID. Tests pass a synthetic key in `LOONLEAF_TEST_VAULT_KEY`. The vault refuses
+that variable for any other folder, and the doctor fails on it.
+
+## Not protected
+
+- Malware, or anyone with a shell as your macOS user. They can read the key with `security`.
+  A coding agent with full shell access could too. Skills forbid it: a rule, not a lock.
+- An agent that reads your own terminal screen.
+- **The guided application.** Any program of yours can run it. `citizenship show` hides ID numbers
+  only. `show --reveal` needs a terminal and the word "reveal", not Touch ID, so an agent driving a
+  fake terminal can get them. `citizenship report` needs no terminal and writes every answer, ID
+  numbers included, to a plain page for 10 minutes. Source files and screenshots you share with an
+  agent are in its transcript.
+- The paths given to `attach` and `export-file` show in `ps` and shell history. Keep private words
+  out of file names.
+- Daily yes/no answers from the redacted view could, over time, reveal the day a rule flips.
+- Someone who can write the folder can put back an older sealed file. GCM proves it is ours, not
+  that it is the newest.
+- Plain files outside loonleaf: originals, mail, the official portal. Memory and swap (FileVault
+  covers disk).
+- Losing the Keychain key: the sealed data is then gone.
+
+## Owner-only steps
+
+1. Sign in to the official IRCC account.
+2. Type ID numbers into the official form.
+3. Pay the fee.
+4. Sign and date the application.
+5. Submit it.
+6. Take the test and attend the ceremony.

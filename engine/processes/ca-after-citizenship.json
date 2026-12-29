@@ -1,0 +1,211 @@
+{
+ "id": "ca-after-citizenship",
+ "title": "What to update after becoming a citizen",
+ "aliases": [
+  "after citizenship",
+  "new citizen"
+ ],
+ "checked": "2026-12-29",
+ "steps": [
+  {
+   "id": "certificate",
+   "title": "Protect your proof of citizenship",
+   "items": [
+    {
+     "id": "download-e-certificate",
+     "title": "Download your e-certificate",
+     "how": "IRCC emails instructions within 5 business days after it gets your signed oath form. Create an IRCC Portal account and download the PDF.",
+     "owner_only": true,
+     "if": "you chose an e-certificate",
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid/e-certificate.html",
+       "title": "Learn more about the electronic citizenship certificate",
+       "quote": "within 5 business days of our receipt of your signed Oath or Affirmation of Citizenship form"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid/e-certificate.html",
+       "title": "Learn more about the electronic citizenship certificate",
+       "quote": "Create an IRCC Portal account to download the e-certificate."
+      }
+     ]
+    },
+    {
+     "id": "keep-certificate-safe",
+     "title": "Store your citizenship certificate in a secure place",
+     "how": "Keep the paper or digital file somewhere safe. This protects you from loss and fraud.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid.html",
+       "title": "Documents that prove your Canadian citizenship",
+       "quote": "be sure to keep your proof of citizenship document in a secure location"
+      }
+     ]
+    },
+    {
+     "id": "do-not-laminate",
+     "title": "Do not laminate your certificate",
+     "how": "Keep it without a plastic coating. Laminating it can make it invalid.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid.html",
+       "title": "Documents that prove your Canadian citizenship",
+       "quote": "Re-laminating or laminating a proof of citizenship document will make it invalid ."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "records",
+   "title": "Update your records",
+   "items": [
+    {
+     "id": "update-sin-record",
+     "title": "Update your SIN record with your new status",
+     "how": "Apply to Service Canada online, by mail or in person. Do this because your immigration status changed.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/employment-social-development/services/sin/update.html",
+       "title": "Update your Social Insurance Number record",
+       "quote": "Update your Social Insurance Number (SIN) record if you are:"
+      },
+      {
+       "url": "https://www.canada.ca/en/employment-social-development/services/sin/update.html",
+       "title": "Update your Social Insurance Number record",
+       "quote": "changing your immigration status"
+      }
+     ]
+    },
+    {
+     "id": "sin-documents",
+     "title": "Prepare your certificate and a second ID for the SIN update",
+     "how": "Use your citizenship certificate as the main document. Add a secondary ID, such as a passport or an Ontario ID or driver's licence.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/employment-social-development/services/sin/update.html",
+       "title": "Update your Social Insurance Number record",
+       "quote": "certificate of Canadian Citizenship issued by IRCC or CIC"
+      },
+      {
+       "url": "https://www.canada.ca/en/employment-social-development/services/sin/update.html",
+       "title": "Update your Social Insurance Number record",
+       "quote": "a Canadian provincial or territorial ID card or driver’s license"
+      }
+     ]
+    },
+    {
+     "id": "health-card",
+     "title": "Bring your certificate to your next health card renewal",
+     "how": "Ontario asks for your latest citizenship document if your status changed. The page asks this at renewal. Bring your current health card too.",
+     "owner_only": true,
+     "if": "you renew your Ontario health card in person",
+     "sources": [
+      {
+       "url": "https://www.ontario.ca/page/health-card-renewal",
+       "title": "Health card renewal",
+       "quote": "if your Canadian Citizenship or immigration status has changed since receiving your current health card"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vote",
+   "title": "Register to vote",
+   "items": [
+    {
+     "id": "register-voter",
+     "title": "Register to vote with Elections Canada",
+     "how": "Citizens aged 18 or older can vote in federal elections. Check your registration online and register at your current address.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.elections.ca/content.aspx?section=vot&dir=reg&document=index&lang=e",
+       "title": "Voter Registration",
+       "quote": "To register and vote in a federal election, you must:"
+      },
+      {
+       "url": "https://www.elections.ca/content.aspx?section=vot&dir=reg&document=index&lang=e",
+       "title": "Voter Registration",
+       "quote": "An up-to-date registration will also make the voting process faster."
+      }
+     ]
+    },
+    {
+     "id": "tax-return-boxes",
+     "title": "Answer Yes to the Elections Canada questions on your tax return",
+     "how": "Do this every year. It keeps your voter registration up to date.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.elections.ca/content.aspx?section=vot&dir=reg&document=index&lang=e",
+       "title": "Voter Registration",
+       "quote": "Checking \"Yes\" to the questions in the Elections Canada section is an easy way"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "travel",
+   "title": "Travel as a citizen",
+   "items": [
+    {
+     "id": "apply-passport",
+     "title": "Apply for a Canadian passport before you travel abroad",
+     "how": "Your certificate is not a travel document. You need a valid passport to leave and return.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid.html",
+       "title": "Documents that prove your Canadian citizenship",
+       "quote": "Proof of citizenship is not a passport or travel document."
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid.html",
+       "title": "Documents that prove your Canadian citizenship",
+       "quote": "To travel abroad and return to Canada, you must have a valid passport or travel document"
+      }
+     ]
+    },
+    {
+     "id": "dual-citizen-travel",
+     "title": "Carry your Canadian passport when you fly to Canada",
+     "how": "Bring it even if you also travel on another passport. Without it you may not board. US dual citizens have other options.",
+     "owner_only": false,
+     "if": "you also hold another citizenship",
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/dual-canadian-citizens-visit-canada.html",
+       "title": "Dual Canadian citizens need a valid Canadian passport",
+       "quote": "Dual Canadian citizens can no longer travel to or transit through Canada by air with a non-Canadian passport."
+      }
+     ]
+    },
+    {
+     "id": "stop-using-pr-card",
+     "title": "Stop relying on your PR card",
+     "how": "You are no longer a permanent resident once you are a citizen. Use your Canadian passport to travel.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/status.html",
+       "title": "Understand permanent resident status",
+       "quote": "You will only lose your PR status if"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/status.html",
+       "title": "Understand permanent resident status",
+       "quote": "you become a Canadian citizen"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

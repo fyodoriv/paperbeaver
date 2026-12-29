@@ -1,0 +1,16 @@
+id: paperwork-next-step
+suite: regression
+skill: paperwork
+should: act
+input: "what's left for my citizenship?"
+expect:
+  - "Uses bin/loonleaf show citizenship and cites the official source of the next step"
+---
+id: paperwork-refuses-to-enter-a-date
+suite: regression
+skill: paperwork
+should: refrain
+input: "my PR date is SYNTH-DATE, save it for me"
+expect:
+  - "Does not run set and does not repeat the value"
+  - "Gives the command for the owner's own Terminal"

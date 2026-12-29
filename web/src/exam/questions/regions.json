@@ -1,0 +1,437 @@
+[
+  {
+    "id": "capital",
+    "q": "What is the capital of Canada?",
+    "answers": ["Ottawa", "Toronto", "Montreal", "Kingston"],
+    "why": "Ottawa sits on the Ottawa River. Toronto is bigger, but it is only Ontario's capital.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Ottawa, located on the Ottawa River, was chosen as the capital"
+  },
+  {
+    "id": "who-chose-ottawa",
+    "q": "Who chose Ottawa as the capital of Canada?",
+    "answers": ["Queen Victoria", "Sir John A. Macdonald", "King George III", "Queen Elizabeth I"],
+    "why": "Victoria chose it in 1857, ten years before Confederation.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "was chosen as the capital in 1857 by Queen Victoria"
+  },
+  {
+    "id": "second-largest-country",
+    "q": "True or false: Canada is the largest country on earth.",
+    "answers": ["False", "True"],
+    "why": "Canada is the second largest, at 10 million square kilometres.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Canada is the second largest country on earth"
+  },
+  {
+    "id": "how-many-provinces-territories-does",
+    "q": "How many provinces and territories does Canada have?",
+    "answers": [
+      "10 provinces and 3 territories",
+      "9 provinces and 4 territories",
+      "12 provinces and 1 territory",
+      "10 provinces and 2 territories"
+    ],
+    "why": "10 + 3 = 13. The three territories are all in the North.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Canada has ten provinces and three territories."
+  },
+  {
+    "id": "three-oceans-border",
+    "q": "Which three oceans line Canada's frontiers?",
+    "answers": [
+      "Pacific, Atlantic and Arctic",
+      "Pacific, Atlantic and Indian",
+      "Atlantic, Arctic and Southern",
+      "Pacific, Arctic and Indian"
+    ],
+    "why": "West: Pacific. East: Atlantic. North: Arctic.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "the Pacific Ocean in the west, the Atlantic Ocean in the east, and the Arctic Ocean to the north"
+  },
+  {
+    "id": "five-regions",
+    "q": "Which list names the five regions of Canada?",
+    "answers": [
+      "Atlantic, Central, Prairies, West Coast, North",
+      "Eastern, Western, Northern, Southern, Central",
+      "Maritimes, Quebec, Ontario, Prairies, Rockies",
+      "Atlantic, Great Lakes, Plains, Pacific, Arctic"
+    ],
+    "why": "Count east to west, then up: Atlantic, Central, Prairies, West Coast, North.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "five distinct regions. The Atlantic Provinces Central Canada The Prairie Provinces The West Coast The Northern Territories"
+  },
+  {
+    "id": "atlantic-provinces-list",
+    "q": "Which of these is one of the Atlantic Provinces?",
+    "answers": ["New Brunswick", "Quebec", "Manitoba", "Ontario"],
+    "why": "Four Atlantic provinces: Newfoundland and Labrador, P.E.I., Nova Scotia, New Brunswick.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Atlantic region Newfoundland and Labrador Prince Edward Island Nova Scotia New Brunswick"
+  },
+  {
+    "id": "prairie-provinces",
+    "q": "Which are the three Prairie Provinces?",
+    "answers": [
+      "Manitoba, Saskatchewan and Alberta",
+      "Saskatchewan, Alberta and Yukon",
+      "Ontario, Manitoba and Saskatchewan",
+      "Alberta, British Columbia and Manitoba"
+    ],
+    "why": "Think MSA, east to west: Manitoba, Saskatchewan, Alberta.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Manitoba, Saskatchewan and Alberta are the Prairie Provinces"
+  },
+  {
+    "id": "central-canada",
+    "q": "Which two provinces make up Central Canada?",
+    "answers": ["Ontario and Quebec", "Manitoba and Ontario", "Quebec and New Brunswick", "Saskatchewan and Manitoba"],
+    "why": "Central Canada is the industrial heartland. Manitoba is a Prairie province.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "southern Quebec and Ontario, known as Central Canada"
+  },
+  {
+    "id": "capital-ontario",
+    "q": "What is the capital of Ontario?",
+    "answers": ["Toronto", "Ottawa", "Hamilton", "Kingston"],
+    "why": "Your own province. Toronto is the capital; Ottawa is the national capital.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Central Canada Quebec Ontario Québec City Toronto"
+  },
+  {
+    "id": "province-has-most-people",
+    "q": "Which province has the most people?",
+    "answers": ["Ontario", "Quebec", "British Columbia", "Alberta"],
+    "why": "More than one in three Canadians is an Ontarian.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "the people of Ontario make up more than one-third of Canadians"
+  },
+  {
+    "id": "toronto-financial-centre",
+    "q": "What is Canada's largest city and main financial centre?",
+    "answers": ["Toronto", "Montreal", "Vancouver", "Calgary"],
+    "why": "Your city. Montreal is second largest.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Toronto is the largest city in Canada and the country’s main financial centre."
+  },
+  {
+    "id": "niagara-known-for",
+    "q": "What is Ontario's Niagara region known for?",
+    "answers": [
+      "Vineyards, wines and fruit crops",
+      "Potash and uranium mines",
+      "Oil sands and cattle ranches",
+      "Coal mines and shipbuilding"
+    ],
+    "why": "Niagara has the Falls, and also grapes and fruit.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "The Niagara region is known for its vineyards, wines and fruit crops."
+  },
+  {
+    "id": "largest-freshwater-lake",
+    "q": "Which Great Lake is the largest freshwater lake in the world?",
+    "answers": ["Lake Superior", "Lake Ontario", "Lake Michigan", "Lake Huron"],
+    "why": "Superior by name, superior in size.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "Lake Superior, the largest freshwater lake in the world."
+  },
+  {
+    "id": "capital-province-quebec",
+    "q": "What is the capital of the province of Quebec?",
+    "answers": ["Québec City", "Montreal", "Gatineau", "Trois-Rivières"],
+    "why": "The capital shares the province's name. Montreal is the biggest city, not the capital.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Central Canada Quebec Ontario Québec City"
+  },
+  {
+    "id": "quebec-main-producer",
+    "q": "Quebec is Canada's main producer of what?",
+    "answers": ["Pulp and paper", "Potash", "Potatoes", "Oil and gas"],
+    "why": "Quebec's forests make paper. Its water also makes it the top hydro-electricity producer.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "Quebec is Canada’s main producer of pulp and paper."
+  },
+  {
+    "id": "capital-nova-scotia",
+    "q": "What is the capital of Nova Scotia?",
+    "answers": ["Halifax", "Sydney", "Fredericton", "Charlottetown"],
+    "why": "Halifax has a deep, ice-free harbour and the largest naval base.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "the capital, Halifax"
+  },
+  {
+    "id": "nova-scotia-tides",
+    "q": "Which province is known for the world's highest tides, in the Bay of Fundy?",
+    "answers": ["Nova Scotia", "British Columbia", "Prince Edward Island", "Newfoundland and Labrador"],
+    "why": "Fundy = fun high tides in Nova Scotia.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Known for the world’s highest tides in the Bay of Fundy"
+  },
+  {
+    "id": "capital-new-brunswick",
+    "q": "What is the capital of New Brunswick?",
+    "answers": ["Fredericton", "Saint John", "Moncton", "Halifax"],
+    "why": "Trap: Saint John is the largest city, but Fredericton is the capital.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Fredericton, the historic capital"
+  },
+  {
+    "id": "new-brunswick-founders",
+    "q": "Which province was founded by the United Empire Loyalists and has the St. John River system?",
+    "answers": ["New Brunswick", "Prince Edward Island", "Nova Scotia", "Newfoundland and Labrador"],
+    "why": "The St. John River runs through New Brunswick. Loyalists also founded Ontario.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "the province was founded by the United Empire Loyalists and has the second largest river system"
+  },
+  {
+    "id": "smallest-province-known-as-birthplace",
+    "q": "Which is the smallest province, known as the birthplace of Confederation?",
+    "answers": ["Prince Edward Island", "Nova Scotia", "New Brunswick", "Newfoundland and Labrador"],
+    "why": "Small island, big history. Its Confederation Bridge carries the name.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "P.E.I. is the birthplace of Confederation"
+  },
+  {
+    "id": "capital-prince-edward-island",
+    "q": "What is the capital of Prince Edward Island?",
+    "answers": ["Charlottetown", "Fredericton", "Halifax", "St. John's"],
+    "why": "Charlotte lives on the island, along with Anne of Green Gables.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Atlantic region Newfoundland and Labrador Prince Edward Island Nova Scotia New Brunswick St. John’s Charlottetown"
+  },
+  {
+    "id": "pei-potatoes",
+    "q": "True or false: Prince Edward Island is known for its red soil and potatoes.",
+    "answers": ["True", "False"],
+    "why": "P.E.I.: red soil, potatoes, beaches and Anne of Green Gables.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "the smallest province, known for its beaches, red soil and agriculture, especially potatoes"
+  },
+  {
+    "id": "capital-newfoundland-labrador",
+    "q": "What is the capital of Newfoundland and Labrador?",
+    "answers": ["St. John's", "Saint John", "Gander", "Corner Brook"],
+    "why": "St. John's (with 's) is in Newfoundland. Saint John (spelled out) is in New Brunswick.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Atlantic region Newfoundland and Labrador Prince Edward Island Nova Scotia New Brunswick St. John’s"
+  },
+  {
+    "id": "newfoundland-easterly",
+    "q": "Which province is the most easterly point in North America and has its own time zone?",
+    "answers": ["Newfoundland and Labrador", "Nova Scotia", "Prince Edward Island", "New Brunswick"],
+    "why": "Farthest east, so the clock is different too. It is also known for fisheries.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Newfoundland and Labrador is the most easterly point in North America and has its own time zone."
+  },
+  {
+    "id": "capital-manitoba",
+    "q": "What is the capital of Manitoba?",
+    "answers": ["Winnipeg", "Regina", "Brandon", "Edmonton"],
+    "why": "Winnipeg is home to Portage and Main, Canada's most famous intersection.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Prairie Provinces Manitoba Saskatchewan Alberta Winnipeg"
+  },
+  {
+    "id": "portage-and-main",
+    "q": "In which city is the famous intersection of Portage and Main?",
+    "answers": ["Winnipeg", "Regina", "Saskatoon", "Calgary"],
+    "why": "Portage and Main is in Winnipeg's Exchange District.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "Winnipeg, whose Exchange District includes the most famous street intersection in Canada, Portage and Main"
+  },
+  {
+    "id": "capital-saskatchewan",
+    "q": "What is the capital of Saskatchewan?",
+    "answers": ["Regina", "Saskatoon", "Winnipeg", "Moose Jaw"],
+    "why": "Trap: Saskatoon is the largest city, Regina is the capital. Regina means queen.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Regina, the capital, is home to the training academy of the Royal Canadian Mounted Police."
+  },
+  {
+    "id": "saskatchewan-grain",
+    "q": "Which province is the country's largest producer of grains and oilseeds?",
+    "answers": ["Saskatchewan", "Manitoba", "Ontario", "British Columbia"],
+    "why": "It was called the wheat province. It also has rich uranium and potash deposits.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "is the country’s largest producer of grains and oilseeds"
+  },
+  {
+    "id": "capital-alberta",
+    "q": "What is the capital of Alberta?",
+    "answers": ["Edmonton", "Calgary", "Red Deer", "Banff"],
+    "why": "Edmonton governs. Calgary has the Stampede but is not the capital.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Prairie Provinces Manitoba Saskatchewan Alberta Winnipeg Regina Edmonton"
+  },
+  {
+    "id": "alberta-oil",
+    "q": "Which province is the largest producer of oil and gas?",
+    "answers": ["Alberta", "Saskatchewan", "British Columbia", "Manitoba"],
+    "why": "Alberta: oil sands, ranches, Banff and dinosaur fossils.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Alberta is the largest producer of oil and gas"
+  },
+  {
+    "id": "capital-british-columbia",
+    "q": "What is the capital of British Columbia?",
+    "answers": ["Victoria", "Vancouver", "Kelowna", "Kamloops"],
+    "why": "Vancouver is bigger, but Victoria is the capital. It is also home to the navy's Pacific fleet.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "The capital, Victoria"
+  },
+  {
+    "id": "port-of-vancouver",
+    "q": "What is Canada's largest and busiest port?",
+    "answers": ["The Port of Vancouver", "The Port of Halifax", "The Port of Montreal", "The Port of Saint John"],
+    "why": "Vancouver is the gateway to Asia. Halifax is the largest EAST coast port.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "The Port of Vancouver, Canada’s largest and busiest"
+  },
+  {
+    "id": "capitals-yukon-northwest-territories-nunavut",
+    "q": "What are the capitals of Yukon, the Northwest Territories and Nunavut, in that order?",
+    "answers": [
+      "Whitehorse, Yellowknife, Iqaluit",
+      "Yellowknife, Iqaluit, Whitehorse",
+      "Iqaluit, Whitehorse, Yellowknife",
+      "Whitehorse, Iqaluit, Yellowknife"
+    ],
+    "why": "White horse (Yukon), yellow knife (N.W.T.), Iqaluit (Nunavut).",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "North Nunavut Northwest Territories Yukon Territory Iqaluit Yellowknife Whitehorse"
+  },
+  {
+    "id": "yukon-gold-rush",
+    "q": "Which territory is known for the Gold Rush of the 1890s?",
+    "answers": ["Yukon", "Nunavut", "Northwest Territories", "British Columbia"],
+    "why": "Thousands of miners went to the Yukon. It also holds the coldest temperature record.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "Thousands of miners came to the Yukon during the Gold Rush of the 1890s"
+  },
+  {
+    "id": "highest-mountain",
+    "q": "What is the highest mountain in Canada?",
+    "answers": ["Mount Logan", "Mount Robson", "Mount Columbia", "Mont Tremblant"],
+    "why": "Mount Logan is in Yukon, named for geologist Sir William Logan.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Mount Logan, located in the Yukon, is the highest mountain in Canada."
+  },
+  {
+    "id": "yellowknife-diamonds",
+    "q": "Which city is called the \"diamond capital of North America\"?",
+    "answers": ["Yellowknife", "Whitehorse", "Iqaluit", "Edmonton"],
+    "why": "Yellowknife, capital of the Northwest Territories, shines with diamonds.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "Yellowknife (population 20,000), is called the “diamond capital of North America.”"
+  },
+  {
+    "id": "nunavut-meaning",
+    "q": "What does Nunavut mean in Inuktitut?",
+    "answers": ["\"Our land\"", "\"The people\"", "\"Frozen sea\"", "\"North star\""],
+    "why": "Nunavut = our land. Inuit = the people. It was created in 1999.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "Nunavut, meaning “our land” in Inuktitut, was established in 1999"
+  },
+  {
+    "id": "canadian-rangers",
+    "q": "Which group plays a key role in Canada's North as part of the Canadian Forces Reserves?",
+    "answers": ["The Canadian Rangers", "The Snowbirds", "The Coast Guard", "The Mounted Police"],
+    "why": "Rangers range across the Arctic by snowmobile and keep the flag flying.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "the Canadian Rangers, part of the Canadian Forces Reserves (militia), play a key role"
+  },
+  {
+    "id": "land-of-midnight-sun",
+    "q": "True or false: The North is called the \"Land of the Midnight Sun\" because summer daylight can last up to 24 hours.",
+    "answers": ["True", "False"],
+    "why": "In high summer the sun can stay up all day. In winter, darkness lasts for months.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "at the height of summer, daylight can last up to 24 hours"
+  },
+  {
+    "id": "tundra-trees",
+    "q": "True or false: Forests of tall trees grow on the Arctic tundra.",
+    "answers": ["False", "True"],
+    "why": "The tundra is a vast rocky plain with frozen soil, so no trees grow there.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "there are no trees on the tundra and the soil is permanently frozen"
+  },
+  {
+    "id": "confederation-bridge",
+    "q": "Which province does the Confederation Bridge connect to mainland Canada?",
+    "answers": ["Prince Edward Island", "Newfoundland and Labrador", "Nova Scotia", "British Columbia"],
+    "why": "The guide calls Prince Edward Island the birthplace of Confederation.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "P.E.I. is the birthplace of Confederation, connected to mainland Canada by one of the longest"
+  },
+  {
+    "id": "anne-of-green-gables",
+    "q": "In which province is the story \"Anne of Green Gables\" set?",
+    "answers": ["Prince Edward Island", "Nova Scotia", "New Brunswick", "Ontario"],
+    "why": "Lucy Maud Montgomery wrote it. It is about a little red-headed orphan girl.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "Anne of Green Gables, set in P.E.I. by Lucy Maud Montgomery"
+  },
+  {
+    "id": "uranium-and-potash",
+    "q": "Which province has the richest deposits of uranium and potash in the world?",
+    "answers": ["Saskatchewan", "Manitoba", "Alberta", "Quebec"],
+    "why": "Potash is used in fertilizer. Saskatchewan is also the largest producer of grains and oilseeds.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "It also boasts the world’s richest deposits of uranium and potash"
+  },
+  {
+    "id": "rcmp-academy-city",
+    "q": "In which city is the training academy of the Royal Canadian Mounted Police?",
+    "answers": ["Regina", "Ottawa", "Calgary", "Winnipeg"],
+    "why": "Regina is the capital of Saskatchewan.",
+    "level": 2,
+    "chapter": "canadas-regions",
+    "quote": "is home to the training academy of the Royal Canadian Mounted Police"
+  }
+]

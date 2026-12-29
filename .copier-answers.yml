@@ -1,0 +1,57 @@
+# Changes here will be overwritten by Copier; do not edit by hand.
+AGENTFILE_SKILLS: "  - report-upstream\n\nsources:\n  - ./skills"
+COMMANDS_TABLE: '| Build | `cargo build` |
+
+    | One test | `cargo test test_name` |
+
+    | Lint and format | `cargo clippy --all-targets -- -D warnings && cargo fmt --all`
+    |'
+DATE: '2026-12-29'
+DESCRIPTION: 'Private, local-first helper for Canadian paperwork: citizenship, the
+    citizenship test, passports and more'
+DOCS_ROWS: '| [privacy.md](privacy.md) | Where does personal data live, and what may
+    leave the machine? | both |'
+DOCTOR_EXTRA: '[ -d private ] && ok "private/ exists (ignored by git)" || fail "private/
+    missing" "scripts/setup.sh"
+
+    [ -f config/models.yaml ] && ok "config/models.yaml present" || fail "config/models.yaml
+    missing" "restore it from git"'
+ERRORS_EXTRA: '- This profile keeps personal data: errors stay local unless `docs/privacy.md`
+    allows a service.'
+GITIGNORE_EXTRA: '
+
+    # Personal data stays local (see docs/privacy.md)
+
+    private/'
+NAME: loonleaf
+OWNER: Fyodor
+PROFILE: assistant
+PROFILE_LABEL: personal AI assistant
+PROFILE_RULES: '11. Personal data lives only in `private/` (see [`docs/privacy.md`](docs/privacy.md)).
+    Tests and evals use synthetic data.
+
+    12. Models are named only in `config/models.yaml`. Use the local route first.
+
+    13. Each feature is a skill in `skills/<feature>/SKILL.md` with at least one case
+    in `evals/cases/`.
+
+    14. A prompt, skill, or model change runs the regression evals (`CHECK_EVALS=1
+    scripts/check.sh`).'
+ROUTING_ROWS: '| Add an assistant feature | `skills/<feature>/SKILL.md` and a case
+    in `evals/cases/` | `README.md` |
+
+    | Change assistant behavior | `prompts/` or the skill, then run the evals | `evals/rubric.md`
+    if the bar moves |
+
+    | Change a model or provider | `config/models.yaml` | `docs/privacy.md` if data
+    leaves the machine |
+
+    | Add reference material | `knowledge/<topic>.md` | `knowledge/README.md` |
+
+    | Report a problem or idea in loonleaf | follow [`CONTRIBUTING.md`](CONTRIBUTING.md#report-problems-and-ideas):
+    ask before posting | none |'
+SETUP_EXTRA: mkdir -p private
+STACK: rust
+STACK_LABEL: Rust (cargo, clippy, rustfmt)
+YEAR: '2026'
+_src_path: new-project skill (local copy; not updatable)

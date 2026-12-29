@@ -1,0 +1,88 @@
+[
+  {
+    "id": "sovereign",
+    "q": "Who is Canada's Sovereign today?",
+    "answers": ["King Charles III", "Queen Elizabeth II", "King William V", "King George VI"],
+    "why": "Charles III is King of Canada. The 2012 guide still shows Queen Elizabeth II, so answer with today's fact.",
+    "level": 1,
+    "source": "https://www.canada.ca/en/canadian-heritage/services/royal-family.html",
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "governor-general",
+    "q": "Who is the Governor General of Canada?",
+    "answers": ["Louise Arbour", "Mary Simon", "Julie Payette", "David Johnston"],
+    "why": "Louise Arbour represents the Sovereign in Canada. Mary Simon held the job before.",
+    "level": 1,
+    "source": "https://www.gg.ca/en",
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "prime-minister",
+    "q": "Who is the Prime Minister of Canada?",
+    "answers": ["Mark Carney", "Justin Trudeau", "Pierre Poilievre", "Doug Ford"],
+    "why": "Mark Carney heads the federal government. Do not pick Doug Ford: Ford is Ontario's Premier.",
+    "level": 1,
+    "source": "https://www.pm.gc.ca/en",
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "party-forms-federal-government",
+    "q": "Which party forms the federal government of Canada?",
+    "answers": ["The Liberal Party", "The Conservative Party", "The New Democratic Party", "The Bloc Québécois"],
+    "why": "The Liberals hold the most seats in the House of Commons.",
+    "level": 1,
+    "source": "https://www.ourcommons.ca/members/en/party-standings",
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "party-official-opposition-ottawa",
+    "q": "Which party is the Official Opposition in the House of Commons?",
+    "answers": ["The Conservative Party", "The Liberal Party", "The New Democratic Party", "The Green Party"],
+    "why": "The Conservatives hold the second-most seats. Pierre Poilievre leads them and is Leader of the Opposition.",
+    "level": 1,
+    "source": "https://www.ourcommons.ca/members/en/pierre-poilievre(25524)",
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "lieutenant-governor-ontario",
+    "q": "Who is the Lieutenant Governor of Ontario?",
+    "answers": ["Edith Dumont", "Elizabeth Dowdeswell", "David Onley", "James Bartleman"],
+    "why": "Edith Dumont represents the Sovereign in Ontario.",
+    "level": 1,
+    "source": "https://lgontario.ca/en/",
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "premier-ontario",
+    "q": "Who is the Premier of Ontario?",
+    "answers": ["Doug Ford", "Marit Stiles", "Kathleen Wynne", "Olivia Chow"],
+    "why": "Doug Ford is Premier of Ontario. Premier = province, Prime Minister = Canada.",
+    "level": 1,
+    "source": "https://www.ontario.ca/page/premier",
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "party-official-opposition-ontario",
+    "q": "Which party is the Official Opposition in Ontario?",
+    "answers": [
+      "The New Democratic Party",
+      "The Liberal Party",
+      "The Progressive Conservative Party",
+      "The Green Party"
+    ],
+    "why": "In Ontario, the New Democrats are the Official Opposition. Marit Stiles leads them.",
+    "level": 1,
+    "source": "https://www.ola.org/en/members/all/marit-stiles",
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "mayor-toronto",
+    "q": "Who is the Mayor of Toronto?",
+    "answers": ["Olivia Chow", "John Tory", "Doug Ford", "Rob Ford"],
+    "why": "Olivia Chow was re-elected Mayor of Toronto on October 26, 2026.",
+    "level": 1,
+    "source": "https://www.toronto.ca/city-government/council/office-of-the-mayor/",
+    "checked": "2026-12-29"
+  }
+]

@@ -1,0 +1,306 @@
+import { useEffect, useRef, useState } from "react";
+import { Bar, Button, Out } from "../ui/kit";
+import { EXAM, GUIDE, type Question, TOPICS, friendly, options, passed, question } from "./core";
+
+export interface Item {
+  id: string;
+  options: string[];
+  pick: string | null;
+}
+/** Saved in this browser as it changes, so a refresh never loses a test. */
+export interface Run {
+  mode: "mock" | "practice";
+  title: string;
+  items: Item[];
+  at: number;
+  ends: number;
+  timedOut?: boolean;
+}
+
+export const makeItem = (id: string, random = Math.random): Item => ({
+  id,
+  options: options(question(id) as Question, random),
+  pick: null,
+});
+export const isRight = (x: Item) => x.pick === question(x.id)?.answers[0];
+export const score = (items: Item[]) => items.filter(isRight).length;
+
+/** A saved run is used only when every part of it still makes sense. */
+export function cleanRun(raw: unknown): Run | null {
+  const r = raw as Run | null;
+  if (!r || (r.mode !== "mock" && r.mode !== "practice") || !Array.isArray(r.items) || !r.items.length) return null;
+  const good = r.items.every(
+    (x) =>
+      x &&
+      question(x.id) &&
+      Array.isArray(x.options) &&
+      x.options.includes(question(x.id)?.answers[0] ?? "") &&
+      (x.pick === null || typeof x.pick === "string"),
+  );
+  return good && Number.isInteger(r.at) && r.items[r.at] && typeof r.ends === "number" ? r : null;
+}
+
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/** Why the answer is right, with the guide's own words. */
+export function Why({ q }: { q: Question }) {
+  return (
+    <>
+      <p>{q.why}</p>
+      {q.quote && (
+        <p className="quote">
+          The guide says: “{q.quote}” <Out href={`${GUIDE}/${q.chapter}.html`}>Read this chapter</Out>
+        </p>
+      )}
+      {q.now && (
+        <p className="quote">
+          Changed since the guide: {q.now.text} <Out href={q.now.source}>Official page</Out>
+        </p>
+      )}
+      {q.source && q.checked && (
+        <p className="quote">
+          Checked on {friendly(q.checked)}. Check it again in the week of your test.{" "}
+          <Out href={q.source}>Official page</Out>
+        </p>
+      )}
+    </>
+  );
+}
+
+export function Session({
+  run,
+  now,
+  change,
+  answered,
+  finish,
+  stop,
+}: {
+  run: Run;
+  now: () => number;
+  change: (r: Run) => void;
+  /** Practice mode: called once for each answer. */
+  answered: (id: string, right: boolean) => void;
+  finish: (r: Run) => void;
+  stop: () => void;
+}) {
+  const mock = run.mode === "mock";
+  const [left, setLeft] = useState(() => run.ends - now());
+  const [asking, setAsking] = useState(false);
+  const it = run.items[run.at];
+  const q = question(it.id) as Question;
+  const shown = !mock && it.pick !== null;
+  const right = isRight(it);
+  const lastOne = run.at + 1 === run.items.length;
+  const count = run.items.filter((x) => x.pick !== null).length;
+  const blank = run.items.length - count;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const stay = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!mock) return;
+    const tick = () => {
+      const ms = run.ends - now();
+      setLeft(ms);
+      if (ms <= 0) finish({ ...run, timedOut: true });
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [mock, run, now, finish]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new question moves the focus to it
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo?.(0, 0);
+  }, [run.at]);
+  useEffect(() => {
+    if (shown) next.current?.focus({ preventScroll: true });
+  }, [shown]);
+  useEffect(() => {
+    if (asking) stay.current?.focus();
+  }, [asking]);
+
+  const pick = (o: string) => {
+    if (shown) return;
+    const items = run.items.map((x, i) => (i === run.at ? { ...x, pick: o } : x));
+    if (!mock) {
+      const ok = o === q.answers[0];
+      answered(it.id, ok);
+      // A missed question comes back at the end of the round.
+      if (!ok) items.push(makeItem(it.id));
+    }
+    change({ ...run, items });
+  };
+  const go = (at: number) => change({ ...run, at });
+  const forward = () => {
+    if (!lastOne) go(run.at + 1);
+    else if (mock) setAsking(true);
+    else finish(run);
+  };
+  const keys = useRef((_: KeyboardEvent) => {});
+  keys.current = (e) => {
+    if (asking || e.metaKey || e.ctrlKey || e.altKey) return;
+    const o = it.options[Number(e.key) - 1];
+    if (o && !shown) pick(o);
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+
+  const warn = mock && left <= EXAM.warnMinutes * 60_000;
+  return (
+    <section className="session">
+      <div className="row">
+        <h1>{run.title}</h1>
+        {mock && (
+          <span className={`timer${warn ? " late" : ""}`} role="timer" aria-label="Time left">
+            {clock(left)} left
+          </span>
+        )}
+      </div>
+      <Bar label="Answered" value={count} max={run.items.length} />
+      <p className="small">
+        Question {run.at + 1} of {run.items.length}
+        {!mock && ` · ${TOPICS[q.topic]}`}
+      </p>
+      <output className="notice-slot">{warn && <span className="notice">5 minutes or less left.</span>}</output>
+
+      <h2 className="question" ref={heading} tabIndex={-1}>
+        {q.q}
+      </h2>
+      <div className="options">
+        {it.options.map((o, i) => {
+          const state = shown
+            ? o === q.answers[0]
+              ? "right"
+              : o === it.pick
+                ? "wrong"
+                : ""
+            : o === it.pick
+              ? "picked"
+              : "";
+          return (
+            <Button
+              key={o}
+              kind="option"
+              className={state}
+              aria-pressed={o === it.pick}
+              disabled={shown}
+              onClick={() => pick(o)}
+            >
+              <span className="key" aria-hidden="true">
+                {i + 1}
+              </span>
+              <span>{o}</span>
+              {state === "right" && <b className="mark">Right answer</b>}
+              {state === "wrong" && <b className="mark">Your answer</b>}
+            </Button>
+          );
+        })}
+      </div>
+      <div aria-live="polite">
+        {shown && (
+          <div className={`why ${right ? "good" : "bad"}`}>
+            <b>{right ? "Right." : "Not right. This one comes back at the end of the round."}</b>
+            <Why q={q} />
+          </div>
+        )}
+      </div>
+
+      {asking ? (
+        <div className="ask" role="alertdialog" aria-labelledby="ask-title">
+          <p id="ask-title">
+            {lastOne
+              ? blank
+                ? `${blank} ${blank === 1 ? "question has" : "questions have"} no answer. A blank answer is a wrong answer.`
+                : "All questions have an answer. Finish the test?"
+              : "Stop this test? Its answers are not saved."}
+          </p>
+          <div className="row">
+            <Button ref={stay} onClick={() => setAsking(false)}>
+              Keep going
+            </Button>
+            {lastOne ? (
+              <Button kind="main" onClick={() => finish(run)}>
+                Finish and see the score
+              </Button>
+            ) : null}
+            <Button kind="quiet" onClick={stop}>
+              Stop without a score
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="row foot">
+          <Button kind="quiet" onClick={() => (mock ? setAsking(true) : stop())}>
+            {mock ? "Stop the test" : "Stop here"}
+          </Button>
+          <span className="grow" />
+          {mock && run.at > 0 && <Button onClick={() => go(run.at - 1)}>Back</Button>}
+          <Button ref={next} kind="main" disabled={!mock && it.pick === null} onClick={forward}>
+            {lastOne ? "Finish" : mock && it.pick === null ? "Skip" : "Next"}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function Result({ run, home, again }: { run: Run; home: () => void; again: () => void }) {
+  const mock = run.mode === "mock";
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo?.(0, 0);
+  }, []);
+  // In practice a missed question returns: count the first try of each one.
+  const firsts = run.items.filter(
+    (x, i) => run.items.findIndex((y) => y.id === x.id) === i && (mock || x.pick !== null),
+  );
+  const right = score(firsts);
+  const wrong = firsts.filter((x) => !isRight(x));
+  const ok = mock ? passed(right) : wrong.length === 0;
+  return (
+    <section>
+      <h1 ref={heading} tabIndex={-1}>
+        {mock ? (ok ? "You passed this mock test" : "Not a pass yet") : "Round finished"}
+      </h1>
+      {run.timedOut && (
+        <p className="notice">Time is up. Questions with no answer count as wrong, like in the real test.</p>
+      )}
+      <p className={`big ${ok ? "good" : "bad"}`}>
+        {right} of {firsts.length}
+      </p>
+      <p>
+        {mock
+          ? `The pass mark is ${EXAM.pass} of ${EXAM.questions}. Aim for 18, so a hard set still passes.`
+          : wrong.length
+            ? "Right on the first try. The missed ones come back tomorrow."
+            : "All right on the first try."}
+      </p>
+      <div className="row">
+        <Button kind="main" onClick={home}>
+          Back to today
+        </Button>
+        {mock && <Button onClick={again}>Take another mock test</Button>}
+      </div>
+      {wrong.length > 0 && <h2>Review what you missed ({wrong.length})</h2>}
+      {wrong.map((x) => {
+        const q = question(x.id) as Question;
+        return (
+          <article key={x.id} className="review">
+            <h3>{q.q}</h3>
+            <p className="bad">Your answer: {x.pick ?? "none"}</p>
+            <p className="good">Right answer: {q.answers[0]}</p>
+            <Why q={q} />
+          </article>
+        );
+      })}
+    </section>
+  );
+}

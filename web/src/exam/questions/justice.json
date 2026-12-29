@@ -1,0 +1,158 @@
+[
+  {
+    "id": "does-presumption-innocence-mean",
+    "q": "What does \"presumption of innocence\" mean?",
+    "answers": [
+      "Everyone is innocent until proven guilty",
+      "Everyone charged is guilty until cleared",
+      "Only citizens are treated as innocent",
+      "A person is innocent if police say so"
+    ],
+    "why": "It is the base of the system in criminal matters: guilt must be proven.",
+    "level": 1,
+    "chapter": "justice-system",
+    "quote": "everyone is innocent until proven guilty"
+  },
+  {
+    "id": "due-process-meaning",
+    "q": "What is due process?",
+    "answers": [
+      "The government must respect a person's legal rights",
+      "The police must bring every case to the highest court",
+      "The government may set aside rights in an emergency",
+      "Every person must pay for their own trial"
+    ],
+    "why": "\"Due\" = owed. The government owes you all your legal rights under the law.",
+    "level": 2,
+    "chapter": "justice-system",
+    "quote": "Due process is the principle that the government must respect all of legal rights a person is entitled to under the law."
+  },
+  {
+    "id": "lady-justice-blindfold",
+    "q": "What does the blindfolded Lady Justice symbolize?",
+    "answers": [
+      "Laws applied impartially, looking only at facts",
+      "Courts that keep their decisions secret",
+      "Judges who do not need to read evidence",
+      "Police who cannot question anyone"
+    ],
+    "why": "Blindfold = no favourites. Justice is blind to everything but the facts.",
+    "level": 2,
+    "chapter": "justice-system",
+    "quote": "The blindfolded Lady Justice symbolizes the impartial manner in which our laws are administered"
+  },
+  {
+    "id": "law-applies-to-everyone",
+    "q": "True or false: judges and politicians do not have to follow the law.",
+    "answers": ["False", "True"],
+    "why": "The law applies to everyone, including judges, politicians and the police.",
+    "level": 1,
+    "chapter": "justice-system",
+    "quote": "The law in Canada applies to everyone, including judges, politicians and the police."
+  },
+  {
+    "id": "courts-and-police-roles",
+    "q": "What do the courts do?",
+    "answers": ["Settle disputes", "Make the laws", "Enforce the laws", "Collect taxes"],
+    "why": "Three jobs: elected representatives make laws, courts settle disputes, police enforce.",
+    "level": 1,
+    "chapter": "justice-system",
+    "quote": "The courts settle disputes and the police enforce the laws."
+  },
+  {
+    "id": "highest-court",
+    "q": "Which is the highest court in Canada?",
+    "answers": [
+      "The Supreme Court of Canada",
+      "The Federal Court of Canada",
+      "The Court of Queen's Bench",
+      "The Court of Appeal of Ontario"
+    ],
+    "why": "\"Supreme\" = top. The Federal Court handles matters concerning the federal government.",
+    "level": 1,
+    "chapter": "justice-system",
+    "quote": "The Supreme Court of Canada is our country’s highest court."
+  },
+  {
+    "id": "federal-court-matters",
+    "q": "What does the Federal Court of Canada deal with?",
+    "answers": [
+      "Matters concerning the federal government",
+      "Traffic tickets and parking offences",
+      "Family disputes such as custody",
+      "Civil cases over small sums of money"
+    ],
+    "why": "Federal Court, federal government. Traffic, family and small claims have their own courts.",
+    "level": 2,
+    "chapter": "justice-system",
+    "quote": "The Federal Court of Canada deals with matters concerning the federal government."
+  },
+  {
+    "id": "small-claims-court",
+    "q": "Which court hears civil cases involving small sums of money?",
+    "answers": ["Small claims court", "Supreme Court of Canada", "Federal Court", "Appeal court"],
+    "why": "Small money, small claims court. Lesser offences go to provincial courts.",
+    "level": 2,
+    "chapter": "justice-system",
+    "quote": "small claims courts for civil cases involving small sums of money"
+  },
+  {
+    "id": "trial-court-name",
+    "q": "In most provinces, besides an appeal court, what other court is there?",
+    "answers": ["A trial court", "A tax court", "A military court", "A police court"],
+    "why": "The trial court may be called the King's Bench or the Supreme Court of the province.",
+    "level": 2,
+    "chapter": "justice-system",
+    "quote": "In most provinces there is an appeal court and a trial court",
+    "now": {
+      "text": "The guide's \"Court of Queen's Bench\" is now called the Court of King's Bench.",
+      "source": "https://www.manitobacourts.mb.ca/court-of-queens-bench/news/court-of-king-s-bench/"
+    }
+  },
+  {
+    "id": "police-force-enforces-federal-laws",
+    "q": "Which police force enforces federal laws throughout Canada?",
+    "answers": [
+      "The Royal Canadian Mounted Police",
+      "The Ontario Provincial Police",
+      "The Canadian Armed Forces",
+      "The Sûreté du Québec"
+    ],
+    "why": "The RCMP (\"Mounties\") is the national force for federal laws.",
+    "level": 1,
+    "chapter": "justice-system",
+    "quote": "The Royal Canadian Mounted Police (RCMP) enforce federal laws throughout Canada"
+  },
+  {
+    "id": "provinces-with-own-police",
+    "q": "Which two provinces does the official guide name as having their own provincial police forces?",
+    "answers": ["Ontario and Quebec", "Alberta and Manitoba", "Quebec and New Brunswick", "Ontario and Nova Scotia"],
+    "why": "Ontario has the OPP and Quebec has the Sûreté du Québec. In most other provinces the RCMP does this work.",
+    "level": 1,
+    "chapter": "justice-system",
+    "quote": "There are provincial police forces in Ontario and Quebec"
+  },
+  {
+    "id": "question-police-conduct",
+    "q": "True or false: you can question the police about their service or conduct.",
+    "answers": ["True", "False"],
+    "why": "Almost all police forces have a process to hear your concerns and act on them.",
+    "level": 1,
+    "chapter": "justice-system",
+    "quote": "You can also question the police about their service or conduct if you feel you need to."
+  },
+  {
+    "id": "legal-aid-services",
+    "q": "If you cannot pay for a lawyer, what is available in most communities?",
+    "answers": [
+      "Legal aid, free or at low cost",
+      "A police officer to argue for you",
+      "A judge who acts as your lawyer",
+      "A loan from the Federal Court"
+    ],
+    "why": "Legal aid: help from lawyers, free or cheap.",
+    "level": 1,
+    "chapter": "justice-system",
+    "quote": "If you cannot pay for a lawyer, in most communities there are legal aid services available free of charge or at a low cost."
+  }
+]

@@ -1,0 +1,19 @@
+# shellcheck shell=bash disable=SC2034  # OUT and CODE are read by the stories
+# Shared by the story tests. Source it; do not run it.
+# Every run gets a scratch data folder, a scratch settings file and a fake key,
+# so no test can reach real data, the real Keychain or a Touch ID prompt.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+E2E_TMP="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/loonleaf-e2e.XXXXXX")" && pwd -P)"
+trap 'rm -rf "$E2E_TMP"' EXIT
+unset LOONLEAF_ROOT LOONLEAF_USER
+export LOONLEAF_PRIVATE="$E2E_TMP/private" LOONLEAF_SETTINGS="$E2E_TMP/settings.toml"
+export LOONLEAF_TEST_VAULT_KEY=0101010101010101010101010101010101010101010101010101010101010101
+mkdir -p "$LOONLEAF_PRIVATE"
+
+fail() { echo "FAIL: $*" >&2; [ -n "${OUT:-}" ] && printf -- '--- last output ---\n%s\n' "$OUT" >&2; exit 1; }
+# try ARGS: runs bin/loonleaf with no terminal, like an agent. Sets OUT and CODE.
+try() { CODE=0; OUT="$("$ROOT/bin/loonleaf" "$@" </dev/null 2>&1)" || CODE=$?; }
+ok() { try "$@"; [ "$CODE" -eq 0 ] || fail "exit $CODE from: $*"; }
+has() { local n; for n in "$@"; do [[ "$OUT" == *"$n"* ]] || fail "missing: $n"; done; }
+lacks() { local n; for n in "$@"; do [[ "$OUT" != *"$n"* ]] || fail "unexpected: $n"; done; }

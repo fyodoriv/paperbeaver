@@ -1,0 +1,161 @@
+import { expect, test } from "vitest";
+import {
+  EMPTY,
+  EXAM,
+  type Progress,
+  QUESTIONS,
+  addDays,
+  answer,
+  clean,
+  due,
+  estimate,
+  lastDay,
+  localDay,
+  merge,
+  missed,
+  mockTest,
+  options,
+  pack,
+  question,
+  ready,
+  today,
+} from "../exam/core";
+
+const NOW = new Date(2028, 4, 2, 11).getTime();
+const DAY = 86_400_000;
+const all = (p: Progress, right: boolean, now: number) => QUESTIONS.reduce((q, x) => answer(q, x.id, right, now), p);
+
+test("the bank has 200 or more questions and each id is used once", () => {
+  expect(QUESTIONS.length).toBeGreaterThanOrEqual(200);
+  expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(QUESTIONS.length);
+});
+
+test("a mock test has 20 different questions, at most two about office holders", () => {
+  for (let i = 0; i < 200; i++) {
+    const ids = mockTest();
+    expect(new Set(ids).size).toBe(EXAM.questions);
+    expect(ids.filter((id) => question(id)?.topic === "office").length).toBeLessThanOrEqual(2);
+  }
+});
+
+test("options keep every answer; true or false keeps its order", () => {
+  for (const q of QUESTIONS) {
+    expect(options(q).sort()).toEqual(q.answers.slice().sort());
+    if (q.answers.length === 2) expect(options(q)).toEqual(["True", "False"]);
+  }
+});
+
+test("a right answer comes back later each day; a miss comes back tomorrow", () => {
+  const id = QUESTIONS[0].id;
+  let p = answer(EMPTY, id, true, NOW);
+  expect(p.cards[id].due).toBe("2028-05-03");
+  p = answer(p, id, true, NOW + DAY);
+  expect(p.cards[id].due).toBe("2028-05-06");
+  p = answer(p, id, true, NOW + 4 * DAY);
+  expect(p.cards[id].due).toBe("2028-05-13");
+  p = answer(p, id, false, NOW + 11 * DAY);
+  expect(p.cards[id].due).toBe("2028-05-14");
+  expect(missed(p)).toEqual([id]);
+});
+
+test("a second right answer on the same day does not count as remembering", () => {
+  const id = QUESTIONS[0].id;
+  const once = answer(EMPTY, id, true, NOW);
+  expect(answer(once, id, true, NOW + 1000).cards[id].box).toBe(once.cards[id].box);
+  const again = answer(answer(EMPTY, id, false, NOW), id, true, NOW + 1000);
+  expect(again.cards[id].due).toBe("2028-05-03");
+  expect(missed(again)).toEqual([]);
+});
+
+test("the plan meets every question before the test, and stops at the day's goal", () => {
+  let p: Progress = { ...EMPTY, plan: { start: "2028-04-25", test: "2028-05-09", t: 1 } };
+  let now = NOW;
+  for (; localDay(now) < "2028-05-09"; now += DAY) {
+    const w = today(p, now);
+    for (const id of w.fresh) p = answer(p, id, true, now);
+    expect(today(p, now).fresh).toEqual([]);
+  }
+  expect(estimate(p).seen).toBe(QUESTIONS.length);
+});
+
+test("a missed new question still counts toward today's new ones", () => {
+  const w = today(EMPTY, NOW);
+  let p = answer(EMPTY, w.fresh[0], false, NOW);
+  p = answer(p, w.fresh[0], true, NOW + 1000);
+  expect(today(p, NOW + 2000)).toMatchObject({ met: 1, goal: w.goal });
+});
+
+test("due questions come weakest first", () => {
+  const [a, b] = QUESTIONS;
+  let p = answer(EMPTY, a.id, true, NOW);
+  p = answer(p, a.id, true, NOW + DAY);
+  p = answer(p, b.id, false, NOW + DAY);
+  expect(due(p, "2028-05-06")).toEqual([b.id, a.id]);
+});
+
+test("the estimate starts at guessing and grows; ready needs all three signs", () => {
+  const e = estimate(EMPTY);
+  expect(e.score).toBeLessThan(8);
+  expect(e.pass).toBeLessThan(0.01);
+  let p = EMPTY;
+  for (const d of [0, 1, 4, 11]) p = all(p, true, NOW + d * DAY);
+  expect(estimate(p).score).toBeGreaterThanOrEqual(18);
+  expect(estimate(p).pass).toBeGreaterThan(0.99);
+  expect(ready(p).map((s) => s.done)).toEqual([true, true, false]);
+  const mocks = [20, 12, 18, 19, 18].map((right, at) => ({ at, right, of: 20 }));
+  expect(ready({ ...p, mocks }).every((s) => s.done)).toBe(true);
+  expect(ready({ ...p, mocks: mocks.slice(0, 4) }).every((s) => s.done)).toBe(false);
+  expect(estimate(all(EMPTY, false, NOW)).pass).toBeLessThan(0.05);
+});
+
+test("the window is 30 days with the start day counted, across a clock change", () => {
+  expect(lastDay("2028-04-25")).toBe("2028-05-24");
+  expect(addDays("2027-03-13", 2)).toBe("2027-03-15");
+});
+
+test("broken saved progress is dropped, good parts stay", () => {
+  const id = QUESTIONS[0].id;
+  const good = answer(EMPTY, id, true, NOW);
+  expect(clean(JSON.parse(pack(good)))).toEqual(good);
+  for (const bad of [null, 7, "x", [], { cards: 4, mocks: "no", plan: { start: "soon" }, ticks: [null] }])
+    expect(clean(bad)).toEqual(EMPTY);
+  const mixed = {
+    ...good,
+    cards: { ...good.cards, [QUESTIONS[1].id]: { box: 99 } },
+    mocks: [null],
+  };
+  expect(clean(mixed)).toEqual(good);
+});
+
+test("a question this version does not know is kept, so an old tab never undoes a new one", () => {
+  const id = QUESTIONS[0].id;
+  const p = answer(EMPTY, id, true, NOW);
+  const newer: Progress = { ...p, cards: { ...p.cards, "from-a-newer-version": p.cards[id] } };
+  expect(clean(JSON.parse(pack(newer)))).toEqual(newer);
+  expect(estimate(newer).seen).toBe(1);
+});
+
+test("a late start gets a day it can finish, and a past test date starts a new spread", () => {
+  const on = (day: string) => today({ ...EMPTY, plan: { start: "2028-04-25", test: day, t: 1 } }, NOW);
+  for (const day of ["2028-05-01", "2028-05-02", "2028-05-03", "2028-05-04"]) {
+    expect(on(day).fresh.length).toBeGreaterThan(0);
+    expect(on(day).fresh.length).toBeLessThanOrEqual(60);
+  }
+  expect(on("2028-05-01").goal).toBe(today(EMPTY, NOW).goal);
+});
+
+test("a miss never raises the estimate above a guess", () => {
+  expect(estimate(all(EMPTY, false, NOW)).score).toBeLessThanOrEqual(estimate(EMPTY).score);
+});
+
+test("two devices merge to the same text, and the newest change wins", () => {
+  const [a, b] = QUESTIONS;
+  const phone = { ...answer(answer(EMPTY, a.id, false, NOW), b.id, true, NOW), mocks: [{ at: 1, right: 16, of: 20 }] };
+  const mac = {
+    ...answer(answer(EMPTY, b.id, false, NOW + 5), a.id, true, NOW - 5),
+    mocks: [{ at: 2, right: 12, of: 20 }],
+  };
+  const m = merge(phone, mac);
+  expect(pack(m)).toBe(pack(merge(mac, phone)));
+  expect([m.cards[a.id].last, m.cards[b.id].last, m.mocks.length]).toEqual([false, false, 2]);
+});

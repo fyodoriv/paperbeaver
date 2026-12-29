@@ -1,0 +1,368 @@
+[
+  {
+    "id": "oil-discovery-1947",
+    "q": "What did the discovery of oil in Alberta in 1947 begin?",
+    "answers": [
+      "Canada's modern energy industry",
+      "The settlement of the Prairies",
+      "The Quiet Revolution",
+      "Canada's first pension plan"
+    ],
+    "why": "This was part of the postwar boom. Hook: Alberta, oil, 1947.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "The discovery of oil in Alberta in 1947 began Canada’s modern energy industry."
+  },
+  {
+    "id": "gatt-now-wto",
+    "q": "The General Agreement on Tariffs and Trade (GATT) is now known as which organization?",
+    "answers": [
+      "The World Trade Organization",
+      "The United Nations",
+      "The North Atlantic Treaty Organization",
+      "The Commonwealth of Nations"
+    ],
+    "why": "Treaties like GATT opened up the tight trade rules of the Depression era.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "General Agreement on Tariffs and Trade (GATT), now the World Trade Organization (WTO)."
+  },
+  {
+    "id": "canada-health-act",
+    "q": "What does the Canada Health Act ensure?",
+    "answers": [
+      "Common elements and a basic standard of coverage",
+      "Free university education in every province",
+      "A pension for every person over the age of 65",
+      "French and English services in federal offices"
+    ],
+    "why": "It sets the shared basics for health coverage. Growing prosperity made social programs possible.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "The Canada Health Act ensures common elements and a basic standard of coverage."
+  },
+  {
+    "id": "unemployment-insurance-1940",
+    "q": "In which year did the federal government introduce unemployment insurance?",
+    "answers": ["1940", "1927", "1951", "1965"],
+    "why": "It is now called employment insurance. Do not mix it up with Old Age Security (1927) or the pension plans (1965).",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "Unemployment insurance (now called “employment insurance”) was introduced by the federal government in 1940."
+  },
+  {
+    "id": "un-peacekeeping",
+    "q": "Which kind of UN mission has Canada joined in places such as Egypt, Cyprus and Haiti?",
+    "answers": ["Peacekeeping", "Space exploration", "Trade talks", "Election campaigns"],
+    "why": "Canada has served in many UN peacekeeping missions.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "Canada has taken part in numerous UN peacekeeping missions"
+  },
+  {
+    "id": "nato-alliance",
+    "q": "Which military alliance did Canada help form with other democratic countries of the West?",
+    "answers": [
+      "The North Atlantic Treaty Organization (NATO)",
+      "The North American Aerospace Defence Command (NORAD)",
+      "The British Commonwealth Air Training Plan",
+      "La Francophonie"
+    ],
+    "why": "NATO was formed during the Cold War. NORAD is the partnership with the United States only.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "Canada joined with other democratic countries of the West to form the North Atlantic Treaty Organization (NATO), a military alliance"
+  },
+  {
+    "id": "norad-partner",
+    "q": "With which country does Canada share NORAD, the North American Aerospace Defence Command?",
+    "answers": ["The United States", "Mexico", "The United Kingdom", "France"],
+    "why": "NORAD defends the skies of North America. It is a Canada and U.S. partnership.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "and with the United States in the North American Aerospace Defence Command (NORAD)."
+  },
+  {
+    "id": "korean-war",
+    "q": "In which war did Canada take part in a UN operation defending South Korea, from 1950 to 1953?",
+    "answers": ["The Korean War", "The Vietnam War", "The Boer War", "The Second World War"],
+    "why": "500 Canadians died and 1,000 were wounded. It was fought under the United Nations.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "It participated in the UN operation defending South Korea in the Korean War (1950–53)"
+  },
+  {
+    "id": "quiet-revolution",
+    "q": "What was the Quiet Revolution?",
+    "answers": [
+      "A time of rapid change in Quebec in the 1960s",
+      "An armed uprising by the Métis in the 1880s",
+      "A peaceful move to responsible government in 1848",
+      "A campaign for women's right to vote in 1916"
+    ],
+    "why": "\"Quiet\" because society changed fast without a war. Many Quebecers then sought to separate.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "Quebec experienced an era of rapid change in the 1960s known as the Quiet Revolution."
+  },
+  {
+    "id": "royal-commission-1963",
+    "q": "What did the Royal Commission set up by Parliament in 1963 study?",
+    "answers": [
+      "Bilingualism and Biculturalism",
+      "Aboriginal land claims",
+      "Health care and pensions",
+      "Trade with the United States"
+    ],
+    "why": "Its work led to the Official Languages Act in 1969.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "In 1963 Parliament established the Royal Commission on Bilingualism and Biculturalism."
+  },
+  {
+    "id": "act-1969-guarantees-french-english",
+    "q": "Which act of 1969 guarantees French and English services in the federal government?",
+    "answers": ["The Official Languages Act", "The Quebec Act", "The Constitutional Act", "The Canada Health Act"],
+    "why": "It followed a Royal Commission during the Quiet Revolution era. Hook: 1969, two languages.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "This led to the Official Languages Act (1969), which guarantees French and English services in the federal government across Canada."
+  },
+  {
+    "id": "la-francophonie",
+    "q": "What is La Francophonie?",
+    "answers": [
+      "An association of French-speaking countries",
+      "A political party seeking Quebec sovereignty",
+      "A law protecting the French language in Canada",
+      "A festival of French-Canadian arts and culture"
+    ],
+    "why": "Canada helped found it in 1970, the year after the Official Languages Act.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "In 1970, Canada helped found La Francophonie , an international association of French-speaking countries."
+  },
+  {
+    "id": "years-quebec-vote-against-sovereignty",
+    "q": "In which years was Quebec sovereignty defeated in a referendum?",
+    "answers": ["1980 and 1995", "1970 and 1982", "1963 and 1969", "1982 and 1992"],
+    "why": "Both times Quebec sovereignty lost. In between, the Constitution was amended in 1982.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "The movement for Quebec sovereignty gained strength but was defeated in a referendum in the province in 1980."
+  },
+  {
+    "id": "constitution-1982-quebec",
+    "q": "True or false: The 1982 amendment of the Constitution was made with the agreement of Quebec.",
+    "answers": ["False", "True"],
+    "why": "It was amended after much negotiation, but without Quebec's agreement.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "in 1982 the Constitution was amended without the agreement of Quebec."
+  },
+  {
+    "id": "japanese-canadians-vote-1948",
+    "q": "Who were the last Canadians of Asian descent to gain the right to vote, in 1948?",
+    "answers": ["Japanese-Canadians", "Chinese-Canadians", "Vietnamese-Canadians", "Korean-Canadians"],
+    "why": "Most Canadians of Asian descent had been denied the vote in the past.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "In 1948 the last of these, the Japanese-Canadians, gained the right to vote."
+  },
+  {
+    "id": "when-aboriginal-people-get-right",
+    "q": "When were Aboriginal people granted the right to vote?",
+    "answers": ["1960", "1918", "1948", "1982"],
+    "why": "Hook: Japanese-Canadians in 1948, Aboriginal people in 1960.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "Aboriginal people were granted the vote in 1960."
+  },
+  {
+    "id": "hungarian-refugees-1956",
+    "q": "True or false: About 37,000 refugees from Hungary came to Canada in 1956.",
+    "answers": ["True", "False"],
+    "why": "Canada welcomed thousands fleeing Communist oppression. Later, over 50,000 Vietnamese came after 1975.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "including about 37,000 who escaped Soviet tyranny in Hungary in 1956."
+  },
+  {
+    "id": "group-of-seven",
+    "q": "What is the Group of Seven, founded in 1920, known for?",
+    "answers": [
+      "Paintings of rugged wilderness landscapes",
+      "Sculptures of famous historical figures",
+      "Modern abstract art made in Quebec",
+      "Prints and soapstone carvings of the North"
+    ],
+    "why": "The other choices point to Hébert, Les Automatistes and Kenojuak Ashevak.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "the Group of Seven, founded in 1920, who developed a style of painting to capture the rugged wilderness landscapes."
+  },
+  {
+    "id": "kenojuak-ashevak",
+    "q": "True or false: Kenojuak Ashevak pioneered modern Inuit art.",
+    "answers": ["True", "False"],
+    "why": "Emily Carr painted the West Coast, but Kenojuak Ashevak was the Inuit art pioneer.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "Kenojuak Ashevak pioneered modern Inuit art with etchings, prints and soapstone sculptures."
+  },
+  {
+    "id": "invented-basketball-1891",
+    "q": "Who invented basketball in 1891?",
+    "answers": ["James Naismith", "Lord Grey", "Paul Henderson", "Phil Edwards"],
+    "why": "Naismith was Canadian. Lord Grey is linked to football's Grey Cup.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "Basketball was invented by Canadian James Naismith in 1891."
+  },
+  {
+    "id": "paul-henderson-1972",
+    "q": "Who scored the winning goal in the 1972 Canada-Soviet Summit Series?",
+    "answers": ["Paul Henderson", "Wayne Gretzky", "Donovan Bailey", "James Naismith"],
+    "why": "It is often called \"the goal heard around the world\".",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "In 1972, Paul Henderson scored the winning goal for Canada in the Canada-Soviet Summit Series."
+  },
+  {
+    "id": "ran-marathon-hope-1980-raise",
+    "q": "Who began the \"Marathon of Hope\" in 1980 to raise money for cancer research?",
+    "answers": ["Terry Fox", "Rick Hansen", "Wayne Gretzky", "Donovan Bailey"],
+    "why": "Fox had lost a leg to cancer. He could not finish, but yearly events still raise money in his name.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "In 1980, Terry Fox, a British Columbian who lost his right leg to cancer at the age of 18, began a cross-country run, the “Marathon of Hope,”"
+  },
+  {
+    "id": "rick-hansen-wheelchair",
+    "q": "What did Rick Hansen do in 1985 to raise funds for spinal cord research?",
+    "answers": [
+      "Circled the globe in a wheelchair",
+      "Ran across Canada on an artificial leg",
+      "Won a Paralympic wheelchair race",
+      "Skated from Halifax to Vancouver"
+    ],
+    "why": "Hansen and Terry Fox were both from British Columbia. Fox ran, Hansen wheeled.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "In 1985, fellow British Columbian Rick Hansen circled the globe in a wheelchair to raise funds for spinal cord research."
+  },
+  {
+    "id": "canadarm",
+    "q": "What is the Canadarm?",
+    "answers": [
+      "A robotic arm used in outer space",
+      "A rifle made for Canadian soldiers",
+      "A light winter vehicle for snow",
+      "A device that keeps the heart beating"
+    ],
+    "why": "Canadian astronauts often use it. It is one of Canada's best-known inventions.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "invented the Canadarm, a robotic arm used in outer space."
+  },
+  {
+    "id": "discovered-insulin",
+    "q": "Who discovered insulin, a treatment for diabetes?",
+    "answers": [
+      "Sir Frederick Banting and Charles Best",
+      "John Polanyi and Gerhard Herzberg",
+      "Dr. Wilder Penfield and Dr. John Hopps",
+      "Marshall McLuhan and Harold Innis"
+    ],
+    "why": "Insulin is a hormone that has saved millions of lives. Hook: Banting and Best.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "Sir Frederick Banting of Toronto and Charles Best discovered Insulin, a hormone to treat diabetes"
+  },
+  {
+    "id": "bell-telephone",
+    "q": "Who hit on the idea of the telephone at a summer house in Canada?",
+    "answers": ["Alexander Graham Bell", "Reginald Fessenden", "Sir Sandford Fleming", "Joseph-Armand Bombardier"],
+    "why": "Bell is the telephone. Fessenden sent the first wireless voice message.",
+    "level": 1,
+    "chapter": "modern-canada",
+    "quote": "Alexander Graham Bell — hit on the idea of the telephone at his summer house in Canada."
+  },
+  {
+    "id": "fleming-time-zones",
+    "q": "What did Sir Sandford Fleming invent?",
+    "answers": [
+      "The system of standard time zones",
+      "The snowmobile for winter travel",
+      "The first cardiac pacemaker",
+      "The BlackBerry wireless device"
+    ],
+    "why": "Hook: Fleming fixed the world's clocks.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "Sir Sandford Fleming — invented the world system of standard time zones."
+  },
+  {
+    "id": "bombardier-snowmobile",
+    "q": "Who invented the snowmobile?",
+    "answers": ["Joseph-Armand Bombardier", "Sir Sandford Fleming", "Mike Lazaridis", "Reginald Fessenden"],
+    "why": "Bombardier's light winter vehicle suits Canada's snowy country.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "Joseph-Armand Bombardier — invented the snowmobile, a light-weight winter vehicle."
+  },
+  {
+    "id": "year-adopt-its-red-white",
+    "q": "In which year was the new red and white Canadian flag raised for the first time?",
+    "answers": ["1965", "1921", "1867", "1982"],
+    "why": "In 1921 red and white became national colours. The flag itself came in 1965.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "A new Canadian flag was raised for the first time in 1965."
+  },
+  {
+    "id": "new-territory-created-1999",
+    "q": "Which territory was established in 1999 from part of the Northwest Territories?",
+    "answers": ["Nunavut", "Yukon", "Labrador", "Keewatin"],
+    "why": "Nunavut means \"our land\" in Inuktitut. Its capital is Iqaluit.",
+    "level": 1,
+    "chapter": "canadas-regions",
+    "quote": "Nunavut, meaning “our land” in Inuktitut, was established in 1999 from the eastern part of the Northwest Territories"
+  },
+  {
+    "id": "cpp-qpp-year",
+    "q": "In what year were the Canada and Quebec Pension Plans devised?",
+    "answers": ["1965", "1927", "1940", "1984"],
+    "why": "Old Age Security is older. It goes back to 1927.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "and the Canada and Quebec Pension Plans in 1965"
+  },
+  {
+    "id": "vietnamese-refugees",
+    "q": "After 1975, over 50,000 refugees came to Canada from which country?",
+    "answers": ["Vietnam", "Hungary", "Chile", "Poland"],
+    "why": "They fled after the Communist victory in the Vietnam War.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "including over 50,000 who sought refuge in Canada"
+  },
+  {
+    "id": "pacemaker-inventor",
+    "q": "What did Dr. John A. Hopps invent?",
+    "answers": ["The first cardiac pacemaker", "The snowmobile", "Insulin", "The telephone"],
+    "why": "A pacemaker keeps the heart beating. Banting and Best discovered insulin.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "invented the first cardiac pacemaker"
+  },
+  {
+    "id": "wayne-gretzky-team",
+    "q": "Which team did Wayne Gretzky play for from 1979 to 1988?",
+    "answers": ["Edmonton Oilers", "Toronto Maple Leafs", "Montreal Canadiens", "Calgary Flames"],
+    "why": "The guide calls him one of the greatest hockey players of all time.",
+    "level": 2,
+    "chapter": "modern-canada",
+    "quote": "played for the Edmonton Oilers from 1979 to 1988"
+  }
+]

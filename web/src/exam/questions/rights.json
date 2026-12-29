@@ -1,0 +1,238 @@
+[
+  {
+    "id": "responsibility-canadian-citizenship",
+    "q": "Which of these is a responsibility of Canadian citizenship?",
+    "answers": [
+      "Serving on a jury when called to do so",
+      "Owning a home in your community",
+      "Joining one of the political parties",
+      "Speaking both of the official languages"
+    ],
+    "why": "Jury duty is a legal duty when you are called. Other duties: obey the law, vote, help others, protect our heritage and environment.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Serving on a jury — When called to do so, you are legally required to serve."
+  },
+  {
+    "id": "magna-carta-signed-1215-also",
+    "q": "What is the Magna Carta, signed in 1215, also known as?",
+    "answers": [
+      "The Great Charter of Freedoms",
+      "The Charter of Rights and Freedoms",
+      "The British North America Act",
+      "The Great Charter of Parliament"
+    ],
+    "why": "Magna Carta = Great Charter of Freedoms. Signed in England in 1215, it starts an 800-year tradition of ordered liberty.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "signing of Magna Carta in 1215 in England (also known as the Great Charter of Freedoms)"
+  },
+  {
+    "id": "does-habeas-corpus-mean",
+    "q": "What is habeas corpus?",
+    "answers": [
+      "The right to challenge unlawful detention by the state",
+      "The right to be tried by a jury made up of citizens",
+      "The right to enter and leave the country freely",
+      "The right to have a lawyer paid for by the state"
+    ],
+    "why": "If the state holds you, you can challenge it. This right comes from English common law.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Habeas corpus , the right to challenge unlawful detention by the state, comes from English common law."
+  },
+  {
+    "id": "year-canadian-charter-rights-freedoms",
+    "q": "In which year was the Canadian Charter of Rights and Freedoms added to the Constitution?",
+    "answers": ["1982", "1867", "1960", "1931"],
+    "why": "1982: the Constitution was amended to include the Charter. 1867 is the year of Confederation, not the Charter.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "The Constitution of Canada was amended in 1982 to entrench the Canadian Charter of Rights and Freedoms"
+  },
+  {
+    "id": "charter-begins-with-words-that",
+    "q": "The Charter says Canada is founded on principles that recognize which two things?",
+    "answers": [
+      "The supremacy of God and the rule of law",
+      "The supremacy of Parliament and the courts",
+      "The equality of women and the rule of law",
+      "The authority of the Crown and of the people"
+    ],
+    "why": "God and law: the Charter's opening words. They point to religious tradition and the dignity of each person.",
+    "level": 2,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Whereas Canada is founded upon principles that recognize the supremacy of God and the rule of law."
+  },
+  {
+    "id": "do-mobility-rights-let-canadians",
+    "q": "Which of these is part of Canadians' mobility rights?",
+    "answers": [
+      "Living and working anywhere in Canada",
+      "Using public transit without paying",
+      "Driving in any country without a licence",
+      "Entering any country without a passport"
+    ],
+    "why": "Mobility = moving: live and work anywhere in Canada, enter and leave freely, and apply for a passport.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Mobility Rights — Canadians can live and work anywhere they choose in Canada, enter and leave the country freely, and apply for a passport."
+  },
+  {
+    "id": "military-service-compulsory",
+    "q": "True or false: military service is compulsory in Canada.",
+    "answers": ["False", "True"],
+    "why": "No one is forced to serve. Joining the Canadian Forces is a noble choice and a good career.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "There is no compulsory military service in Canada."
+  },
+  {
+    "id": "not-one-four-fundamental-freedoms",
+    "q": "Which of these is one of the fundamental freedoms Canadians enjoy?",
+    "answers": [
+      "Freedom of peaceful assembly",
+      "Freedom from paying any taxes",
+      "Freedom to ignore a jury summons",
+      "Freedom to carry any weapon"
+    ],
+    "why": "Four freedoms: conscience and religion; thought and expression; peaceful assembly; association.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Freedom of peaceful assembly"
+  },
+  {
+    "id": "men-women-equal-under-law",
+    "q": "True or false: in Canada, men and women are equal under the law.",
+    "answers": ["True", "False"],
+    "why": "Equality is Canadian law. Spousal abuse, \"honour killings\" and forced marriage are severely punished crimes.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "In Canada, men and women are equal under the law."
+  },
+  {
+    "id": "meaning-rule-law",
+    "q": "What does the rule of law mean?",
+    "answers": [
+      "No person or group is above the law",
+      "Judges may make up any law they like",
+      "The police decide which laws count",
+      "Only citizens have to obey the laws"
+    ],
+    "why": "Individuals and governments both follow laws, not arbitrary actions. Nobody is above the law.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Individuals and governments are regulated by laws and not by arbitrary actions. No person or group is above the law."
+  },
+  {
+    "id": "sources-of-canadian-law",
+    "q": "Which of these is a source of Canadian law?",
+    "answers": [
+      "English common law",
+      "The laws of the United States",
+      "Rules made by the United Nations",
+      "The civil code of Spain"
+    ],
+    "why": "Sources: laws of Parliament and legislatures, English common law, France's civil code, and the unwritten British constitution.",
+    "level": 2,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Canadian law has several sources, including laws passed by Parliament and the provincial legislatures, English common law"
+  },
+  {
+    "id": "charter-aboriginal-rights",
+    "q": "True or false: the rights in the Charter can be used to take away treaty rights of Aboriginal peoples.",
+    "answers": ["False", "True"],
+    "why": "The Charter protects them: it will not adversely affect any treaty or other rights of Aboriginal peoples.",
+    "level": 2,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "The rights guaranteed in the Charter will not adversely affect any treaty or other rights or freedoms of Aboriginal peoples."
+  },
+  {
+    "id": "multiculturalism-fundamental",
+    "q": "Which does the Charter's list of rights call a fundamental characteristic of Canadian heritage and identity?",
+    "answers": ["Multiculturalism", "Military service", "Bilingual schooling", "Property ownership"],
+    "why": "Multiculturalism: Canadians work to respect pluralism and live in harmony.",
+    "level": 2,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Multiculturalism — A fundamental characteristic of the Canadian heritage and identity."
+  },
+  {
+    "id": "volunteering-community",
+    "q": "Which is an example of helping others in the community?",
+    "answers": [
+      "Volunteering at a food bank without pay",
+      "Paying your income taxes on time",
+      "Getting a job to support your family",
+      "Voting in a municipal election"
+    ],
+    "why": "Volunteers give time without pay. It also builds skills, friends and contacts.",
+    "level": 2,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "volunteering at a food bank or other charity"
+  },
+  {
+    "id": "taking-responsibility-family",
+    "q": "Which value is part of taking responsibility for oneself and one's family?",
+    "answers": [
+      "Getting a job and working hard",
+      "Voting in every federal election",
+      "Serving on a jury when called",
+      "Recycling to avoid waste"
+    ],
+    "why": "Work gives personal dignity and self-respect, and adds to Canada's prosperity.",
+    "level": 2,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Getting a job, taking care of one’s family and working hard in keeping with one’s abilities are important Canadian values."
+  },
+  {
+    "id": "protect-heritage-environment",
+    "q": "True or false: every citizen has a role in protecting Canada's natural, cultural and architectural heritage.",
+    "answers": ["True", "False"],
+    "why": "Avoid waste and pollution, and keep our heritage for future generations. This is a duty of each citizen.",
+    "level": 2,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "Every citizen has a role to play in avoiding waste and pollution while protecting Canada’s natural, cultural and architectural heritage"
+  },
+  {
+    "id": "oath-loyalty-to-whom",
+    "q": "In the Oath of Citizenship, to whom do you swear to be faithful and bear true allegiance?",
+    "answers": [
+      "The King of Canada and his heirs",
+      "The Prime Minister and the Cabinet",
+      "The Constitution and the flag",
+      "The Governor General and Parliament"
+    ],
+    "why": "Canadians are loyal to a person, the Sovereign, who stands for all Canadians. Today that is King Charles III.",
+    "level": 1,
+    "chapter": "oath-citizenship",
+    "quote": "And bear true allegiance To His Majesty King Charles the Third King of Canada"
+  },
+  {
+    "id": "oath-promise-observe",
+    "q": "Which of these do you promise in the Oath of Citizenship?",
+    "answers": [
+      "To faithfully observe the laws of Canada",
+      "To serve in the Canadian Forces if asked",
+      "To learn both of the official languages",
+      "To give up every other citizenship"
+    ],
+    "why": "The Oath: be faithful to the King, observe the laws and Constitution, and fulfil your duties as a citizen.",
+    "level": 1,
+    "chapter": "oath-citizenship",
+    "quote": "And that I will faithfully observe The laws of Canada"
+  },
+  {
+    "id": "oath-aboriginal-treaty-rights",
+    "q": "Whose Aboriginal and treaty rights does the Oath say the Constitution recognizes and affirms?",
+    "answers": [
+      "First Nations, Inuit and Métis peoples",
+      "English, French and Scottish settlers",
+      "All immigrants who become citizens",
+      "Only the peoples living in the territories"
+    ],
+    "why": "The current Oath names three Indigenous peoples: First Nations, Inuit and Métis.",
+    "level": 2,
+    "chapter": "oath-citizenship",
+    "quote": "The Aboriginal and treaty rights of First Nations, Inuit and Métis peoples"
+  }
+]

@@ -1,0 +1,142 @@
+[
+  {
+    "id": "country-largest-trading-partner",
+    "q": "Which country is Canada's largest trading partner?",
+    "answers": ["The United States", "China", "The United Kingdom", "Mexico"],
+    "why": "More than three-quarters of exports went south when the guide was written. It is still number one by far.",
+    "level": 1,
+    "chapter": "canadas-economy",
+    "quote": "Our largest international trading partner is the United States."
+  },
+  {
+    "id": "three-main-types-industry",
+    "q": "What are the three main types of industry in Canada?",
+    "answers": [
+      "Service, manufacturing and natural resources",
+      "Farming, commercial fishing and mining",
+      "Oil and gas, automobiles and banking",
+      "Tourism, high technology and world trade"
+    ],
+    "why": "Think: serve it, make it, dig or grow it.",
+    "level": 1,
+    "chapter": "canadas-economy",
+    "quote": "Service industries provide thousands of different jobs"
+  },
+  {
+    "id": "about-how-many-working-canadians",
+    "q": "About what share of working Canadians have jobs in service industries?",
+    "answers": ["More than 75 percent", "About 25 percent", "About 50 percent", "Less than 10 percent"],
+    "why": "Three out of four workers, and more, are in services.",
+    "level": 1,
+    "chapter": "canadas-economy",
+    "quote": "More than 75% of working Canadians now have jobs in service industries."
+  },
+  {
+    "id": "natural-resource-industry",
+    "q": "Which of these is a natural resource industry in Canada?",
+    "answers": ["Forestry", "Banking", "Retail sales", "Health care"],
+    "why": "Natural resources: forestry, fishing, agriculture, mining, energy. The other choices are services.",
+    "level": 1,
+    "chapter": "canadas-economy",
+    "quote": "Natural resources industries include forestry, fishing, agriculture, mining and energy."
+  },
+  {
+    "id": "service-industry-example",
+    "q": "Which of these is a service industry?",
+    "answers": ["Education", "Mining", "Fishing", "Agriculture"],
+    "why": "Services help people: schools, health, banks, transport. The other three take things from nature.",
+    "level": 2,
+    "chapter": "canadas-economy",
+    "quote": "Service industries provide thousands of different jobs in areas like transportation, education"
+  },
+  {
+    "id": "does-manufacturing-industry-make",
+    "q": "Which of these does Canada's manufacturing industry make?",
+    "answers": ["Automobiles", "Lumber trees", "Crude oil", "Raw minerals"],
+    "why": "Manufacturing means making products, like cars, paper and machinery. The others come straight from nature.",
+    "level": 1,
+    "chapter": "canadas-economy",
+    "quote": "Manufactured products include paper, high technology equipment, aerospace technology, automobiles"
+  },
+  {
+    "id": "trading-nation",
+    "q": "True or false: Canadians could keep their standard of living without trading with other nations.",
+    "answers": ["False", "True"],
+    "why": "Canada is a trading nation. Commerce is the engine of economic growth.",
+    "level": 1,
+    "chapter": "canadas-economy",
+    "quote": "we could not maintain our standard of living without engaging in trade with other nations"
+  },
+  {
+    "id": "free-trade-1988",
+    "q": "With which country did Canada bring in free trade in 1988?",
+    "answers": ["The United States", "Mexico", "Japan", "The United Kingdom"],
+    "why": "Step one, 1988: the U.S. Step two, 1994: Mexico joins in NAFTA.",
+    "level": 2,
+    "chapter": "canadas-economy",
+    "quote": "In 1988, Canada enacted free trade with the United States."
+  },
+  {
+    "id": "nafta-partner-1994",
+    "q": "Which country became a free trade partner with Canada and the U.S. in 1994 under NAFTA?",
+    "answers": ["Mexico", "Brazil", "China", "Japan"],
+    "why": "NAFTA = North America: Canada, the United States and Mexico.",
+    "level": 1,
+    "chapter": "canadas-economy",
+    "quote": "Mexico became a partner in 1994 in the broader North American Free Trade Agreement (NAFTA)",
+    "now": {
+      "text": "NAFTA was replaced by the Canada-United States-Mexico Agreement (CUSMA) on July 1, 2020. Mexico is still the answer.",
+      "source": "https://www.international.gc.ca/trade-commerce/trade-agreements-accords-commerciaux/agr-acc/cusma-aceum/implementation-mise_en_oeuvre.aspx?lang=eng"
+    }
+  },
+  {
+    "id": "economy-size-rank",
+    "q": "True or false: Canada has one of the ten largest economies in the world.",
+    "answers": ["True", "False"],
+    "why": "A country of modest population, but a top ten economy thanks to resources and trade.",
+    "level": 2,
+    "chapter": "canadas-economy",
+    "quote": "Canada has one of the ten largest economies in the world"
+  },
+  {
+    "id": "leading-industrialized-group",
+    "q": "Canada belongs to which group of leading industrialized countries?",
+    "answers": ["The G8, which is now the G7", "The European Union", "The Arab League", "The African Union"],
+    "why": "The 2012 guide says G8 and lists Russia. The group is now the G7.",
+    "level": 2,
+    "chapter": "canadas-economy",
+    "quote": "is part of the G8 group of leading industrialized countries",
+    "now": {
+      "text": "Russia was suspended in 2014, so the group is now the G7. If the test offers G8, choose it as the guide's wording.",
+      "source": "https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g7/index.aspx?lang=eng"
+    }
+  },
+  {
+    "id": "longest-undefended-border",
+    "q": "The border between Canada and the United States is traditionally known as what?",
+    "answers": [
+      "The world's longest undefended border",
+      "The world's busiest military frontier",
+      "The longest river border on earth",
+      "The oldest closed border in the world"
+    ],
+    "why": "Friendly neighbours: long border, no armies facing each other.",
+    "level": 1,
+    "chapter": "canadas-economy",
+    "quote": "traditionally known as “the world’s longest undefended border.”"
+  },
+  {
+    "id": "peace-arch",
+    "q": "What does the Peace Arch at Blaine, Washington symbolize?",
+    "answers": [
+      "Close ties between Canada and the U.S.",
+      "The end of the Second World War",
+      "The joining of Canada's two coasts",
+      "The start of free trade with Mexico"
+    ],
+    "why": "It reads \"children of a common mother\": two neighbours, one family feeling.",
+    "level": 2,
+    "chapter": "canadas-economy",
+    "quote": "symbolizes our close ties and common interests"
+  }
+]

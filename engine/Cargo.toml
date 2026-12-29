@@ -1,0 +1,18 @@
+[package]
+name = "loonleaf"
+version = "0.1.0"
+edition = "2024"
+description = "Private, local-first helper for Canadian paperwork: sealed answers, steps and deadlines."
+publish = false
+
+[dependencies]
+aes-gcm = "0.10"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+getrandom = "0.2"
+regex = { version = "1.13", default-features = false, features = ["std", "unicode", "perf"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+toml = { version = "1.1.6", features = ["preserve_order"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

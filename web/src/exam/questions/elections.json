@@ -1,0 +1,315 @@
+[
+  {
+    "id": "under-law-when-federal-election",
+    "q": "Under the law, when must federal elections be held?",
+    "answers": [
+      "The third Monday in October, every four years",
+      "The first Monday in July, every four years",
+      "The third Monday in October, every five years",
+      "The first Monday in November, every two years"
+    ],
+    "why": "Third Monday, October, four years. The Prime Minister may ask for an earlier election.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "federal elections must be held on the third Monday in October every four years"
+  },
+  {
+    "id": "earlier-election-request",
+    "q": "Whom may the Prime Minister ask to call an earlier election?",
+    "answers": [
+      "The Governor General",
+      "The Chief Justice",
+      "The Speaker of the Senate",
+      "The head of Elections Canada"
+    ],
+    "why": "The Governor General calls elections for the Sovereign, when the Prime Minister asks.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "The Prime Minister may ask the Governor General to call an earlier election."
+  },
+  {
+    "id": "may-vote-federal-election",
+    "q": "Who may vote in a federal election?",
+    "answers": [
+      "A citizen aged 18 or older on the voters' list",
+      "A permanent resident aged 18 or older",
+      "A citizen aged 16 or older on the voters' list",
+      "Any adult who has paid taxes in Canada"
+    ],
+    "why": "Three rules: Canadian citizen, at least 18 on voting day, and on the voters' list.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "a Canadian citizen; and at least 18 years old on voting day; and on the voters’ list."
+  },
+  {
+    "id": "who-may-be-candidate",
+    "q": "Who may run as a candidate in a federal election?",
+    "answers": [
+      "A Canadian citizen who is 18 or older",
+      "A permanent resident who is 18 or older",
+      "A Canadian citizen who is 25 or older",
+      "Only a member of a registered party"
+    ],
+    "why": "Same age as voting: a citizen, 18 or older, may run.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "Canadian citizens who are 18 years old or older may run in a federal election."
+  },
+  {
+    "id": "what-is-electoral-district",
+    "q": "What is an electoral district, also called a riding?",
+    "answers": [
+      "An area represented by one Member of Parliament",
+      "An area represented by one senator",
+      "A city area run by a mayor and council",
+      "A court region served by one judge"
+    ],
+    "why": "One riding, one MP. Riding = constituency = electoral district.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "An electoral district is a geographical area represented by a member of Parliament (MP)."
+  },
+  {
+    "id": "how-many-electoral-districts-seats",
+    "q": "How many electoral districts does Canada have today?",
+    "answers": ["343", "308", "105", "295"],
+    "why": "The 2012 guide says 308. Seats were added since: there are 343 today, one MP each.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "Canada is divided into 308 electoral districts",
+    "now": {
+      "text": "The guide says 308. There have been 343 districts since the 2025 election. Answer 343.",
+      "source": "https://www.ourcommons.ca/members/en/party-standings"
+    }
+  },
+  {
+    "id": "candidate-wins-riding",
+    "q": "Which candidate becomes the MP for an electoral district?",
+    "answers": [
+      "The one who receives the most votes",
+      "The one who receives over half of all votes",
+      "The one chosen by the winning party",
+      "The one appointed by the Governor General"
+    ],
+    "why": "Most votes wins, even without a majority.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "The candidate who receives the most votes becomes the MP for that electoral district."
+  },
+  {
+    "id": "voters-list-agency",
+    "q": "Which neutral agency of Parliament produces the voters' lists?",
+    "answers": ["Elections Canada", "Statistics Canada", "Service Canada", "Citizenship and Immigration Canada"],
+    "why": "Elections Canada builds the lists from the National Register of Electors.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "produced from the National Register of Electors by a neutral agency of Parliament called Elections Canada"
+  },
+  {
+    "id": "tells-you-when-where-vote",
+    "q": "What tells you when and where to vote?",
+    "answers": [
+      "The voter information card",
+      "Your Canadian passport",
+      "Your citizenship certificate",
+      "A letter from your MP"
+    ],
+    "why": "Elections Canada mails the card once an election is called. No card? Call your local elections office.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "The card lists when and where you vote"
+  },
+  {
+    "id": "added-to-list-election-day",
+    "q": "True or false: if you did not get a voter information card, you can still be added to the voters' list on election day.",
+    "answers": ["True", "False"],
+    "why": "You can be added at any time, including on election day itself.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "you can still be added to the voters’ list at any time, including on election day"
+  },
+  {
+    "id": "cannot-vote-on-election-day",
+    "q": "If you cannot vote on election day, what can you do?",
+    "answers": [
+      "Vote at an advance poll or by special ballot",
+      "Send a friend to vote in your place",
+      "Vote at the next municipal election instead",
+      "Phone your vote in to your MP's office"
+    ],
+    "why": "Early options: advance polls or a special ballot. Dates and places are on your card.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "you can vote at the advance polls or by special ballot"
+  },
+  {
+    "id": "how-to-mark-ballot",
+    "q": "How do you mark your ballot?",
+    "answers": [
+      "With an X in the circle next to your candidate",
+      "By writing your candidate's name at the bottom",
+      "With your initials next to your candidate",
+      "By crossing out the candidates you reject"
+    ],
+    "why": "Mark one X, fold the ballot, and give it to the poll official.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "Mark an “X” in the circle next to the name of the candidate of your choice."
+  },
+  {
+    "id": "someone-can-make-you-say",
+    "q": "True or false: your employer or family has the right to make you tell how you voted.",
+    "answers": ["False", "True"],
+    "why": "The ballot is secret. Nobody may watch you vote or insist that you tell.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "no one, including family members, your employer or union representative, has the right to insist that you tell them how you voted"
+  },
+  {
+    "id": "after-an-election-invited-form",
+    "q": "After an election, who is ordinarily invited to form the government?",
+    "answers": [
+      "The leader of the party with the most seats",
+      "The leader of the party with the oldest MPs",
+      "The leader chosen by a vote of the Senate",
+      "The leader of the party with the most senators"
+    ],
+    "why": "Most seats in the Commons: the Governor General invites that leader, who becomes Prime Minister.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "the leader of the political party with the most seats in the House of Commons is invited by the Governor General to form the government"
+  },
+  {
+    "id": "majority-government",
+    "q": "What is a majority government?",
+    "answers": [
+      "The party in power holds at least half of the seats",
+      "The party in power won in every province",
+      "All of the parties share the Cabinet posts",
+      "The party in power controls the Senate"
+    ],
+    "why": "At least half the Commons seats = majority. Less than half = minority.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "If the party in power holds at least half of the seats in the House of Commons, this is called a majority government"
+  },
+  {
+    "id": "minority-government",
+    "q": "What is a minority government?",
+    "answers": [
+      "The party in power holds less than half of the seats",
+      "The party in power has the second-most seats",
+      "The government is formed without a Prime Minister",
+      "The government is run by the Senate for a time"
+    ],
+    "why": "A minority government needs other MPs to keep the confidence of the House.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "If the party in power holds less than half of the seats in the House of Commons, this is called a minority government"
+  },
+  {
+    "id": "happens-if-government-loses-confidence",
+    "q": "What usually happens if most MPs vote against a major government decision?",
+    "answers": [
+      "The Prime Minister asks for an election to be called",
+      "The Senate takes over running the government",
+      "The Sovereign writes a new law to replace it",
+      "The Cabinet holds the vote again until it passes"
+    ],
+    "why": "Losing a major vote, like the budget, defeats the government. An election usually follows.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "the party in power is defeated, which usually results in the Prime Minister asking the Governor General"
+  },
+  {
+    "id": "cabinet-prepares-budget",
+    "q": "Who prepares the budget and proposes most new laws?",
+    "answers": ["The Cabinet", "The Senate", "The opposition parties", "The Governor General"],
+    "why": "Cabinet = Prime Minister + ministers. All MPs may question their decisions.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "They prepare the budget and propose most new laws."
+  },
+  {
+    "id": "party-official-opposition",
+    "q": "Which party forms the Official Opposition?",
+    "answers": [
+      "The opposition party with the most MPs",
+      "The opposition party with the most senators",
+      "The party that received the fewest votes",
+      "The party picked by the Governor General"
+    ],
+    "why": "The biggest party not in power. The guide calls it Her Majesty's Loyal Opposition.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "The opposition party with the most members of the House of Commons is the Official Opposition",
+    "now": {
+      "text": "It is now called His Majesty's Loyal Opposition.",
+      "source": "https://www.ourcommons.ca/procedure-and-practice-4/ch01-3-e.html"
+    }
+  },
+  {
+    "id": "role-of-opposition",
+    "q": "What is the role of the opposition parties?",
+    "answers": [
+      "To peacefully oppose or try to improve proposals",
+      "To run the federal government departments for the Cabinet",
+      "To prepare the budget with the Cabinet",
+      "To give royal assent to bills they support"
+    ],
+    "why": "Opposing peacefully is a normal, useful part of democracy.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "The role of opposition parties is to peacefully oppose or try to improve government proposals."
+  },
+  {
+    "id": "three-major-parties",
+    "q": "Which three major parties does Discover Canada name in the House of Commons?",
+    "answers": [
+      "Conservative, Liberal and New Democratic",
+      "Conservative, Liberal and Green",
+      "Liberal, New Democratic and Reform",
+      "Conservative, Liberal and Social Credit"
+    ],
+    "why": "The guide's three: Conservative, Liberal, NDP. Party seats change with each election.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "the Conservative Party, the Liberal Party, and the New Democratic Party",
+    "now": {
+      "text": "Seats have changed: the Bloc Québécois now has more MPs than the NDP. If the test asks for the guide's three, answer Conservative, Liberal and NDP.",
+      "source": "https://www.ourcommons.ca/members/en/party-standings"
+    }
+  },
+  {
+    "id": "municipal-bylaws",
+    "q": "What are the laws passed by a municipal council called?",
+    "answers": ["By-laws", "Statutes", "Treaties", "Charters"],
+    "why": "Local council, local rules: by-laws affect only that community.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "Municipal governments usually have a council that passes laws called “by-laws” that affect only the local community."
+  },
+  {
+    "id": "municipal-responsibility",
+    "q": "Which of these is normally a municipal responsibility?",
+    "answers": ["Snow removal", "National defence", "Citizenship", "Foreign policy"],
+    "why": "Local services: roads, garbage, snow, firefighting, transit, recreation.",
+    "level": 1,
+    "chapter": "federal-elections",
+    "quote": "Municipalities are normally responsible for urban or regional planning, streets and roads, sanitation (such as garbage removal), snow removal"
+  },
+  {
+    "id": "first-nations-reserve-leaders",
+    "q": "Who has major responsibilities on First Nations reserves, including housing and schools?",
+    "answers": [
+      "Band chiefs and councillors",
+      "Mayors and aldermen",
+      "Lieutenant Governors",
+      "Territorial Commissioners"
+    ],
+    "why": "On reserves, the band chief and councillors lead on housing, schools and other services.",
+    "level": 2,
+    "chapter": "federal-elections",
+    "quote": "The First Nations have band chiefs and councillors who have major responsibilities on First Nations reserves"
+  }
+]

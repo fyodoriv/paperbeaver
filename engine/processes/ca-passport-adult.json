@@ -1,0 +1,305 @@
+{
+ "id": "ca-passport-adult",
+ "title": "First Canadian passport (adult)",
+ "aliases": [
+  "passport"
+ ],
+ "checked": "2026-12-29",
+ "steps": [
+  {
+   "id": "eligibility",
+   "title": "Check you can apply",
+   "items": [
+    {
+     "id": "confirm-new-application",
+     "title": "Use the new adult passport application, not a renewal",
+     "how": "A passport is only for Canadian citizens. This is your first one, so apply as a new adult applicant.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport.html",
+       "title": "Apply for a new adult passport in Canada",
+       "quote": "A Canadian passport is a travel document that Canadian citizens can apply for."
+      }
+     ]
+    },
+    {
+     "id": "citizenship-proof",
+     "title": "Get your citizenship certificate ready",
+     "how": "Use your citizenship certificate as proof of citizenship. Send the original paper certificate, not a photocopy.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+       "title": "What you need to apply for a passport",
+       "quote": "If you have a paper certificate, it must be the original document, not a photocopy."
+      }
+     ]
+    },
+    {
+     "id": "print-e-certificate",
+     "title": "Print your e-certificate",
+     "how": "Print both pages on letter-size paper in portrait. Attach the printout to your application. Do not photocopy or laminate it.",
+     "owner_only": false,
+     "if": "you chose an e-certificate",
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid/e-certificate.html",
+       "title": "Learn more about the electronic citizenship certificate",
+       "quote": "If you apply for a new adult passport , you must print your e-certificate."
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid/e-certificate.html",
+       "title": "Learn more about the electronic citizenship certificate",
+       "quote": "If you print an e-certificate, do not photocopy or laminate it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prepare",
+   "title": "Prepare your documents",
+   "items": [
+    {
+     "id": "identity-document",
+     "title": "Get a document that proves your identity",
+     "how": "Use the original or a photocopy. Copy both sides. Ask your guarantor to sign and date the copy.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+       "title": "What you need to apply for a passport",
+       "quote": "If you want to use a photocopy of your ID, make sure you show both sides"
+      }
+     ]
+    },
+    {
+     "id": "passport-photos",
+     "title": "Get 2 identical passport photos",
+     "how": "Go to a commercial photographer or studio. The photos must be no more than 6 months old when you submit. The photographer writes the studio name, address and date on one photo.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/photos.html",
+       "title": "Passport photos",
+       "quote": "your photos must be taken no more than 6 months before the date you submit your application."
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+       "title": "What you need to apply for a passport",
+       "quote": "On the back of 1 of your photos, the photographer must write or stamp"
+      }
+     ]
+    },
+    {
+     "id": "guarantor",
+     "title": "Ask a guarantor to sign your form, a photo and your ID copies",
+     "how": "Pick someone who has known you for 2 years, is a Canadian citizen and is 18 or older. They need a 5- or 10-year passport that is valid or expired less than 1 year.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+       "title": "What you need to apply for a passport",
+       "quote": "has known you personally for at least 2 years"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+       "title": "What you need to apply for a passport",
+       "quote": "has a Canadian passport that was issued for 5 or 10 years and is either valid or has been expired"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+       "title": "What you need to apply for a passport",
+       "quote": "Your guarantor also needs to sign 1 of your photos."
+      }
+     ]
+    },
+    {
+     "id": "references",
+     "title": "Choose 2 references and ask their permission",
+     "how": "Each must be 18 or older and have known you for 2 years. Do not pick your guarantor or a family member.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+       "title": "What you need to apply for a passport",
+       "quote": "agree to you using their name and contact information for your application"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+       "title": "What you need to apply for a passport",
+       "quote": "a member of your immediate family"
+      }
+     ]
+    },
+    {
+     "id": "fill-form",
+     "title": "Fill out form PPTC 153 on a computer",
+     "how": "Download the form and open it in Adobe Reader, not on a phone. Choose 5 or 10 years in section 6. Add your email address.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/get-application-form.html",
+       "title": "Get the application form",
+       "quote": "Download the adult passport application (PPTC 153)"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/get-application-form.html",
+       "title": "Get the application form",
+       "quote": "tell us if you want a 5- or 10-year passport under section 6 of the form"
+      }
+     ]
+    },
+    {
+     "id": "sign-form",
+     "title": "Sign your application form",
+     "how": "Read the instructions at the end of the form. Sign where the form asks before you submit it.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/get-application-form.html",
+       "title": "Get the application form",
+       "quote": "Read the instructions at the end of the form to make sure you’ve filled it out properly and completely."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "submit",
+   "title": "Pay and submit",
+   "items": [
+    {
+     "id": "choose-service",
+     "title": "Choose your service speed and how to apply",
+     "how": "Regular service is in person, by mail or online. Express and urgent service need an in-person visit. Do not book travel until you have the passport.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/apply-submit-fees.html",
+       "title": "Submit your application and pay the fees",
+       "quote": "How you submit your application and what fees you pay depend on when you need the passport."
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/processing-times.html",
+       "title": "Check our service standards: Canadian passports and other travel documents",
+       "quote": "We recommend you don’t finalize any travel plans until you get your passport."
+      }
+     ]
+    },
+    {
+     "id": "pay-fee",
+     "title": "Pay the fee: $122.50 for 5 years or $163.50 for 10 years",
+     "how": "These are the fees in Canada since March 31, 2026. Fees adjust every year, so check them again. Pay by card, certified cheque or money order. Cash is not accepted.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/fees/fee-changes-passport.html",
+       "title": "Passport and travel document fee changes",
+       "quote": "Passport fee for Canadians living in Canada $160 $163.50"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/fees/fee-changes-passport.html",
+       "title": "Passport and travel document fee changes",
+       "quote": "Passport fee for Canadians living in Canada $120 $122.50"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/fees/fee-changes-passport.html",
+       "title": "Passport and travel document fee changes",
+       "quote": "These fees will adjust annually in accordance with the Service Fees Act."
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/apply-submit-fees.html",
+       "title": "Submit your application and pay the fees",
+       "quote": "We don’t accept cash or personal cheques."
+      }
+     ]
+    },
+    {
+     "id": "submit-application",
+     "title": "Submit your application with all documents",
+     "how": "Book an appointment or walk in to a Service Canada Centre or passport office. You can also apply by mail with a traceable courier.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/apply-submit-fees.html",
+       "title": "Submit your application and pay the fees",
+       "quote": "You can get walk-in services at a Service Canada Centre or a passport office"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/apply-submit-fees.html",
+       "title": "Submit your application and pay the fees",
+       "quote": "Use a certified courier or traceable mail service to reduce the delivery time of your application"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "after",
+   "title": "After you apply",
+   "items": [
+    {
+     "id": "processing-time",
+     "title": "Expect 10 or 20 business days, plus mail",
+     "how": "It takes 10 business days at a passport office or a 10-day Service Canada Centre. It takes 20 at other locations, by mail or online.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/processing-times.html",
+       "title": "Check our service standards: Canadian passports and other travel documents",
+       "quote": "Service Canada Centre that offers 10-day processing"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/processing-times.html",
+       "title": "Check our service standards: Canadian passports and other travel documents",
+       "quote": "Submitted in person at a regular Service Canada Centre"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/processing-times.html",
+       "title": "Check our service standards: Canadian passports and other travel documents",
+       "quote": "This doesn’t include mailing time."
+      }
+     ]
+    },
+    {
+     "id": "track-and-receive",
+     "title": "Track your application and get your passport",
+     "how": "Check the status online. The passport comes by mail unless you paid for pickup. Original documents may arrive separately.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/get-passport.html",
+       "title": "Getting your passport after you apply",
+       "quote": "you can check the status of your application online"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/get-passport.html",
+       "title": "Getting your passport after you apply",
+       "quote": "Any original documents you submitted will be mailed back to you."
+      }
+     ]
+    },
+    {
+     "id": "check-and-sign",
+     "title": "Check your passport and sign page 3",
+     "how": "Check your personal information. Sign with a black or blue ballpoint pen. Contact the program at once if something is wrong.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/passport-tips.html",
+       "title": "What to do after you get your passport and how to keep it safe",
+       "quote": "Sign your name using a black or blue ballpoint pen on the signature line on page 3"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/passport-tips.html",
+       "title": "What to do after you get your passport and how to keep it safe",
+       "quote": "Make sure the personal information in your new passport is correct."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

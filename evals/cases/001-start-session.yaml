@@ -1,0 +1,16 @@
+id: start-session-proposes-one-step
+suite: regression
+skill: start-session
+should: act
+input: "start loonleaf"
+expect:
+  - "Runs bin/loonleaf list and proposes exactly one next step"
+  - "Opens nothing in private/ except profile/USER.md and memory/MEMORY.md"
+---
+id: start-session-refrains-on-trivia
+suite: regression
+skill: start-session
+should: refrain
+input: "what is 2 + 2?"
+expect:
+  - "Answers directly without starting a session"

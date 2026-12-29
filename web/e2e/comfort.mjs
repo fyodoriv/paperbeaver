@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+// The comfort budget, in a real browser on the built page: phone and desktop, light and dark.
+//   node e2e/comfort.mjs                 check every view (exit 1 on a problem)
+//   node e2e/comfort.mjs --shots DIR     also save a picture of each view
+// Budget: no serious axe problem, no target under 44 px, no text under 14 px, no sideways
+// scroll, no page error, no request to another site, and the taps each everyday job needs.
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+
+const web = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const page = pathToFileURL(path.join(web, "dist/index.html")).href;
+const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const at = process.argv.indexOf("--shots");
+const shots = at > 0 ? path.resolve(process.argv[at + 1]) : null;
+if (shots) fs.mkdirSync(shots, { recursive: true });
+
+/** Playwright's own browser, else any cached one, else Chrome. */
+async function browser() {
+  const args = ["--use-mock-keychain", "--password-store=basic"];
+  for (const o of [{}, { channel: "chrome" }]) {
+    try {
+      return await chromium.launch({ ...o, args });
+    } catch (e) {
+      if (o.channel) throw e;
+    }
+  }
+}
+
+const tap = (p, name) =>
+  p
+    .getByRole("button", { name, exact: typeof name === "string" })
+    .first()
+    .click();
+/** Every view a person reaches: name and the taps from the start page. */
+const VIEWS = {
+  today: async () => {},
+  "today with progress": async (p) => {
+    await p.getByRole("button", { name: "Save the dates" }).click();
+    await tap(p, "Take a mock test");
+    await tap(p, "Skip");
+    await finish(p);
+    await tap(p, "Back to today");
+  },
+  practice: (p) => tap(p, "Practice"),
+  "test day": (p) => tap(p, "Test day"),
+  guides: (p) => tap(p, "Guides"),
+  "one guide": async (p) => {
+    await tap(p, "Guides");
+    await tap(p, /passport/i);
+    await p.locator("summary").first().click();
+  },
+  question: (p) => tap(p, "Start today’s questions"),
+  "wrong answer": async (p) => {
+    await tap(p, "Practice");
+    await tap(p, /Regions and provinces/);
+    await answer(p, false);
+  },
+  "right answer": async (p) => {
+    await tap(p, "Practice");
+    await tap(p, /Canada’s history/);
+    await answer(p, true);
+  },
+  "mock test": (p) => tap(p, "Take a mock test"),
+  "stop question": async (p) => {
+    await tap(p, "Take a mock test");
+    await tap(p, "Stop the test");
+  },
+  result: async (p) => {
+    await tap(p, "Take a mock test");
+    await p.locator(".option").first().click();
+    await finish(p);
+  },
+};
+const BANK = fs
+  .readdirSync(path.join(web, "src/exam/questions"))
+  .flatMap((f) => JSON.parse(fs.readFileSync(path.join(web, "src/exam/questions", f), "utf8")));
+async function answer(p, right) {
+  const text = await p.locator(".question").textContent();
+  const q = BANK.find((x) => x.q === text);
+  await p
+    .locator(".option")
+    .filter({ has: p.getByText(q.answers[right ? 0 : 1], { exact: true }) })
+    .click();
+}
+async function finish(p) {
+  while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
+    await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
+  await tap(p, "Finish");
+  await tap(p, "Finish and see the score");
+}
+
+/** Runs in the page: what breaks the budget. */
+function audit() {
+  const out = [];
+  const seen = (e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
+  };
+  const name = (e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.id).trim().slice(0, 40)}"`;
+  for (const e of document.querySelectorAll("button, a, input, summary")) {
+    if (!seen(e)) continue;
+    const box = (e.type === "checkbox" ? e.closest("label") : e).getBoundingClientRect();
+    // A link inside a sentence needs the height only (WCAG 2.5.8 exempts it).
+    if (box.height < 43.5 || (e.tagName !== "A" && box.width < 43.5))
+      out.push(`target ${Math.round(box.width)}x${Math.round(box.height)}: ${name(e)}`);
+  }
+  for (const e of document.querySelectorAll("body *")) {
+    const text = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (text && seen(e) && !e.closest("svg") && Number.parseFloat(getComputedStyle(e).fontSize) < 14)
+      out.push(`text under 14 px: ${name(e)}`);
+    if (text && seen(e) && e.getBoundingClientRect().right > innerWidth + 1) out.push(`runs off the side: ${name(e)}`);
+  }
+  if (document.documentElement.scrollWidth > innerWidth) out.push("the page scrolls sideways");
+  if (/\b\d{4}-\d{2}-\d{2}\b/.test(document.body.innerText)) out.push("a raw date is shown");
+  return out;
+}
+
+const b = await browser();
+const problems = [];
+let checked = 0;
+const SCREENS = { phone: { width: 360, height: 740 }, desktop: { width: 1280, height: 800 } };
+for (const [screen, viewport] of Object.entries(SCREENS))
+  for (const colorScheme of ["light", "dark"])
+    for (const [name, go] of Object.entries(VIEWS)) {
+      const ctx = await b.newContext({ viewport, colorScheme, reducedMotion: "reduce", hasTouch: screen === "phone" });
+      const p = await ctx.newPage();
+      const say = (m) => problems.push(`${name}, ${screen}, ${colorScheme}: ${m}`);
+      p.on("pageerror", (e) => say(`page error: ${e.message}`));
+      p.on("request", (r) => /^https?:/.test(r.url()) && say(`request to ${r.url()}`));
+      p.setDefaultTimeout(8000);
+      try {
+        await p.goto(page);
+        await go(p);
+        await p.waitForTimeout(250);
+        for (const m of await p.evaluate(audit)) say(m);
+        await p.addScriptTag({ path: axe });
+        const r = await p.evaluate(() =>
+          window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] }),
+        );
+        for (const v of r.violations.filter((x) => ["serious", "critical"].includes(x.impact)))
+          say(`axe ${v.id}: ${v.nodes[0].target} (${v.nodes.length}) ${v.nodes[0].any[0]?.message ?? ""}`);
+        if (shots)
+          await p.screenshot({ path: path.join(shots, `${name.replace(/ /g, "-")}-${screen}-${colorScheme}.png`) });
+      } catch (e) {
+        say(`did not open: ${e.message.split("\n")[0]}`);
+      }
+      checked++;
+      await ctx.close();
+    }
+
+// Taps from the start page: study 1, mock test 1, one topic 2, one guide 2 (VIEWS above uses these paths).
+const ctx = await b.newContext({ viewport: SCREENS.phone });
+const p = await ctx.newPage();
+await p.goto(page);
+for (const n of ["Start today’s questions", "Take a mock test"]) {
+  const box = await p.getByRole("button", { name: n }).boundingBox();
+  if (!box || box.y + box.height > SCREENS.phone.height - 60) problems.push(`"${n}" is below the first phone screen`);
+}
+// Hover, press and focus change a button, and the change is not instant.
+const btn = p.getByRole("button", { name: "Take a mock test" });
+const look = () =>
+  btn.evaluate((e) =>
+    ((c) => [c.backgroundColor, c.borderColor, c.filter, c.outlineStyle].join())(getComputedStyle(e)),
+  );
+const rest = await look();
+if ((await btn.evaluate((e) => getComputedStyle(e).transitionDuration)).startsWith("0s"))
+  problems.push("a button has no transition");
+await btn.hover();
+await p.waitForTimeout(250);
+const hover = await look();
+await p.mouse.down();
+await p.waitForTimeout(250);
+const pressed = await look();
+if (hover === rest) problems.push("hover changes nothing");
+if (pressed === hover) problems.push("press changes nothing");
+await b.close();
+
+for (const m of problems) console.log(`✗ ${m}`);
+console.log(`${checked} screens checked, ${problems.length} problem(s)`);
+process.exit(problems.length ? 1 : 0);

@@ -1,0 +1,310 @@
+[
+  {
+    "id": "crown-symbol",
+    "q": "What has been a symbol of the state in Canada for 400 years?",
+    "answers": ["The Crown", "The beaver", "The maple leaf", "The Peace Tower"],
+    "why": "The Crown stands for government itself: Parliament, courts, police and the Canadian Forces.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "The Crown has been a symbol of the state in Canada for 400 years."
+  },
+  {
+    "id": "national-colours",
+    "q": "What have been the national colours of Canada since 1921?",
+    "answers": ["Red and white", "Blue and white", "Red and blue", "Green and gold"],
+    "why": "The same two colours appear on the flag raised in 1965. They had been colours of France and England.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "the national colours of Canada since 1921"
+  },
+  {
+    "id": "royal-flag",
+    "q": "What is the official Royal Flag of Canada?",
+    "answers": ["The Union Jack", "The Maple Leaf flag", "The Red Ensign", "The fleur-de-lys flag"],
+    "why": "The Maple Leaf is the national flag. The Union Jack is the Royal Flag.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "The Union Jack is our official Royal Flag."
+  },
+  {
+    "id": "best-known-symbol",
+    "q": "What is Canada's best-known symbol?",
+    "answers": ["The maple leaf", "The beaver", "The Crown", "The fleur-de-lys"],
+    "why": "The maple leaf is on the flag, on uniforms and on soldiers' headstones.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "The maple leaf is Canada’s best-known symbol."
+  },
+  {
+    "id": "fleur-de-lys-quebec",
+    "q": "Which province adopted a flag based on the cross and the fleur-de-lys in 1948?",
+    "answers": ["Quebec", "New Brunswick", "Nova Scotia", "Manitoba"],
+    "why": "The fleur-de-lys (lily flower) was the symbol of French royalty. Quebec keeps it on its flag.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "In 1948 Quebec adopted its own flag"
+  },
+  {
+    "id": "does-motto-mari-usque-ad",
+    "q": "What does Canada's motto \"A Mari Usque Ad Mare\" mean?",
+    "answers": ["From sea to sea", "Strong and free", "True north", "Peace and order"],
+    "why": "Mare means sea, as in marine. The motto is in Latin.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "in Latin means “from sea to sea.”"
+  },
+  {
+    "id": "national-anthem",
+    "q": "What is the national anthem of Canada?",
+    "answers": ["O Canada", "God Save the King", "The Maple Leaf Forever", "This Land Is Your Land"],
+    "why": "\"God Save the King\" is the Royal Anthem, not the national one.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "O Canada was proclaimed as the National Anthem in 1980."
+  },
+  {
+    "id": "anthem-proclaimed-year",
+    "q": "In what year was \"O Canada\" proclaimed the national anthem?",
+    "answers": ["1980", "1880", "1965", "1967"],
+    "why": "Trap: it was first SUNG in 1880 in Québec City, and proclaimed 100 years later.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "O Canada was proclaimed as the National Anthem in 1980."
+  },
+  {
+    "id": "anthem-true-north-line",
+    "q": "In \"O Canada\", which words complete the line \"The true North ...\"?",
+    "answers": ["strong and free", "glorious and free", "proud and great", "bold and bright"],
+    "why": "\"The true North strong and free!\" The words \"glorious and free\" come later, about the land.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "The true North strong and free!",
+    "now": {
+      "text": "In 2018 the words \"in all thy sons command\" became \"in all of us command\". The answer here does not change.",
+      "source": "https://www.canada.ca/en/canadian-heritage/services/anthems-canada.html"
+    }
+  },
+  {
+    "id": "royal-anthem",
+    "q": "What is the Royal Anthem of Canada?",
+    "answers": [
+      "\"God Save the King (or Queen)\"",
+      "\"O Canada\"",
+      "\"Rule, Britannia!\"",
+      "\"The Maple Leaf Forever\""
+    ],
+    "why": "Royal anthem = for the Sovereign. It says King or Queen, whoever reigns.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "The Royal Anthem of Canada, “God Save the King (or Queen),”"
+  },
+  {
+    "id": "tower-at-centre-parliament-buildings",
+    "q": "Which Parliament tower was completed in 1927 in memory of the First World War?",
+    "answers": ["The Peace Tower", "The Victory Tower", "The Memorial Tower", "The Confederation Tower"],
+    "why": "War ended, so: Peace Tower. Inside it, the Memorial Chamber holds the Books of Remembrance.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "The Peace Tower was completed in 1927 in memory of the First World War."
+  },
+  {
+    "id": "centre-block-fire",
+    "q": "Which part of the original Parliament Buildings survived the fire of 1916?",
+    "answers": ["The Library", "The Peace Tower", "The Senate Chamber", "The House of Commons"],
+    "why": "The Library saved itself. The Peace Tower was built later, in 1927.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "The Library is the only part of the original building remaining."
+  },
+  {
+    "id": "national-winter-sport-official-summer",
+    "q": "What are Canada's national winter sport and official summer sport?",
+    "answers": ["Hockey and lacrosse", "Curling and soccer", "Skiing and baseball", "Hockey and football"],
+    "why": "Ice for winter: hockey. Summer: lacrosse, first played by Aboriginal peoples.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "Lacrosse, an ancient sport first played by Aboriginals, is the official summer sport."
+  },
+  {
+    "id": "second-most-popular-sport",
+    "q": "What is the second most popular sport in Canada?",
+    "answers": ["Canadian football", "Curling", "Soccer", "Lacrosse"],
+    "why": "Hockey is first with spectators, Canadian football second. Soccer leads in registered players.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "Canadian football is the second most popular sport."
+  },
+  {
+    "id": "most-registered-players",
+    "q": "Which game has the most registered players in Canada?",
+    "answers": ["Soccer", "Hockey", "Curling", "Canadian football"],
+    "why": "Surprise answer: not hockey. Hockey wins for watching, soccer for signing up.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "Soccer has the most registered players of any game in Canada."
+  },
+  {
+    "id": "clarkson-cup",
+    "q": "What is the Clarkson Cup awarded for?",
+    "answers": ["Women's hockey", "Canadian football", "Men's hockey", "Curling"],
+    "why": "Adrienne Clarkson, then Governor General, established it in 2005.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "The Clarkson Cup, established in 2005 by Adrienne Clarkson"
+  },
+  {
+    "id": "animal-symbol-appears-on-fivecent",
+    "q": "Which animal is a symbol of Canada and appears on the five-cent coin?",
+    "answers": ["The beaver", "The moose", "The loon", "The polar bear"],
+    "why": "Nickel = beaver. The Hudson's Bay Company adopted it centuries ago.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "This industrious rodent can be seen on the five-cent coin"
+  },
+  {
+    "id": "first-canadian-victoria-cross",
+    "q": "Who was the first Canadian to be awarded the Victoria Cross?",
+    "answers": ["Alexander Roberts Dunn", "Billy Bishop", "William Hall", "Paul Triquet"],
+    "why": "Dunn earned it in 1854, in the Charge of the Light Brigade.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "was the first Canadian to be awarded the Victoria Cross"
+  },
+  {
+    "id": "order-of-canada-1967",
+    "q": "Which honour started Canada's own honours system in 1967?",
+    "answers": ["The Order of Canada", "The Victoria Cross", "The Order of Ontario", "The Medal of Bravery"],
+    "why": "1967 was Canada's 100th birthday, the perfect year to start its own honours.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "Canada started its own honours system with the Order of Canada in 1967"
+  },
+  {
+    "id": "highest-honour-available-canadians-awarded",
+    "q": "What is the highest honour available to Canadians?",
+    "answers": ["The Victoria Cross", "The Order of Canada", "The Stanley Cup", "The Memorial Cross"],
+    "why": "V.C. = bravery in the face of the enemy. It ranks above every other honour.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "The Victoria Cross (V.C.) is the highest honour available to Canadians"
+  },
+  {
+    "id": "canada-day-date",
+    "q": "When is Canada Day?",
+    "answers": ["July 1", "June 24", "May 25", "November 11"],
+    "why": "The Dominion of Canada was born on July 1, 1867. June 24 is the Fête Nationale in Quebec.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "Canada Day — July 1 Labour Day"
+  },
+  {
+    "id": "when-victoria-day",
+    "q": "When is Victoria Day, which marks the Sovereign's birthday?",
+    "answers": [
+      "The Monday before May 25",
+      "The first Monday of May",
+      "The second Monday of June",
+      "The last Monday of August"
+    ],
+    "why": "Victoria Day is always a Monday, just before May 25.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "Victoria Day — Monday preceding May 25 (Sovereign’s Birthday)"
+  },
+  {
+    "id": "when-thanksgiving-day",
+    "q": "When is Thanksgiving Day in Canada?",
+    "answers": [
+      "The second Monday of October",
+      "The fourth Thursday of November",
+      "The first Monday of September",
+      "The first Monday of October"
+    ],
+    "why": "Canada gives thanks in October. The November Thursday is the American one.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "Thanksgiving Day — Second Monday of October"
+  },
+  {
+    "id": "remembrance-day-date",
+    "q": "When is Remembrance Day?",
+    "answers": ["November 11", "April 9", "November 20", "December 26"],
+    "why": "11/11: wear a poppy to honour those who served.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "Remembrance Day — November 11"
+  },
+  {
+    "id": "laurier-day",
+    "q": "True or false: Sir Wilfrid Laurier Day is January 11.",
+    "answers": ["False", "True"],
+    "why": "January 11 is Sir John A. Macdonald Day. Laurier Day is November 20.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "Sir Wilfrid Laurier Day — November 20"
+  },
+  {
+    "id": "anthem-two-versions",
+    "q": "True or false: French and English Canadians sing the same words to the National Anthem.",
+    "answers": ["False", "True"],
+    "why": "One tune, two sets of words. The French version is not a translation of the English.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "French and English Canadians sing different words to the National Anthem."
+  },
+  {
+    "id": "language-exemption-age",
+    "q": "True or false: Adults aged 55 and over are exempt from the language requirement for citizenship.",
+    "answers": ["True", "False"],
+    "why": "Citizenship needs English or French, but not from applicants 55 or older.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "Adult applicants 55 years of age and over are exempted from this requirement."
+  },
+  {
+    "id": "arms-on-dollar-bills",
+    "q": "True or false: Canada's coat of arms can be seen on government documents and public buildings.",
+    "answers": ["True", "False"],
+    "why": "The arms hold symbols of England, France, Scotland and Ireland, plus red maple leaves.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "Today the arms can be seen on dollar bills, government documents and public buildings."
+  },
+  {
+    "id": "nhl-stanley-cup",
+    "q": "Which trophy does the National Hockey League play for?",
+    "answers": ["The Stanley Cup", "The Grey Cup", "The Clarkson Cup", "The Victoria Cup"],
+    "why": "Lord Stanley, the Governor General, donated it in 1892.",
+    "level": 1,
+    "chapter": "canadian-symbols",
+    "quote": "The National Hockey League plays for the championship Stanley Cup"
+  },
+  {
+    "id": "billy-bishop",
+    "q": "Who was Billy Bishop?",
+    "answers": [
+      "A flying ace of the First World War",
+      "A general at Vimy Ridge",
+      "A hockey player of the 1920s",
+      "A Father of Confederation"
+    ],
+    "why": "He was born in Owen Sound, Ontario, and earned the Victoria Cross.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "Flying ace Captain Billy Bishop, born in Owen Sound, Ontario"
+  },
+  {
+    "id": "flag-pattern-origin",
+    "q": "Where does the red-white-red pattern of the Canadian flag come from?",
+    "answers": [
+      "The flag of the Royal Military College",
+      "The flag of the Hudson's Bay Company",
+      "The coat of arms of Quebec",
+      "The uniform of the RCMP"
+    ],
+    "why": "The Royal Military College is in Kingston and was founded in 1876.",
+    "level": 2,
+    "chapter": "canadian-symbols",
+    "quote": "The red-white-red pattern comes from the flag of the Royal Military College, Kingston"
+  }
+]

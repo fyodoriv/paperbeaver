@@ -1,0 +1,28 @@
+# Secrets: real values never enter git. Commit .env.example with names only.
+.env
+.env.*
+!.env.example
+
+# Build and dependency output
+node_modules/
+dist/
+target/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+coverage/
+
+# Local logs and metrics (scripts/check.sh, docs/observability.md)
+.metrics/
+
+# OS and editor noise
+.DS_Store
+*.swp
+
+# Personal data stays local (see docs/privacy.md)
+private/
+
+# Public guide text fetched by scripts/check-guide.mjs
+.cache/

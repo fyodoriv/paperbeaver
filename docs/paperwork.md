@@ -1,0 +1,105 @@
+# The tracker: how to use it
+
+loonleaf tracks 4 processes on this Mac. Dates, trips and scans are sealed.
+Why and how: [threat-model.md](threat-model.md).
+
+Run private commands **in your own Terminal**. They ask for Touch ID or your login password.
+An agent or a pipe gets only statuses and yes/no.
+
+## The processes
+
+| Short name | What |
+|---|---|
+| `citizenship` | Canadian citizenship (adult) |
+| `passport` | first adult passport |
+| `ca-after-citizenship` | what to update after becoming a citizen |
+| `pr-card` | PR card renewal |
+
+```bash
+bin/loonleaf list
+```
+
+```bash
+bin/loonleaf steps passport
+```
+
+`list` shows progress and the next step. `steps` is the public checklist.
+
+## 1. Enter your dates and trips (once)
+
+Type each value at the prompt, never after the command.
+
+```bash
+bin/loonleaf set citizenship pr_date
+```
+
+```bash
+bin/loonleaf set citizenship birth_date
+```
+
+```bash
+bin/loonleaf trip citizenship
+```
+
+Run `trip` once per trip outside Canada in the last 5 years. `untrip` removes one.
+Time in Canada before PR as a temporary resident: `temp`, and `untemp` to remove it.
+
+## 2. Check your days
+
+```bash
+bin/loonleaf presence citizenship --reveal
+```
+
+It shows your days (1,095 needed in the 5 years before you sign) and the earliest sign day.
+Exit 0 means enough. `--sign` asks for another sign day. Without `--reveal` you get yes or no.
+
+## 3. Work through the steps
+
+```bash
+bin/loonleaf show citizenship
+```
+
+```bash
+bin/loonleaf mark citizenship taxes done
+```
+
+States: `todo`, `done`, `na` (not needed). `--add-note` asks for a sealed note.
+
+Keep a sealed scan, then delete the original:
+
+```bash
+bin/loonleaf attach citizenship passport-pages /path/to/scan.pdf
+```
+
+`bin/loonleaf files citizenship --reveal` lists scans.
+`bin/loonleaf export-file citizenship <id> --out <new file>` gets one back.
+`bin/loonleaf show citizenship --reveal` shows notes and deadlines.
+
+## 4. The guided application
+
+Your agent sees your answers here. Read [privacy.md](privacy.md#the-guided-application) first.
+
+Ask your agent: "help me with my citizenship application"
+([skill](../skills/citizenship-application/SKILL.md)). Or run the verbs:
+
+| Verb (`bin/loonleaf citizenship …`) | Does |
+|---|---|
+| `status` | each question: done, fix, open, confirm |
+| `questions` | every question still open |
+| `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra` |
+| `collect-all <folder>` | the same for a folder |
+| `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file |
+| `answers` | ready or not (exit 0 = ready) |
+| `police` | which countries need a police certificate |
+| `screen <screen.json>` | checks one form screen against your answers |
+| `show` | the answers, ID numbers hidden |
+| `versions`, `restore <name>` | older drafts |
+| `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
+| `report` | a local evidence page, removed after 10 minutes |
+
+## Keep it healthy
+
+- `bin/loonleaf doctor`: expect only `ok` lines.
+- `bin/loonleaf sources`: how old each fact check is.
+- `bin/loonleaf sources --live`: re-reads every official page. `CHANGED` means a rule moved.
+  `MANUAL` is a PDF: check its quotes by hand.

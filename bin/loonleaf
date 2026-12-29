@@ -1,0 +1,50 @@
+#!/bin/bash
+# loonleaf: Canadian paperwork and the citizenship test, private, on this Mac.
+#   bin/loonleaf          open the web app
+#   bin/loonleaf <verb>   run the engine (see bin/loonleaf help)
+set -euo pipefail
+
+SELF="$0"
+while [ -L "$SELF" ]; do # `loonleaf` on the PATH may be a link to this file
+  LINK="$(readlink "$SELF")"
+  case "$LINK" in /*) SELF="$LINK" ;; *) SELF="$(dirname "$SELF")/$LINK" ;; esac
+done
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+export LOONLEAF_ROOT="${LOONLEAF_ROOT:-$ROOT}"
+ENGINE="$ROOT/engine/target/release/loonleaf"
+PAGE="$ROOT/web/dist/index.html"
+
+newer() { # newer FILE SOURCES... : true when a source changed after FILE was built
+  local built="$1"; shift
+  [ ! -f "$built" ] || [ -n "$(find "$@" -newer "$built" -type f -print -quit)" ]
+}
+
+engine() {
+  newer "$ENGINE" "$ROOT/engine/src" "$ROOT/engine/processes" "$ROOT/engine/assets" "$ROOT/engine/Cargo.toml" || return 0
+  command -v cargo >/dev/null || { echo "Rust is missing. Install it: https://rustup.rs" >&2; exit 1; }
+  echo "… Building the engine. The first build takes a minute or two." >&2
+  cargo build --release --quiet --manifest-path "$ROOT/engine/Cargo.toml"
+  touch "$ENGINE" # cargo leaves the old time when nothing changed
+}
+
+web() {
+  local web="$ROOT/web"
+  newer "$PAGE" "$web/src" "$web/index.html" "$web/package.json" "$web/vite.config.ts" || return 0
+  command -v pnpm >/dev/null || { echo "pnpm is missing. Install it: npm i -g pnpm" >&2; exit 1; }
+  echo "… Building the web app." >&2
+  # Built beside the old page and swapped in, so a failed build never breaks it.
+  rm -rf "$web/dist.next"
+  (cd "$web" && pnpm install --frozen-lockfile --silent && pnpm -s build --outDir dist.next) >&2
+  rm -rf "$web/dist" && mv "$web/dist.next" "$web/dist"
+}
+
+case "${1:-}" in
+  "" | web)
+    web
+    if [ "${2:-}" = --print ] || [ "$(uname)" != Darwin ]; then echo "$PAGE"; exit 0; fi
+    open -a "Google Chrome" "$PAGE" 2>/dev/null || open "$PAGE"
+    echo "Opened the exam trainer and the guides: $PAGE"
+    ;;
+  build) engine; web; echo "built" ;;
+  *) engine; exec "$ENGINE" "$@" ;;
+esac

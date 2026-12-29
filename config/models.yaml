@@ -1,0 +1,4 @@
+# loonleaf calls no model: the app and the engine have no model route.
+# The skills run in the coding agent you choose, under that agent's model and data terms.
+# What that agent can see: docs/privacy.md. Adding a route needs a decision doc.
+routes: []

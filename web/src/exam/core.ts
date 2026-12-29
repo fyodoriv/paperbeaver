@@ -1,0 +1,309 @@
+/**
+ * The exam trainer's rules: questions, spaced review, the day plan, mock tests and the
+ * score estimate. Pure functions: the time and the random source come from the caller.
+ */
+import economy from "./questions/economy.json";
+import elections from "./questions/elections.json";
+import government from "./questions/government.json";
+import history from "./questions/history.json";
+import justice from "./questions/justice.json";
+import modern from "./questions/modern.json";
+import office from "./questions/office.json";
+import people from "./questions/people.json";
+import regions from "./questions/regions.json";
+import rights from "./questions/rights.json";
+import symbols from "./questions/symbols.json";
+
+/** The real test (canada.ca, read 2026-12-29). */
+export const EXAM = { questions: 20, minutes: 45, pass: 15, tries: 3, windowDays: 30, warnMinutes: 5 };
+export const GUIDE =
+  "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online";
+
+interface Raw {
+  id: string;
+  q: string;
+  /** The first answer is the right one. */
+  answers: string[];
+  why: string;
+  level: number;
+  chapter?: string;
+  quote?: string;
+  now?: { text: string; source: string };
+  source?: string;
+  checked?: string;
+}
+export type Topic = keyof typeof BANK;
+export interface Question extends Raw {
+  topic: Topic;
+}
+
+const BANK = { rights, people, history, modern, government, elections, justice, symbols, economy, regions, office };
+export const TOPICS: Record<Topic, string> = {
+  rights: "Rights and responsibilities",
+  people: "Who Canadians are",
+  history: "Canada’s history",
+  modern: "Modern Canada",
+  government: "How Canada is governed",
+  elections: "Federal elections",
+  justice: "The justice system",
+  symbols: "Canadian symbols",
+  economy: "The economy",
+  regions: "Regions and provinces",
+  office: "Who holds office now",
+};
+export const TOPIC_IDS = Object.keys(BANK) as Topic[];
+export const QUESTIONS: Question[] = TOPIC_IDS.flatMap((topic) => (BANK[topic] as Raw[]).map((q) => ({ ...q, topic })));
+const BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
+export const question = (id: string) => BY_ID.get(id);
+
+/** What the learner knows about one question. `t` is when it last changed, in ms. */
+export interface Card {
+  box: number;
+  due: string;
+  right: number;
+  wrong: number;
+  last: boolean;
+  /** The day the question was first answered. */
+  first: string;
+  t: number;
+}
+export interface Mock {
+  at: number;
+  right: number;
+  of: number;
+}
+export interface Plan {
+  start: string;
+  test: string;
+  t: number;
+}
+export interface Progress {
+  v: 1;
+  cards: Record<string, Card>;
+  mocks: Mock[];
+  plan: Plan | null;
+  ticks: Record<string, { on: boolean; t: number }>;
+}
+export const EMPTY: Progress = { v: 1, cards: {}, mocks: [], plan: null, ticks: {} };
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+/** Calendar days as UTC numbers, so a clock change never moves a day. */
+const dayNumber = (d: string) => Date.parse(`${d}T00:00:00Z`) / DAY_MS;
+export const isDay = (d: unknown): d is string => typeof d === "string" && DAY.test(d) && !Number.isNaN(dayNumber(d));
+export const addDays = (d: string, n: number) => new Date((dayNumber(d) + n) * DAY_MS).toISOString().slice(0, 10);
+export const daysBetween = (a: string, b: string) => dayNumber(b) - dayNumber(a);
+export function localDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export const friendly = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-CA", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
+/** Days until a question returns, by box: the more often it was right, the later. */
+export const GAPS = [1, 1, 3, 7, 14];
+
+/** The card after an answer. A miss goes back to the first box and returns tomorrow. */
+export function grade(card: Card | undefined, right: boolean, now: number): Card {
+  const today = localDay(now);
+  // A second right answer on the same day proves short memory only: the box stays.
+  const early = card !== undefined && localDay(card.t) === today;
+  const box = right ? Math.min(GAPS.length - 1, early ? card.box : (card?.box ?? 0) + 1) : 0;
+  return {
+    box,
+    due: addDays(today, GAPS[box]),
+    right: (card?.right ?? 0) + (right ? 1 : 0),
+    wrong: (card?.wrong ?? 0) + (right ? 0 : 1),
+    last: right,
+    first: card?.first ?? today,
+    t: now,
+  };
+}
+export const answer = (p: Progress, id: string, right: boolean, now: number): Progress => ({
+  ...p,
+  cards: { ...p.cards, [id]: grade(p.cards[id], right, now) },
+});
+
+export function shuffle<T>(list: readonly T[], random = Math.random): T[] {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const trueFalse = (q: Question) => q.answers.length === 2;
+/** The answers in the order shown: true or false keeps its order, others are mixed. */
+export const options = (q: Question, random = Math.random) =>
+  trueFalse(q) ? q.answers.slice().sort().reverse() : shuffle(q.answers, random);
+
+export const missed = (p: Progress) => QUESTIONS.filter((q) => p.cards[q.id] && !p.cards[q.id].last).map((q) => q.id);
+export const unseen = (p: Progress) => QUESTIONS.filter((q) => !p.cards[q.id]).map((q) => q.id);
+export const due = (p: Progress, today: string) =>
+  QUESTIONS.filter((q) => p.cards[q.id] && p.cards[q.id].due <= today)
+    .sort((a, b) => p.cards[a.id].box - p.cards[b.id].box)
+    .map((q) => q.id);
+
+export interface Today {
+  review: string[];
+  fresh: string[];
+  /** New questions already met today. */
+  met: number;
+  goal: number;
+}
+const FRESH_MIN = 10;
+/** More new questions than this in one day do not stick. */
+const FRESH_MAX = 60;
+/** A plan with no test date spreads the questions over this many days. */
+const FREE_DAYS = 14;
+/** New questions are planned to end this many days before the test. */
+const CALM_DAYS = 2;
+
+/** Today's work: every question that is due, and enough new ones to finish before the test. */
+export function today(p: Progress, now: number, random = Math.random): Today {
+  const day = localDay(now);
+  const met = Object.values(p.cards).filter((c) => c.first === day).length;
+  const left = unseen(p);
+  const until = p.plan ? daysBetween(day, p.plan.test) : -1;
+  const days = until < 0 ? FREE_DAYS : Math.max(1, until - CALM_DAYS);
+  const spread = Math.ceil((left.length + met) / days);
+  const goal = left.length + met === 0 ? 0 : Math.min(FRESH_MAX, Math.max(FRESH_MIN, spread));
+  // Easy questions first; within a level the topics are mixed, which helps memory.
+  const level = (n: number) =>
+    shuffle(
+      left.filter((id) => question(id)?.level === n),
+      random,
+    );
+  const fresh = [...level(1), ...level(2)].slice(0, Math.max(0, goal - met));
+  return { review: due(p, day), fresh, met, goal };
+}
+
+/** A mock test: 20 different questions, at most two about who holds office. */
+export function mockTest(random = Math.random): string[] {
+  let office = 0;
+  return shuffle(QUESTIONS, random)
+    .filter((q) => q.topic !== "office" || office++ < 2)
+    .slice(0, EXAM.questions)
+    .map((q) => q.id);
+}
+export const passed = (right: number) => right >= EXAM.pass;
+
+/** The chance to get one question right today: a guess when unseen, higher in each box. */
+function chance(q: Question, c: Card | undefined): number {
+  if (!c) return 1 / q.answers.length;
+  if (!c.last) return Math.min(0.4, 1 / q.answers.length); // a miss is never better than a guess
+  return [0.7, 0.8, 0.9, 0.95, 0.97][c.box];
+}
+export interface Estimate {
+  /** The score of a mock test taken now, on average. */
+  score: number;
+  /** The chance that it is a pass, 0 to 1. */
+  pass: number;
+  seen: number;
+}
+/** An estimate, not a promise: it assumes the real questions are like these. */
+export function estimate(p: Progress): Estimate {
+  const mean = QUESTIONS.reduce((s, q) => s + chance(q, p.cards[q.id]), 0) / QUESTIONS.length;
+  const n = EXAM.questions;
+  let pass = 0;
+  let ways = 1; // n choose k, for k from n down to the pass mark
+  for (let k = n; k >= EXAM.pass; k--) {
+    pass += ways * mean ** k * (1 - mean) ** (n - k);
+    ways = (ways * k) / (n - k + 1);
+  }
+  return { score: Math.round(mean * n), pass, seen: QUESTIONS.length - unseen(p).length };
+}
+
+export interface Ready {
+  label: string;
+  done: boolean;
+  now: string;
+}
+const READY_SCORE = 18;
+/** Three signs that the real test is safe to start. */
+export function ready(p: Progress): Ready[] {
+  const e = estimate(p);
+  const good = [...p.mocks].reverse().findIndex((m) => m.right < READY_SCORE);
+  const row = good === -1 ? p.mocks.length : good;
+  return [
+    { label: "Meet every question once", done: e.seen === QUESTIONS.length, now: `${e.seen} of ${QUESTIONS.length}` },
+    {
+      label: `Reach an estimated score of ${READY_SCORE}`,
+      done: e.score >= READY_SCORE,
+      now: `${e.score} of ${EXAM.questions}`,
+    },
+    { label: `Get ${READY_SCORE} or more in 3 mock tests in a row`, done: row >= 3, now: `${Math.min(row, 3)} of 3` },
+  ];
+}
+
+/** The last day of the 30-day window that starts on `start`. */
+export const lastDay = (start: string) => addDays(start, EXAM.windowDays - 1);
+
+const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+/**
+ * Saved progress as read from storage: anything broken is left out. A question this version
+ * does not know stays: dropping it would undo a newer version of the page on another device.
+ */
+export function clean(raw: unknown): Progress {
+  const r = (typeof raw === "object" && raw !== null ? raw : {}) as Partial<Record<keyof Progress, unknown>>;
+  const entries = (x: unknown) => (typeof x === "object" && x !== null ? Object.entries(x) : []);
+  const cards: Progress["cards"] = {};
+  for (const [id, c] of entries(r.cards))
+    if (
+      c &&
+      num(c.box) &&
+      GAPS[c.box] !== undefined &&
+      isDay(c.due) &&
+      isDay(c.first) &&
+      num(c.right) &&
+      num(c.wrong) &&
+      num(c.t)
+    )
+      cards[id] = {
+        box: c.box,
+        due: c.due,
+        right: c.right,
+        wrong: c.wrong,
+        last: c.last === true,
+        first: c.first,
+        t: c.t,
+      };
+  const ticks: Progress["ticks"] = {};
+  for (const [id, x] of entries(r.ticks)) if (x && num(x.t)) ticks[id] = { on: x.on === true, t: x.t };
+  const mocks = (Array.isArray(r.mocks) ? r.mocks : [])
+    .filter((m) => m && num(m.at) && num(m.right) && num(m.of))
+    .map(({ at, right, of }: Mock) => ({ at, right, of }));
+  const pl = r.plan as Plan | null | undefined;
+  const plan =
+    pl && isDay(pl.start) && isDay(pl.test) && num(pl.t) ? { start: pl.start, test: pl.test, t: pl.t } : null;
+  return { v: 1, cards, mocks, plan, ticks };
+}
+
+/** Two devices' progress as one: the newest change of each item wins, no mock is lost. */
+export function merge(a: Progress, b: Progress): Progress {
+  const newest = <T extends { t: number }>(x: Record<string, T>, y: Record<string, T>) => {
+    const out = { ...x };
+    for (const [k, v] of Object.entries(y)) if (!out[k] || v.t > out[k].t) out[k] = v;
+    return out;
+  };
+  const mocks = new Map([...a.mocks, ...b.mocks].map((m) => [m.at, m]));
+  return {
+    v: 1,
+    cards: newest(a.cards, b.cards),
+    mocks: [...mocks.values()].sort((x, y) => x.at - y.at).slice(-50),
+    plan: !a.plan || (b.plan && b.plan.t > a.plan.t) ? b.plan : a.plan,
+    ticks: newest(a.ticks, b.ticks),
+  };
+}
+
+/** Progress as text, in one fixed order: two devices with the same progress save the same text. */
+export function pack(p: Progress): string {
+  const sorted = <T>(x: Record<string, T>) =>
+    Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return JSON.stringify({ v: 1, cards: sorted(p.cards), mocks: p.mocks, plan: p.plan, ticks: sorted(p.ticks) });
+}

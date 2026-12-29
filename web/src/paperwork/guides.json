@@ -1,0 +1,1399 @@
+{
+  "guides": [
+    {
+      "id": "ca-citizenship-adult",
+      "title": "Canadian citizenship (adult)",
+      "summary": "Become a Canadian citizen as an adult permanent resident. Check you can apply, gather documents, pay, apply, then take the test and attend the ceremony.",
+      "steps": [
+        {
+          "id": "eligibility",
+          "title": "Check you can apply",
+          "items": [
+            {
+              "id": "pr-status",
+              "title": "You have valid permanent resident status",
+              "how": "Confirm you are a permanent resident, have no removal order, and met any conditions of your PR (such as medical checks).",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/who.html",
+                  "title": "Eligibility: permanent resident status",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "presence",
+              "title": "At least 1,095 days in Canada in the 5 years before you sign",
+              "how": "Enter the day you became a PR and every trip outside Canada. The day you leave and the day you come back both count as days in Canada. Days in Canada before PR, as a temporary resident or protected person, count as half days, up to 365. Count only real status: not work or study permits from a refugee claim, and as a protected person only from the positive decision. Unsure about a period? Leave it out. IRCC suggests applying with more than 1,095 days.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/content/dam/ircc/documents/pdf/english/kits/forms/cit0407/01-05-2019/cit0407e.pdf",
+                  "title": "CIT 0407: Physical presence calculation (paper form)",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Paper application guide (CIT 0002)",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/who.html",
+                  "title": "Eligibility: physical presence",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "taxes",
+              "title": "Taxes filed for at least 3 of the 5 years, if you had to file",
+              "how": "Check your filed years in your CRA account. The application asks whether you had to file and whether you did.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Application questions (CIT 0002)",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/who.html",
+                  "title": "Eligibility: file taxes",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "prohibitions",
+              "title": "No prohibition applies to you",
+              "how": "Read the official page on situations that prevent citizenship (mostly criminal or security grounds). Time in prison, on parole or on probation does not count as days in Canada.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/who.html",
+                  "title": "Eligibility: prohibitions",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "language-level",
+              "title": "You speak and listen in English or French at CLB/NCLC level 4",
+              "how": "Needed if you are 18 to 54 on the day you sign. Pick the proof you will send in step 2.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/who.html",
+                  "title": "Eligibility: language skills",
+                  "checked": "2026-11-22"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "documents",
+          "title": "Gather documents",
+          "items": [
+            {
+              "id": "passport-pages",
+              "title": "Colour copies of your passport and travel document pages",
+              "how": "Every passport or travel document you held in the 5 years before you sign: the identity pages and any extension stamp pages.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Application questions (CIT 0002)",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how/adult-forms-documents.html",
+                  "title": "Adults: forms and documents",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "two-ids",
+              "title": "Copies of two pieces of personal ID",
+              "how": "Each shows your name, photo and date of birth (both sides if printed on both). If one is your PR card, the other must be issued by a federal, provincial or territorial government.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how/adult-forms-documents.html",
+                  "title": "Adults: forms and documents",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "language-proof",
+              "title": "One proof of language skills",
+              "how": "Send one of these:\n• a diploma or transcript from a program taught in English or French\n• an approved test result, such as CELPIP-General, CELPIP-General LS, IELTS General Training, PTE Core, TEF or TCF\n• a LINC or CLIC certificate\n• an approved provincial program certificate",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how/adult-forms-documents.html",
+                  "title": "Adults: forms and documents",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "police-certificate",
+              "title": "Police certificate from each country where you spent 183+ days in a row",
+              "how": "Needed for each country outside Canada where you were 183 days or more in a row in the last 4 years, since age 18. Time before you became a PR counts too. Not needed for your country of origin if you lived there right before you became a PR. A long trip through several countries, with no 183 days in a row in one of them, needs none: mark it not needed. It must be issued after your last stay there, or within 6 months of the day you sign. Ask early: it can take months.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Paper application guide (CIT 0002)",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how/adult-forms-documents.html",
+                  "title": "Adults: forms and documents",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "translations",
+              "title": "Certified translations",
+              "how": "For every document that is not in English or French, send the translation with the original. A certified translator stamps it. Any other translator must be fluent in both languages, must not be you or a close relative, and must add a sworn affidavit.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how/adult-forms-documents.html",
+                  "title": "Adults: forms and documents",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "name-change",
+              "title": "Name change documents",
+              "how": "Only if you legally changed your name. What to send depends on where and why it changed.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how/adult-forms-documents.html",
+                  "title": "Adults: forms and documents",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "history",
+              "title": "Your addresses and what you did, for the 5 years",
+              "how": "The application asks for every address inside and outside Canada, and all work and study (language classes too), in the 5 years before you sign. Write them down before you start.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Application questions (CIT 0002)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "photos",
+              "title": "Two identical citizenship photos",
+              "how": "Paper applications only: two printed colour photos that meet the citizenship photo specifications.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/citizenship-application-photograph-specifications.html",
+                  "title": "Citizenship photo specifications",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "checklist-cit0007",
+              "title": "Document checklist (CIT 0007)",
+              "how": "Paper applications only: fill it in and put it on top of your package.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0007.html",
+                  "title": "Document checklist (CIT 0007)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "answers",
+          "title": "Prepare your form answers",
+          "items": [
+            {
+              "id": "service-language",
+              "title": "Your service language and any accommodation",
+              "how": "The form asks which language IRCC should serve you in (English or French), and whether you need an accommodation, such as wheelchair access, a sign language interpreter or study materials in large print, audio or Braille.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Application questions (CIT 0002)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "personal-details",
+              "title": "Your UCI, names and marital status",
+              "how": "Have these ready before you start the form. Your UCI (client ID) is 8 or 10 digits: on your PR card it is next to the photo; on your Confirmation of PR it is at the top right. Type your name exactly as it is on your PR card or Confirmation of PR. List every other name you have used (birth name, name before marriage, nicknames).",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Application questions (CIT 0002)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "contact",
+              "title": "Your home address, phone and email",
+              "how": "The form asks for your home address in Canada (street words in full, such as Street or Avenue), a phone number with its country code, and an email address. IRCC sends its letters and emails there.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Application questions (CIT 0002)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "other-status",
+              "title": "Status you held in other countries",
+              "how": "The form asks whether you ever held citizenship, permanent residence or another immigration status (student, worker, refugee) in another country, such as your country of birth, and which status.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Application questions (CIT 0002)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "consents",
+              "title": "Your certificate type and two consents",
+              "how": "Pick a paper or an electronic citizenship certificate (an e-certificate needs an email address in the form). Then say yes or no to two consents: IRCC may give your name, address and language to your federal MP for a letter of congratulations, and may add you to the National Register of Electors (Elections Canada).",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Application questions (CIT 0002)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fee",
+          "title": "Pay the fee",
+          "items": [
+            {
+              "id": "pay-fee",
+              "title": "Pay $653 (adult fee, includes the $123 right of citizenship fee)",
+              "how": "Only you pay, and only when you are ready to submit. Pay on the official page (Pay your fees online, linked below). Check the amount on the fee list first: fees change.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://ircc.canada.ca/english/information/fees/fees.asp",
+                  "title": "IRCC fee list: citizenship",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://ircc.canada.ca/english/information/fees/pay.asp",
+                  "title": "Pay your fees online",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how.html",
+                  "title": "Apply for citizenship: adults",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "fee-receipt",
+              "title": "Save the fee receipt",
+              "how": "Upload the receipt in your online account (online) or print it and include it (paper).",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how.html",
+                  "title": "Apply for citizenship: adults",
+                  "checked": "2026-11-22"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "apply",
+          "title": "Fill in and submit",
+          "items": [
+            {
+              "id": "online-account",
+              "title": "Sign in to your IRCC citizenship account",
+              "how": "Only you sign in, on the official page linked below. Never share the password. Most people apply online. You must apply on paper if you count time outside Canada as a Crown servant, or if you want a representative to fill in and submit the application for you.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://citapply-citdemande.apps.cic.gc.ca/en/landing",
+                  "title": "Citizenship application: sign in",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how.html",
+                  "title": "Apply for citizenship: adults",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "account-calculator",
+              "title": "Use the physical presence calculator in your account",
+              "how": "Online applications must use the calculator inside the account. Copy each trip from the Days in Canada card.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how/physical-presence.html",
+                  "title": "Physical presence calculator",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "fill-form",
+              "title": "Fill in the online application",
+              "how": "Only you type passport, PR card and other ID numbers into the official form. Upload the documents from step 2.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how.html",
+                  "title": "Apply for citizenship: adults",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "fill-paper-form",
+              "title": "Fill in the paper application (CIT 0002)",
+              "how": "Only you type passport, PR card and other ID numbers into the form.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Paper application guide (CIT 0002)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "presence-printout",
+              "title": "Print your physical presence calculation",
+              "how": "Include the printout of the online physical presence calculator, or form CIT 0407 if you cannot use it. Its application date must be the day you sign.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Paper application guide (CIT 0002)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "representative",
+              "title": "Use of a Representative form (IMM 5476)",
+              "how": "Only if a person, firm or organization acts for you. Send it with your application. Online, a representative may help, but you fill in and submit the application yourself; if they are to submit it for you, apply on paper.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Paper application guide (CIT 0002)",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how.html",
+                  "title": "Apply for citizenship: adults",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "sign",
+              "title": "Sign and date the application yourself",
+              "how": "The date you sign sets your 5-year window. Sign only on or after your earliest sign day from the Days in Canada card. On paper, sign by hand. The form also asks the city you apply from.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Paper application guide (CIT 0002)",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how.html",
+                  "title": "Apply for citizenship: adults",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/who.html",
+                  "title": "Eligibility: physical presence",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "submit",
+              "title": "Submit the application",
+              "how": "Only you submit. Save the confirmation it shows.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how.html",
+                  "title": "Apply for citizenship: adults",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "mail",
+              "title": "Mail the application",
+              "how": "Only you send it, to the address in the paper guide. IRCC must receive it within 90 days of the day you sign, or it comes back.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html",
+                  "title": "Paper application guide (CIT 0002)",
+                  "checked": "2026-11-22"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "after",
+          "title": "After you apply",
+          "items": [
+            {
+              "id": "aor",
+              "title": "Wait for the acknowledgement of receipt (AOR)",
+              "how": "First you get a confirmation email: it is not the AOR. IRCC then checks that your application is complete and sends the AOR, with your application number and UCI. Watch your email and spam folder for mail from an address ending in @cic.gc.ca. If the application comes back incomplete: add what is missing, recalculate the physical presence, sign and date it again, and send it again. After the AOR, check your status online.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/after.html",
+                  "title": "After you apply",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "keep-updated",
+              "title": "While you wait: keep your PR status and tell IRCC about changes",
+              "how": "Until the oath, keep your PR status, read IRCC's letters and emails, and answer them in time (usually within 30 days). Tell IRCC right away if you move (mail forwarding is not enough), change your email or phone, plan to leave Canada for more than 2 weeks in a row, or are charged with a crime. You may travel, but you must be in Canada for the test, any interview and the ceremony.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/after.html",
+                  "title": "After you apply",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "fingerprints",
+              "title": "Give fingerprints, only if IRCC asks",
+              "how": "If IRCC asks, pay for electronic fingerprints at a local police service, the RCMP, or an RCMP-accredited company, and bring the request letter. Do not go to a Service Canada Centre: those fingerprints are not accepted.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/after.html",
+                  "title": "After you apply",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "study",
+              "title": "Study with Discover Canada",
+              "how": "The test has 20 multiple-choice or true-or-false questions in 45 minutes; you pass with 15 of 20 right. The official study guide is Discover Canada.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/study.html",
+                  "title": "Study for the test",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "test-ready",
+              "title": "Get your computer ready for the test",
+              "how": "Use a computer or tablet with a webcam, in Chrome or Safari, not a phone. Turn the VPN off and close other tabs and apps. Pick a bright room with no personal papers in view. Have your PR card (even expired) or a valid photo ID, your application number and your UCI. You sign in, then email yourself the test link: it lasts 15 minutes.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/online.html",
+                  "title": "Take the online test",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "test",
+              "title": "Take the citizenship test",
+              "how": "Needed if you are 18 to 54 on the day you sign. You get 30 days from the start date in the invitation to take it online (webcam on), and three chances to pass. Enter that date to see your deadline. The timer cannot stop. At the end, print or email the result page: you cannot open it again.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/how-it-works.html",
+                  "title": "How the citizenship test works",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/online.html",
+                  "title": "Take the online test",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/results.html",
+                  "title": "Test results and next steps",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/study.html",
+                  "title": "Study for the test",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "events",
+              "title": "Go to any interview, hearing or re-test you are invited to",
+              "how": "IRCC may invite you to one after the test. IRCC also picks some applications at random for a closer review with an interview. If you miss a required event, IRCC can close your application.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/after.html",
+                  "title": "After you apply",
+                  "checked": "2026-11-22"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/how.html",
+                  "title": "Apply for citizenship: adults",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "ceremony-bring",
+              "title": "Get ready for the ceremony",
+              "how": "Bring your ceremony invitation, your PR card (even if it has expired) or your Confirmation of Permanent Residence, and 2 pieces of ID. At least 1 ID must have both your photo and your signature. A virtual ceremony also needs scissors to cut up your PR card. Keep your Confirmation of PR: you may need it later for benefits.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/become-canadian-citizen/citizenship-ceremony/bring.html",
+                  "title": "What to bring to the ceremony",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "oath",
+              "title": "Attend the ceremony and take the oath",
+              "how": "After you are approved you get an invitation. Bring what it lists.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/adult-minor/after.html",
+                  "title": "After you apply",
+                  "checked": "2026-11-22"
+                }
+              ]
+            },
+            {
+              "id": "certificate-passport",
+              "title": "Check your certificate, then apply for a passport",
+              "how": "Check that the details on the front and back of your citizenship certificate are right, and do not laminate it. Your PR card is collected or destroyed at the ceremony, so you need a Canadian passport to travel and come back. You can apply for one only after you get the certificate.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/become-canadian-citizen/citizenship-ceremony/after.html",
+                  "title": "After the citizenship ceremony",
+                  "checked": "2026-11-22"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ca-passport-adult",
+      "title": "First Canadian passport (adult)",
+      "summary": "First Canadian passport (adult)",
+      "steps": [
+        {
+          "id": "eligibility",
+          "title": "Check you can apply",
+          "items": [
+            {
+              "id": "confirm-new-application",
+              "title": "Use the new adult passport application, not a renewal",
+              "how": "A passport is only for Canadian citizens. This is your first one, so apply as a new adult applicant.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport.html",
+                  "title": "Apply for a new adult passport in Canada",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "citizenship-proof",
+              "title": "Get your citizenship certificate ready",
+              "how": "Use your citizenship certificate as proof of citizenship. Send the original paper certificate, not a photocopy.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+                  "title": "What you need to apply for a passport",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "print-e-certificate",
+              "title": "Print your e-certificate",
+              "how": "Applies: you chose an e-certificate. Print both pages on letter-size paper in portrait. Attach the printout to your application. Do not photocopy or laminate it.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid/e-certificate.html",
+                  "title": "Learn more about the electronic citizenship certificate",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prepare",
+          "title": "Prepare your documents",
+          "items": [
+            {
+              "id": "identity-document",
+              "title": "Get a document that proves your identity",
+              "how": "Use the original or a photocopy. Copy both sides. Ask your guarantor to sign and date the copy.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+                  "title": "What you need to apply for a passport",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "passport-photos",
+              "title": "Get 2 identical passport photos",
+              "how": "Go to a commercial photographer or studio. The photos must be no more than 6 months old when you submit. The photographer writes the studio name, address and date on one photo.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+                  "title": "What you need to apply for a passport",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/photos.html",
+                  "title": "Passport photos",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "guarantor",
+              "title": "Ask a guarantor to sign your form, a photo and your ID copies",
+              "how": "Pick someone who has known you for 2 years, is a Canadian citizen and is 18 or older. They need a 5- or 10-year passport that is valid or expired less than 1 year.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+                  "title": "What you need to apply for a passport",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "references",
+              "title": "Choose 2 references and ask their permission",
+              "how": "Each must be 18 or older and have known you for 2 years. Do not pick your guarantor or a family member.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/required-documents-photos.html",
+                  "title": "What you need to apply for a passport",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "fill-form",
+              "title": "Fill out form PPTC 153 on a computer",
+              "how": "Download the form and open it in Adobe Reader, not on a phone. Choose 5 or 10 years in section 6. Add your email address.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/get-application-form.html",
+                  "title": "Get the application form",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "sign-form",
+              "title": "Sign your application form",
+              "how": "Read the instructions at the end of the form. Sign where the form asks before you submit it.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/get-application-form.html",
+                  "title": "Get the application form",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "submit",
+          "title": "Pay and submit",
+          "items": [
+            {
+              "id": "choose-service",
+              "title": "Choose your service speed and how to apply",
+              "how": "Regular service is in person, by mail or online. Express and urgent service need an in-person visit. Do not book travel until you have the passport.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/apply-submit-fees.html",
+                  "title": "Submit your application and pay the fees",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/processing-times.html",
+                  "title": "Check our service standards: Canadian passports and other travel documents",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "pay-fee",
+              "title": "Pay the fee: $122.50 for 5 years or $163.50 for 10 years",
+              "how": "These are the fees in Canada since March 31, 2026. Fees adjust every year, so check them again. Pay by card, certified cheque or money order. Cash is not accepted.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/fees/fee-changes-passport.html",
+                  "title": "Passport and travel document fee changes",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/apply-submit-fees.html",
+                  "title": "Submit your application and pay the fees",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "submit-application",
+              "title": "Submit your application with all documents",
+              "how": "Book an appointment or walk in to a Service Canada Centre or passport office. You can also apply by mail with a traceable courier.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/apply-submit-fees.html",
+                  "title": "Submit your application and pay the fees",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "after",
+          "title": "After you apply",
+          "items": [
+            {
+              "id": "processing-time",
+              "title": "Expect 10 or 20 business days, plus mail",
+              "how": "It takes 10 business days at a passport office or a 10-day Service Canada Centre. It takes 20 at other locations, by mail or online.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/processing-times.html",
+                  "title": "Check our service standards: Canadian passports and other travel documents",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "track-and-receive",
+              "title": "Track your application and get your passport",
+              "how": "Check the status online. The passport comes by mail unless you paid for pickup. Original documents may arrive separately.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/new-adult-passport/get-passport.html",
+                  "title": "Getting your passport after you apply",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "check-and-sign",
+              "title": "Check your passport and sign page 3",
+              "how": "Check your personal information. Sign with a black or blue ballpoint pen. Contact the program at once if something is wrong.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/passport-tips.html",
+                  "title": "What to do after you get your passport and how to keep it safe",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ca-after-citizenship",
+      "title": "What to update after becoming a citizen",
+      "summary": "What to update after becoming a citizen",
+      "steps": [
+        {
+          "id": "certificate",
+          "title": "Protect your proof of citizenship",
+          "items": [
+            {
+              "id": "download-e-certificate",
+              "title": "Download your e-certificate",
+              "how": "Applies: you chose an e-certificate. IRCC emails instructions within 5 business days after it gets your signed oath form. Create an IRCC Portal account and download the PDF.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid/e-certificate.html",
+                  "title": "Learn more about the electronic citizenship certificate",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "keep-certificate-safe",
+              "title": "Store your citizenship certificate in a secure place",
+              "how": "Keep the paper or digital file somewhere safe. This protects you from loss and fraud.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid.html",
+                  "title": "Documents that prove your Canadian citizenship",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "do-not-laminate",
+              "title": "Do not laminate your certificate",
+              "how": "Keep it without a plastic coating. Laminating it can make it invalid.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid.html",
+                  "title": "Documents that prove your Canadian citizenship",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "records",
+          "title": "Update your records",
+          "items": [
+            {
+              "id": "update-sin-record",
+              "title": "Update your SIN record with your new status",
+              "how": "Apply to Service Canada online, by mail or in person. Do this because your immigration status changed.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/employment-social-development/services/sin/update.html",
+                  "title": "Update your Social Insurance Number record",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "sin-documents",
+              "title": "Prepare your certificate and a second ID for the SIN update",
+              "how": "Use your citizenship certificate as the main document. Add a secondary ID, such as a passport or an Ontario ID or driver's licence.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/employment-social-development/services/sin/update.html",
+                  "title": "Update your Social Insurance Number record",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "health-card",
+              "title": "Bring your certificate to your next health card renewal",
+              "how": "Applies: you renew your Ontario health card in person. Ontario asks for your latest citizenship document if your status changed. The page asks this at renewal. Bring your current health card too.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.ontario.ca/page/health-card-renewal",
+                  "title": "Health card renewal",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "vote",
+          "title": "Register to vote",
+          "items": [
+            {
+              "id": "register-voter",
+              "title": "Register to vote with Elections Canada",
+              "how": "Citizens aged 18 or older can vote in federal elections. Check your registration online and register at your current address.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.elections.ca/content.aspx?section=vot&dir=reg&document=index&lang=e",
+                  "title": "Voter Registration",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "tax-return-boxes",
+              "title": "Answer Yes to the Elections Canada questions on your tax return",
+              "how": "Do this every year. It keeps your voter registration up to date.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.elections.ca/content.aspx?section=vot&dir=reg&document=index&lang=e",
+                  "title": "Voter Registration",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "travel",
+          "title": "Travel as a citizen",
+          "items": [
+            {
+              "id": "apply-passport",
+              "title": "Apply for a Canadian passport before you travel abroad",
+              "how": "Your certificate is not a travel document. You need a valid passport to leave and return.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/valid.html",
+                  "title": "Documents that prove your Canadian citizenship",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "dual-citizen-travel",
+              "title": "Carry your Canadian passport when you fly to Canada",
+              "how": "Applies: you also hold another citizenship. Bring it even if you also travel on another passport. Without it you may not board. US dual citizens have other options.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/dual-canadian-citizens-visit-canada.html",
+                  "title": "Dual Canadian citizens need a valid Canadian passport",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "stop-using-pr-card",
+              "title": "Stop relying on your PR card",
+              "how": "You are no longer a permanent resident once you are a citizen. Use your Canadian passport to travel.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/status.html",
+                  "title": "Understand permanent resident status",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ca-pr-card-renewal",
+      "title": "Renew a permanent resident card (adult)",
+      "summary": "Renew a permanent resident card (adult)",
+      "steps": [
+        {
+          "id": "need",
+          "title": "Check you need a new card",
+          "items": [
+            {
+              "id": "citizens-do-not-need",
+              "title": "Do not apply if you are already a citizen",
+              "how": "Citizens do not get PR cards. If you became a citizen, use a Canadian passport instead.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5445-applying-permanent-resident-card-card-first-application-replacement-renewal-change-gender-identifier.html",
+                  "title": "Guide 5445 - Applying for a permanent resident card (PR card)",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/eligibility.html",
+                  "title": "Get a permanent resident card: Who can apply",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "travel-while-citizenship-pending",
+              "title": "Keep a valid PR card if you travel while citizenship is pending",
+              "how": "Applies: you are waiting for citizenship. You can leave Canada after IRCC gets your citizenship application. Take your PR card and make sure it will not expire while you are away.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=911",
+                  "title": "Can I leave Canada after I mail my citizenship application?",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "renewal-window",
+              "title": "Renew if your card expires within 9 months or has expired",
+              "how": "You keep PR status when the card expires. You still need a valid card to return by plane, train, bus or boat.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+                  "title": "Get, renew or replace a permanent resident card",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/status.html",
+                  "title": "Understand permanent resident status",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "eligibility",
+          "title": "Check you can apply",
+          "items": [
+            {
+              "id": "residency",
+              "title": "Check you were in Canada 730 days in the last 5 years",
+              "how": "Count your days in Canada. Some time outside Canada may count.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/status.html",
+                  "title": "Understand permanent resident status",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "be-in-canada",
+              "title": "Apply only while you are in Canada",
+              "how": "IRCC mails cards only to Canadian addresses. Outside Canada without a card, apply for a travel document (PRTD).",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/eligibility.html",
+                  "title": "Get a permanent resident card: Who can apply",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prepare",
+          "title": "Prepare your documents",
+          "items": [
+            {
+              "id": "photo",
+              "title": "Get a PR card photo from a commercial photographer",
+              "how": "Upload 1 digital photo in the portal. It must be taken no more than 12 months before you apply. Passport photo rules differ, so ask for PR card specifications.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/photos.html",
+                  "title": "Permanent resident photos",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "documents",
+              "title": "Gather your passport, current card and residency proof",
+              "how": "Use document checklist IMM 5644. Include a copy of your current card and of your passport or travel document.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5445-applying-permanent-resident-card-card-first-application-replacement-renewal-change-gender-identifier.html",
+                  "title": "Guide 5445 - Applying for a permanent resident card (PR card)",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "submit",
+          "title": "Pay and submit",
+          "items": [
+            {
+              "id": "fill-application",
+              "title": "Fill out application IMM 5444 in the PR Portal",
+              "how": "Sign in to the Permanent Residence Portal and start the PR card application. Upload the completed checklist and documents.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+                  "title": "Get, renew or replace a permanent resident card",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "pay-fee",
+              "title": "Pay the $50 fee online and upload the receipt",
+              "how": "Pay IRCC online, not in the portal. Then upload the receipt to the portal.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://ircc.canada.ca/english/information/fees/fees.asp",
+                  "title": "Fee list",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+                  "title": "Get, renew or replace a permanent resident card",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "sign-and-submit",
+              "title": "Sign electronically and submit",
+              "how": "Type your full name exactly as on your passport. Attach all documents and the fee receipt.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+                  "title": "Get, renew or replace a permanent resident card",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "urgent",
+              "title": "Ask for urgent processing only if you qualify",
+              "how": "Applies: you must travel soon. The minimum time is 3 weeks. IRCC does not guarantee the card will arrive in time.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+                  "title": "Get, renew or replace a permanent resident card",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "after",
+          "title": "After you apply",
+          "items": [
+            {
+              "id": "processing-time",
+              "title": "Check the current processing time and track your file",
+              "how": "Processing times change, so look them up on the day. Track your status after you get the acknowledgement.",
+              "owner_only": false,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card.html",
+                  "title": "Get a permanent resident card",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/after-next-steps.html",
+                  "title": "Getting your PR card after you apply",
+                  "checked": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "id": "receive-card",
+              "title": "Receive your card and destroy the old one",
+              "how": "IRCC usually mails it. You may have to pick it up with your passport and originals within 180 days. Check the new card for mistakes.",
+              "owner_only": true,
+              "sources": [
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/after-next-steps.html",
+                  "title": "Getting your PR card after you apply",
+                  "checked": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "command": "bin/loonleaf list",
+      "name": "list",
+      "runs": "agent",
+      "what": "Show every process and what is next"
+    },
+    {
+      "command": "bin/loonleaf steps",
+      "name": "steps",
+      "runs": "agent",
+      "what": "Show the public checklist of a process"
+    },
+    {
+      "command": "bin/loonleaf show",
+      "name": "show",
+      "runs": "agent",
+      "what": "Show your progress, with private values hidden"
+    },
+    {
+      "command": "bin/loonleaf mark",
+      "name": "mark",
+      "runs": "agent",
+      "what": "Mark a step done, to do or not needed"
+    },
+    {
+      "command": "bin/loonleaf presence",
+      "name": "presence",
+      "runs": "agent",
+      "what": "Say if you have enough days in Canada"
+    },
+    {
+      "command": "bin/loonleaf files",
+      "name": "files",
+      "runs": "agent",
+      "what": "Count the sealed documents of a process"
+    },
+    {
+      "command": "bin/loonleaf sources",
+      "name": "sources",
+      "runs": "agent",
+      "what": "Re-read the official pages"
+    },
+    {
+      "command": "bin/loonleaf doctor",
+      "name": "doctor",
+      "runs": "agent",
+      "what": "Check that private files are sealed"
+    },
+    {
+      "command": "bin/loonleaf citizenship",
+      "name": "citizenship",
+      "runs": "agent",
+      "what": "Guide and check the citizenship application"
+    },
+    {
+      "command": "bin/loonleaf config",
+      "name": "config",
+      "runs": "agent",
+      "what": "Show or change a setting"
+    },
+    {
+      "command": "bin/loonleaf actions",
+      "name": "actions",
+      "runs": "agent",
+      "what": "List every action"
+    },
+    {
+      "command": "bin/loonleaf set",
+      "name": "set",
+      "runs": "terminal",
+      "what": "Enter a private date"
+    },
+    {
+      "command": "bin/loonleaf trip",
+      "name": "trip",
+      "runs": "terminal",
+      "what": "Add a trip outside Canada"
+    },
+    {
+      "command": "bin/loonleaf untrip",
+      "name": "untrip",
+      "runs": "terminal",
+      "what": "Remove a trip"
+    },
+    {
+      "command": "bin/loonleaf temp",
+      "name": "temp",
+      "runs": "terminal",
+      "what": "Add time in Canada before permanent residence"
+    },
+    {
+      "command": "bin/loonleaf untemp",
+      "name": "untemp",
+      "runs": "terminal",
+      "what": "Remove time before permanent residence"
+    },
+    {
+      "command": "bin/loonleaf attach",
+      "name": "attach",
+      "runs": "terminal",
+      "what": "Seal a document"
+    },
+    {
+      "command": "bin/loonleaf export-file",
+      "name": "export-file",
+      "runs": "terminal",
+      "what": "Get a sealed document back"
+    },
+    {
+      "command": "bin/loonleaf adopt",
+      "name": "adopt",
+      "runs": "terminal",
+      "what": "Copy your sealed files into this app's own folder"
+    }
+  ]
+}

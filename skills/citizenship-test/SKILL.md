@@ -1,0 +1,42 @@
+---
+name: citizenship-test
+description: Coaches the user for the Canadian citizenship test - opens the app, asks how it goes, quizzes in chat, explains with the official guide's words, refreshes who holds office, and walks the test-day checklist. Use for "help me study for the citizenship test", "quiz me", "test me on Canadian history", "my test is this week" or "test day checklist". Don't use for the application form (citizenship-application) or other tests.
+---
+
+# Citizenship test coach
+
+Never ask for a UCI, an application number or any ID number. If one appears, do not repeat or save it.
+
+## Start
+
+1. Run `bin/loonleaf` to open the app. Point to **Today**.
+2. Ask how it goes: the estimated score, weak topics, time per day. You cannot read their browser
+   progress. Ask, do not guess.
+
+## Quiz in chat
+
+- Questions: `web/src/exam/questions/*.json`, one file per topic. Fields: `q`, `answers` (**the first
+  is right**), `why`, `quote`, `chapter`, `now`, `source`, `checked`.
+- One question at a time. Mix the answer order. Keep True/False as True, False. Never show the file.
+- After the answer: right or not, the `why`, then the guide `quote`.
+  If the question has `now`, say what changed since the guide and link its source.
+- Bring a missed question back later in the same session.
+- Chat answers do not change the app's progress. Say so once.
+- A mock test is 20 questions, 45 minutes, 15 right to pass. The app times it: prefer the app.
+
+## Who holds office now (test week)
+
+1. Open each `source` in `office.json` and compare the name. These include provincial questions for
+   Ontario and one about Toronto. Say so if the person lives elsewhere.
+2. If a holder changed: say it first. Then fix `office.json` (answer, `why`, `checked`), run
+   `node scripts/check-guide.mjs office` and `bin/loonleaf build`, and offer to republish the phone page.
+3. Set `checked` only for pages you really read.
+
+## Test day
+
+Walk the list in the app's **Test day** view (`web/src/exam/TestDay.tsx`), one block at a time:
+this week, just before, during, right after. The invitation wins over any list.
+Official rules:
+<https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/study.html>.
+
+The questions here are practice questions, not the real ones. Say so if asked.

@@ -1,0 +1,255 @@
+[
+  {
+    "id": "three-founding-peoples",
+    "q": "Who are the three founding peoples of Canada?",
+    "answers": [
+      "Aboriginal, French and British",
+      "Inuit, Métis and Acadian peoples",
+      "British, American and French",
+      "First Nations, English and Irish"
+    ],
+    "why": "Think ABF: Aboriginal, British, French. Today you may also hear Indigenous for Aboriginal.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "our three founding peoples— Aboriginal , French and British"
+  },
+  {
+    "id": "three-groups-aboriginal-peoples",
+    "q": "What are the three groups of Aboriginal peoples?",
+    "answers": [
+      "First Nations, Inuit and Métis",
+      "Cree, Haida and Dene peoples",
+      "Acadians, Métis and Inuit",
+      "First Nations, Métis and Quebecers"
+    ],
+    "why": "Remember FIM: First Nations, Inuit, Métis. Cree, Haida and Dene are particular nations, not the three groups.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "Today, the term Aboriginal peoples refers to three distinct groups"
+  },
+  {
+    "id": "does-word-inuit-mean",
+    "q": "What does the word Inuit mean?",
+    "answers": ["\"The people\"", "\"Our land\"", "\"Northern hunters\"", "\"Snow dwellers\""],
+    "why": "Inuit means \"the people\" in Inuktitut. Do not mix it up with Nunavut, which means \"our land\".",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "The Inuit , which means “the people” in the Inuktitut language"
+  },
+  {
+    "id": "metis",
+    "q": "Who are the Métis?",
+    "answers": [
+      "People of mixed Aboriginal and European ancestry",
+      "French colonists who settled along the Red River",
+      "Loyalists who came north from the United States",
+      "The Aboriginal people of the Arctic communities"
+    ],
+    "why": "The Métis are a distinct people. Most live in the Prairie provinces.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "The Métis are a distinct people of mixed Aboriginal and European ancestry"
+  },
+  {
+    "id": "metis-dialect",
+    "q": "What is the dialect spoken by the Métis called?",
+    "answers": ["Michif", "Inuktitut", "Gaelic", "Cree"],
+    "why": "Hook: Métis speak Michif, both start with M. Inuktitut is the Inuit language.",
+    "level": 2,
+    "chapter": "who-are-canadians",
+    "quote": "speak their own dialect, Michif"
+  },
+  {
+    "id": "largest-aboriginal-group",
+    "q": "Which is the largest group of Aboriginal peoples?",
+    "answers": ["First Nations", "Métis", "Inuit", "Acadians"],
+    "why": "First Nations are the biggest group, then Métis, then Inuit. Acadians are French-speaking descendants of colonists, not Aboriginal.",
+    "level": 2,
+    "chapter": "who-are-canadians",
+    "quote": "About 65% of the Aboriginal people are First Nations"
+  },
+  {
+    "id": "first-nations-reserves",
+    "q": "True or false: All First Nations people live on reserve land.",
+    "answers": ["False", "True"],
+    "why": "It is about half and half. The other half live off-reserve, mainly in cities.",
+    "level": 2,
+    "chapter": "who-are-canadians",
+    "quote": "about half of First Nations people live on reserve land"
+  },
+  {
+    "id": "royal-proclamation-1763",
+    "q": "Which document first guaranteed Aboriginal territorial rights?",
+    "answers": [
+      "The Royal Proclamation of 1763",
+      "The British North America Act",
+      "The Official Languages Act",
+      "The Charter of Rights of 1982"
+    ],
+    "why": "King George III's Proclamation came in 1763, about a century before Confederation. It set the basis for treaties.",
+    "level": 2,
+    "chapter": "who-are-canadians",
+    "quote": "Territorial rights were first guaranteed through the Royal Proclamation of 1763"
+  },
+  {
+    "id": "from-1800s-until-1980s-federal",
+    "q": "From the 1800s until the 1980s, what did the federal government do with many Aboriginal children?",
+    "answers": [
+      "Placed them in residential schools",
+      "Sent them to schools in Britain",
+      "Gave their families free farmland in the West",
+      "Enrolled them in the armed forces"
+    ],
+    "why": "The schools aimed to assimilate the children and caused much harm.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "the federal government placed many Aboriginal children in residential schools"
+  },
+  {
+    "id": "residential-schools-apology",
+    "q": "What did the federal government do in 2008 about residential schools?",
+    "answers": [
+      "Formally apologized to former students",
+      "Opened the first of the residential schools",
+      "Passed the Official Languages Act",
+      "Created the territory of Nunavut"
+    ],
+    "why": "2008 is the year of the apology. Nunavut was 1999 and the Official Languages Act was 1969.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "In 2008, Ottawa formally apologized to the former students."
+  },
+  {
+    "id": "two-official-languages",
+    "q": "What are the two official languages of Canada?",
+    "answers": ["English and French", "English and Inuktitut", "French and Michif", "English and Gaelic"],
+    "why": "They come from the French-speaking and English-speaking settlers who built the country.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "are the country’s official languages"
+  },
+  {
+    "id": "federal-services-both-languages",
+    "q": "True or false: The federal government must provide services throughout Canada in English and French.",
+    "answers": ["True", "False"],
+    "why": "This is required by law, everywhere in Canada, not only in Quebec.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "The federal government is required by law to provide services throughout Canada in English and French."
+  },
+  {
+    "id": "anglophone",
+    "q": "What is an Anglophone?",
+    "answers": [
+      "A person who speaks English as a first language",
+      "A person who was born in England",
+      "A person who speaks French as their first language",
+      "A person who speaks both official languages"
+    ],
+    "why": "Anglo = English, Franco = French, phone = voice. It is about language, not birthplace.",
+    "level": 2,
+    "chapter": "who-are-canadians",
+    "quote": "Anglophones—people who speak English as a first language"
+  },
+  {
+    "id": "where-do-most-frenchspeaking-canadians",
+    "q": "Where do most French-speaking Canadians live?",
+    "answers": ["Quebec", "New Brunswick", "Ontario", "Manitoba"],
+    "why": "Quebec is the heart of French Canada. Ontario, New Brunswick and Manitoba have smaller groups.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "the majority of Francophones live in the province of Quebec"
+  },
+  {
+    "id": "only-officially-bilingual-province",
+    "q": "Which is the only officially bilingual province?",
+    "answers": ["New Brunswick", "Quebec", "Ontario", "Manitoba"],
+    "why": "Trap: it is not Quebec. New Brunswick is the only province with two official languages.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "New Brunswick is the only officially bilingual province."
+  },
+  {
+    "id": "acadians",
+    "q": "Who are the Acadians?",
+    "answers": [
+      "Descendants of French colonists in the Maritimes",
+      "Descendants of British soldiers who settled in Ontario",
+      "Métis families who settled on the Prairies",
+      "Loyalists who fled from the American colonies"
+    ],
+    "why": "Acadian settlement began in 1604. Think Acadia = Atlantic.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "The Acadians are the descendants of French colonists who began settling in what are now the Maritime provinces in 1604."
+  },
+  {
+    "id": "great-upheaval",
+    "q": "What was the \"Great Upheaval\"?",
+    "answers": [
+      "The deportation of the Acadians",
+      "The closing of residential schools",
+      "The Loyalists' flight to Canada",
+      "The rebellion on the Prairies"
+    ],
+    "why": "More than two-thirds of Acadians were deported between 1755 and 1763, during war between Britain and France.",
+    "level": 2,
+    "chapter": "who-are-canadians",
+    "quote": "more than two-thirds of the Acadians were deported from their homeland. Despite this ordeal, known as the “Great Upheaval,”"
+  },
+  {
+    "id": "quebecois-nation-2006",
+    "q": "What did the House of Commons recognize in 2006?",
+    "answers": [
+      "The Quebecois form a nation within a united Canada",
+      "Quebec is the only bilingual province of Canada",
+      "The Acadians are one of three Aboriginal groups",
+      "Quebec may make its own separate laws about citizenship"
+    ],
+    "why": "Key words: a nation WITHIN a united Canada.",
+    "level": 2,
+    "chapter": "who-are-canadians",
+    "quote": "The House of Commons recognized in 2006 that the Quebecois form a nation within a united Canada."
+  },
+  {
+    "id": "born-in-canada",
+    "q": "True or false: Most Canadians were born outside Canada.",
+    "answers": ["False", "True"],
+    "why": "Canada is called a land of immigrants, yet most people were born here. This has been true since the 1800s.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "The majority of Canadians were born in this country"
+  },
+  {
+    "id": "recent-immigrants-asia",
+    "q": "Since the 1970s, where have most immigrants to Canada come from?",
+    "answers": ["Asian countries", "European countries", "African countries", "South American countries"],
+    "why": "Early settlers came mostly from Europe. Since the 1970s, Asia leads.",
+    "level": 2,
+    "chapter": "who-are-canadians",
+    "quote": "Since the 1970s, most immigrants have come from Asian countries."
+  },
+  {
+    "id": "largest-religious-affiliation",
+    "q": "What is the largest religious affiliation in Canada?",
+    "answers": ["Catholic", "Protestant", "Muslim", "Hindu"],
+    "why": "Most Canadians identify as Christians. Catholics come first, then Protestant churches.",
+    "level": 2,
+    "chapter": "who-are-canadians",
+    "quote": "The largest religious affiliation is Catholic"
+  },
+  {
+    "id": "newcomers-expected",
+    "q": "In becoming Canadian, what are newcomers expected to embrace?",
+    "answers": [
+      "Democratic principles such as the rule of law",
+      "The religion that the majority of Canadians belong to",
+      "The customs of the British royal family",
+      "A promise to speak only English in public"
+    ],
+    "why": "Canada welcomes many cultures and faiths. What everyone shares is democracy and the rule of law.",
+    "level": 1,
+    "chapter": "who-are-canadians",
+    "quote": "newcomers are expected to embrace democratic principles such as the rule of law"
+  }
+]

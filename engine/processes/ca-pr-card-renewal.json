@@ -1,0 +1,272 @@
+{
+ "id": "ca-pr-card-renewal",
+ "title": "Renew a permanent resident card (adult)",
+ "aliases": [
+  "pr card",
+  "permanent resident card"
+ ],
+ "checked": "2026-12-29",
+ "steps": [
+  {
+   "id": "need",
+   "title": "Check you need a new card",
+   "items": [
+    {
+     "id": "citizens-do-not-need",
+     "title": "Do not apply if you are already a citizen",
+     "how": "Citizens do not get PR cards. If you became a citizen, use a Canadian passport instead.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5445-applying-permanent-resident-card-card-first-application-replacement-renewal-change-gender-identifier.html",
+       "title": "Guide 5445 - Applying for a permanent resident card (PR card)",
+       "quote": "We will not issue PR cards to Canadian citizens."
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/eligibility.html",
+       "title": "Get a permanent resident card: Who can apply",
+       "quote": "not have lost your PR status by, for example"
+      }
+     ]
+    },
+    {
+     "id": "travel-while-citizenship-pending",
+     "title": "Keep a valid PR card if you travel while citizenship is pending",
+     "how": "You can leave Canada after IRCC gets your citizenship application. Take your PR card and make sure it will not expire while you are away.",
+     "owner_only": false,
+     "if": "you are waiting for citizenship",
+     "sources": [
+      {
+       "url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=911",
+       "title": "Can I leave Canada after I mail my citizenship application?",
+       "quote": "bring your PR card with you when you leave Canada so you can return easily"
+      },
+      {
+       "url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=911",
+       "title": "Can I leave Canada after I mail my citizenship application?",
+       "quote": "Make sure your PR card won't expire while you are outside Canada"
+      }
+     ]
+    },
+    {
+     "id": "renewal-window",
+     "title": "Renew if your card expires within 9 months or has expired",
+     "how": "You keep PR status when the card expires. You still need a valid card to return by plane, train, bus or boat.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+       "title": "Get, renew or replace a permanent resident card",
+       "quote": "if it will expire in less than 9 months or"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/status.html",
+       "title": "Understand permanent resident status",
+       "quote": "You won’t lose your PR status when your PR card expires."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "eligibility",
+   "title": "Check you can apply",
+   "items": [
+    {
+     "id": "residency",
+     "title": "Check you were in Canada 730 days in the last 5 years",
+     "how": "Count your days in Canada. Some time outside Canada may count.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/status.html",
+       "title": "Understand permanent resident status",
+       "quote": "you must have been in Canada for at least 730 days during the last five years."
+      }
+     ]
+    },
+    {
+     "id": "be-in-canada",
+     "title": "Apply only while you are in Canada",
+     "how": "IRCC mails cards only to Canadian addresses. Outside Canada without a card, apply for a travel document (PRTD).",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/eligibility.html",
+       "title": "Get a permanent resident card: Who can apply",
+       "quote": "be in Canada (because we don’t mail PR cards outside Canada)"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/eligibility.html",
+       "title": "Get a permanent resident card: Who can apply",
+       "quote": "If you don’t have a valid PR card, you must apply for a permanent resident (PR) travel document"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prepare",
+   "title": "Prepare your documents",
+   "items": [
+    {
+     "id": "photo",
+     "title": "Get a PR card photo from a commercial photographer",
+     "how": "Upload 1 digital photo in the portal. It must be taken no more than 12 months before you apply. Passport photo rules differ, so ask for PR card specifications.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/photos.html",
+       "title": "Permanent resident photos",
+       "quote": "You’ll need to submit 1 digital photo with your application in the Permanent Residence Portal."
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/photos.html",
+       "title": "Permanent resident photos",
+       "quote": "Go to a commercial photographer or studio to have your photo taken."
+      }
+     ]
+    },
+    {
+     "id": "documents",
+     "title": "Gather your passport, current card and residency proof",
+     "how": "Use document checklist IMM 5644. Include a copy of your current card and of your passport or travel document.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5445-applying-permanent-resident-card-card-first-application-replacement-renewal-change-gender-identifier.html",
+       "title": "Guide 5445 - Applying for a permanent resident card (PR card)",
+       "quote": "Use the Document Checklist [IMM 5644]"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5445-applying-permanent-resident-card-card-first-application-replacement-renewal-change-gender-identifier.html",
+       "title": "Guide 5445 - Applying for a permanent resident card (PR card)",
+       "quote": "If you are applying to renew your present card, include a copy of it with your application."
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5445-applying-permanent-resident-card-card-first-application-replacement-renewal-change-gender-identifier.html",
+       "title": "Guide 5445 - Applying for a permanent resident card (PR card)",
+       "quote": "your valid passport or travel document or"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "submit",
+   "title": "Pay and submit",
+   "items": [
+    {
+     "id": "fill-application",
+     "title": "Fill out application IMM 5444 in the PR Portal",
+     "how": "Sign in to the Permanent Residence Portal and start the PR card application. Upload the completed checklist and documents.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+       "title": "Get, renew or replace a permanent resident card",
+       "quote": "In the portal, begin your application by filling out the application for a permanent resident card"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+       "title": "Get, renew or replace a permanent resident card",
+       "quote": "Complete the Document checklist (IMM 5644) , and upload it to the portal."
+      }
+     ]
+    },
+    {
+     "id": "pay-fee",
+     "title": "Pay the $50 fee online and upload the receipt",
+     "how": "Pay IRCC online, not in the portal. Then upload the receipt to the portal.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://ircc.canada.ca/english/information/fees/fees.asp",
+       "title": "Fee list",
+       "quote": "Permanent resident card 50.00"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+       "title": "Get, renew or replace a permanent resident card",
+       "quote": "Fees are not paid through the Permanent Residence Portal."
+      }
+     ]
+    },
+    {
+     "id": "sign-and-submit",
+     "title": "Sign electronically and submit",
+     "how": "Type your full name exactly as on your passport. Attach all documents and the fee receipt.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+       "title": "Get, renew or replace a permanent resident card",
+       "quote": "sign your application and all forms electronically"
+      }
+     ]
+    },
+    {
+     "id": "urgent",
+     "title": "Ask for urgent processing only if you qualify",
+     "how": "The minimum time is 3 weeks. IRCC does not guarantee the card will arrive in time.",
+     "owner_only": true,
+     "if": "you must travel soon",
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+       "title": "Get, renew or replace a permanent resident card",
+       "quote": "Urgent processing is available in some circumstances. However, the minimum processing time is 3 weeks."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "after",
+   "title": "After you apply",
+   "items": [
+    {
+     "id": "processing-time",
+     "title": "Check the current processing time and track your file",
+     "how": "Processing times change, so look them up on the day. Track your status after you get the acknowledgement.",
+     "owner_only": false,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card.html",
+       "title": "Get a permanent resident card",
+       "quote": "Processing times will vary based on"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/after-next-steps.html",
+       "title": "Getting your PR card after you apply",
+       "quote": "You can then track the status"
+      }
+     ]
+    },
+    {
+     "id": "receive-card",
+     "title": "Receive your card and destroy the old one",
+     "how": "IRCC usually mails it. You may have to pick it up with your passport and originals within 180 days. Check the new card for mistakes.",
+     "owner_only": true,
+     "sources": [
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/after-next-steps.html",
+       "title": "Getting your PR card after you apply",
+       "quote": "If we approve your application, we’ll usually mail you your PR card."
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/after-next-steps.html",
+       "title": "Getting your PR card after you apply",
+       "quote": "If you don’t pick up your card within 180 days, we’ll destroy it"
+      },
+      {
+       "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/after-next-steps.html",
+       "title": "Getting your PR card after you apply",
+       "quote": "destroy your old card if you had one"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+# Vision
+
+Keep this to one screen. A change is accepted or rejected by reading only this page.
+
+## Problem
+
+People applying for Canadian citizenship must pass a test and track sensitive dates and documents.
+The practice tools below do not keep that paperwork sealed on your own computer.
+
+## User
+
+The owner first. Then newcomers to Canada who study for the citizenship test.
+
+## Success
+
+- **Metric**: the learner passes the real test on the first try.
+- **Target**: yes, for each learner who was "ready" in the app (all three checks done).
+- **Measured by**: the official result page, reported by the learner. loonleaf collects nothing.
+  The early signal is in the app: 18 or more of 20 in 3 mock tests in a row.
+
+## Non-goals
+
+- Legal advice.
+- Filling or sending government forms alone. The person types ID numbers, pays, signs and submits.
+- Storing tracker data online.
+
+## Kill criteria
+
+No telemetry exists, so we ask people. Review on each date.
+
+- **2027-03-31**: stop if `node scripts/check-guide.mjs` or `bin/loonleaf sources --live` has
+  reported changed facts for more than 30 days with no fix.
+- **2027-06-30**: archive if nobody finished a mock test in the last 60 days.
+- **2027-12-31**: drop newcomer features if no newcomer besides the owner has used it.
+- **Any time**: remove the score estimate if a "ready" learner fails the real test.
+
+## Prior art
+
+Pages opened on 2026-12-29.
+
+| Tool | Overlap | Verdict |
+|---|---|---|
+| [IRCC study page](https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/study.html) | official guide, test rules | use as the source of truth |
+| [Discover Canada study questions](https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/study-questions.html) | 31 static sample questions, 3 with choices | link it; too few to train with |
+| [apnatoronto practice test](https://www.apnatoronto.com/canadian-citizenship-test/) | question sets and mock tests | good for extra practice |
+| [Citizenship Counts quiz](https://citizenshipcounts.ca/quiz) | timed and random quizzes, study guide, IRCC funded | good for extra practice |
+
+Not checked: V-Test and passthecanadiantest. No page of theirs was found or opened.
+
+Build the rest: spaced review, a day plan, a quote for each guide question, one offline file, and
+a sealed tracker.
