@@ -212,8 +212,7 @@ function Move({ progress, day, load }: { progress: Progress; day: string; load: 
           Add a progress file
           <input
             id="progress-file"
-            type="file"
-            accept=".json,application/json"
+            type="file" // no `accept`: Android greys out a .json file that an app saved with another type
             onChange={(e) => {
               void open(e.target.files?.[0]);
               e.target.value = "";

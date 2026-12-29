@@ -31,7 +31,10 @@ const b = await browser();
 const ctx = await b.newContext();
 const p = await ctx.newPage();
 p.setDefaultTimeout(8000);
-const tap = (name) => p.getByRole("button", { name, exact: true }).first().click();
+const tap = (name) => {
+  const by = { name, exact: true };
+  return p.getByRole("button", by).or(p.getByRole("link", by)).first().click();
+};
 const kept = () =>
   p.evaluate(async () => ({
     local: Object.keys(localStorage).sort(),
