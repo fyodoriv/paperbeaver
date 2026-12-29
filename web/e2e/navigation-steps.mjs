@@ -1,0 +1,224 @@
+// The steps of navigation.mjs, for any browser context (also a real Android phone: android.mjs).
+const VIEWS = {
+  Today: ["today", /test|day|dates/i],
+  Practice: ["practice", /Practice a topic/],
+  "Test day": ["test-day", /Test day/],
+  Paperwork: ["paperwork", /Paperwork, step by step/],
+};
+const PASSPORT = "paperwork/ca-passport-adult";
+
+export async function checkNavigation(ctx, url, { desktop, pressBack }) {
+  const problems = [];
+  let checks = 0;
+  let part = "";
+  let p;
+  const check = (ok, text) => {
+    checks++;
+    if (!ok) problems.push(`${part}: ${text}`);
+  };
+  const fresh = async (hash = "") => {
+    await p?.close();
+    p = await ctx.newPage();
+    p.setDefaultTimeout(6000);
+    p.on("pageerror", (e) => problems.push(`${part}: page error: ${e.message}`));
+    await p.goto(url);
+    await p.evaluate(() => localStorage.clear());
+    // A blank page between: a new hash alone would not load the page again.
+    await p.goto("about:blank");
+    await p.goto(url + (hash && `#${hash}`));
+    await settle();
+  };
+  const control = (name) => p.locator("a, button").filter({ hasText: name }).first();
+  const tap = (name) => control(name).click();
+  const view = (name) => p.getByLabel("Views").getByText(name, { exact: true });
+  const hash = () => new URL(p.url()).hash.slice(1);
+  const h1 = () => p.locator("h1").first().innerText();
+  const settle = () => p.waitForTimeout(200);
+  const back = async () => {
+    await (pressBack ? pressBack() : p.evaluate(() => history.back()));
+    await settle();
+  };
+  const forward = async () => {
+    await p.evaluate(() => history.forward());
+    await settle();
+  };
+  const at = async (want, heading, how) => {
+    check(hash() === want, `${how}: the address is #${hash()}, not #${want}`);
+    const text = p.url().startsWith(url) ? await h1() : "(left the site)";
+    check(heading.test(text), `${how}: the page shows "${text}"`);
+  };
+  const question = () =>
+    p
+      .locator(".question")
+      .innerText({ timeout: 1500 })
+      .catch(() => null);
+  const steps = {
+    "each view": async () => {
+      await fresh();
+      const titles = new Set();
+      for (const [name, [id, heading]] of Object.entries(VIEWS).slice(1).concat(Object.entries(VIEWS).slice(0, 1))) {
+        await view(name).click();
+        await settle();
+        await at(id, heading, `tap ${name}`);
+        titles.add(await p.title());
+        check((await p.locator("nav [aria-current=page]").innerText()) === name, `${name} is not marked as open`);
+        check(
+          await p.evaluate(() => document.querySelector("main").contains(document.activeElement)),
+          `${name}: the keyboard focus did not move to the new page`,
+        );
+      }
+      check(titles.size === 4, `the 4 views share a title: ${[...titles].join(" | ")}`);
+      await back();
+      await at("paperwork", VIEWS.Paperwork[1], "Back");
+      await back();
+      await at("test-day", VIEWS["Test day"][1], "Back twice");
+      await forward();
+      await at("paperwork", VIEWS.Paperwork[1], "Forward");
+    },
+    "one checklist": async () => {
+      await fresh();
+      await view("Paperwork").click();
+      await tap("First Canadian passport");
+      await settle();
+      await at(PASSPORT, /passport/i, "open");
+      await p.reload();
+      await at(PASSPORT, /passport/i, "reload");
+      await back();
+      await at("paperwork", VIEWS.Paperwork[1], "Back");
+      await forward();
+      await at(PASSPORT, /passport/i, "Forward");
+      await tap("All paperwork");
+      await settle();
+      await at("paperwork", VIEWS.Paperwork[1], "All paperwork");
+      await back();
+      check(!hash().startsWith("paperwork"), `Back after "All paperwork" opens #${hash()} again`);
+    },
+    "direct links": async () => {
+      for (const [id, heading] of Object.values(VIEWS).concat([[PASSPORT, /passport/i]])) {
+        await fresh(id);
+        await at(id, heading, `#${id}`);
+      }
+      for (const [bad, good] of [
+        ["nope", "today"],
+        ["paperwork/nope", "paperwork"],
+        ["%E0%A4%A", "today"],
+        ["test", "today"],
+        ["result", "today"],
+      ]) {
+        await fresh(bad);
+        check(hash() === good, `#${bad} stays #${hash()}, not #${good}`);
+        check((await p.locator("nav [aria-current=page]").count()) === 1, `#${bad}: no view is marked as open`);
+      }
+    },
+    "a practice round": async () => {
+      await fresh();
+      await view("Practice").click();
+      await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const y = await p.evaluate(() => scrollY);
+      await tap("Who holds office now");
+      await settle();
+      const q = await question();
+      check(Boolean(q) && hash() === "test", `the round is at #${hash()}`);
+      await back();
+      await at("practice", VIEWS.Practice[1], "Back");
+      check(Math.abs((await p.evaluate(() => scrollY)) - y) < 90 || y === 0, "Back loses the place on the page");
+      check((await control("Continue").count()) === 1, "Back: no way to continue the round");
+      await forward();
+      check((await question()) === q, "Forward does not return to the question");
+      await p.reload();
+      check((await question()) === q, "reload loses the question");
+      await tap("Stop here");
+      await settle();
+      await at("practice", VIEWS.Practice[1], "Stop here");
+      check((await control("Continue").count()) === 0, "a stopped round is still offered");
+      await forward();
+      check((await p.locator("nav").count()) === 1 && !(await question()), "Forward after stop: no usable page");
+    },
+    "a mock test": async () => {
+      await fresh();
+      await tap("Take a mock test");
+      await p.locator(".option").first().click();
+      const q = await question();
+      await back();
+      check(p.url().startsWith(url) && !(await question()), "Back does not leave the test");
+      if (await question()) return;
+      await view("Practice").click();
+      await tap("Canada’s history");
+      await settle();
+      check(!(await question()), "another round replaced the open test");
+      await tap("Continue");
+      check((await question()) === q, "Continue opens another question");
+      check((await p.locator("[aria-pressed=true]").count()) === 1, "Back lost the answer");
+      while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
+        await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
+      await tap("Finish");
+      await tap("Finish and see the score");
+      await settle();
+      await at("result", /pass/i, "finish");
+      await back();
+      check((await p.locator("nav [aria-current=page]").count()) === 1, "Back from the score: no view is open");
+      check(!(await question()), "Back from the score opens the finished test");
+      await forward();
+      await at("result", /pass/i, "Forward to the score");
+      await tap("Back to today");
+      await settle();
+      await at("today", VIEWS.Today[1], "Back to today");
+    },
+    "two tabs": async () => {
+      await fresh();
+      await tap("Take a mock test");
+      const two = await ctx.newPage();
+      await two.goto(`${url}#paperwork`);
+      check(/Paperwork/.test(await two.locator("h1").innerText()), "a test in one tab hides the page in another");
+      const go = two.getByRole("button", { name: "Continue" });
+      check((await go.count()) === 1, "the second tab does not offer the open test");
+      await tap("Stop the test");
+      await tap("Stop without a score");
+      await settle();
+      check((await go.count()) === 0, "a test stopped in one tab is still open in the other");
+      await two.close();
+    },
+    links: async () => {
+      for (const id of ["today", "practice", "test-day", "paperwork", PASSPORT]) {
+        await fresh(id);
+        const bad = await p.evaluate(() =>
+          [...document.querySelectorAll("a")]
+            .filter((a) =>
+              a.getAttribute("href")?.startsWith("#")
+                ? false
+                : a.target !== "_blank" || !a.rel.includes("noopener") || a.protocol !== "https:",
+            )
+            .map((a) => a.outerHTML.slice(0, 80)),
+        );
+        check(bad.length === 0, `#${id}: a link would close the app: ${bad.join(", ")}`);
+      }
+      if (!desktop) return;
+      await fresh();
+      const [tab] = await Promise.all([
+        ctx.waitForEvent("page", { timeout: 4000 }).catch(() => null),
+        view("Paperwork").click({ modifiers: ["ControlOrMeta"] }),
+      ]);
+      check(tab !== null, "Ctrl or Command and a click does not open a view in a new tab");
+      if (tab) {
+        await tab.waitForLoadState();
+        check(tab.url().endsWith("#paperwork"), `the new tab shows ${tab.url()}`);
+        await tab.close();
+      }
+      check(hash() !== "paperwork", "the first tab moved too");
+      await view("Test day").focus();
+      await p.keyboard.press("Enter");
+      await settle();
+      await at("test-day", VIEWS["Test day"][1], "Enter key");
+    },
+  };
+  for (const [name, run] of Object.entries(steps)) {
+    part = name;
+    try {
+      await run();
+    } catch (e) {
+      problems.push(`${name}: stopped: ${e.message.split("\n")[0]}`);
+    }
+  }
+  await p?.close();
+  return { problems, checks };
+}

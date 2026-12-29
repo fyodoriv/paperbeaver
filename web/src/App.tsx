@@ -1,25 +1,20 @@
 import { MotionConfig } from "motion/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Practice } from "./exam/Practice";
 import { Result, type Run, Session, cleanRun, isRight, makeItem, score } from "./exam/Session";
 import { TestDay } from "./exam/TestDay";
 import { Today } from "./exam/Today";
 import { EXAM, answer, localDay, missed, mockTest, shuffle, stamp, today } from "./exam/core";
 import { Paperwork } from "./paperwork/Paperwork";
+import { type Route, VIEWS, type View, guideOf, titleOf, useRoute, viewOf } from "./route";
 import { read, useProgress, write } from "./store";
 import { YourData } from "./ui/YourData";
-import { Button, Out } from "./ui/kit";
+import { Button, Go, Out } from "./ui/kit";
 
-const VIEWS = { today: "Today", practice: "Practice", "test-day": "Test day", paperwork: "Paperwork" } as const;
-type View = keyof typeof VIEWS;
 const RUN_KEY = "paperbeaver-run";
 const SAVED = {
   browser: "Your answers, dates and ticks are saved only in this browser, on this device.",
   off: "This browser does not save your progress. Use a normal window, not a private one.",
-};
-const fromHash = (): View => {
-  const h = location.hash.slice(1);
-  return h in VIEWS ? (h as View) : "today";
 };
 const realNow = () => Date.now();
 
@@ -27,40 +22,59 @@ export function App({ now = realNow }: { now?: () => number }) {
   const { progress, change, saved, load, erase, erased } = useProgress();
   const [run, setRunState] = useState<Run | null>(() => cleanRun(read(RUN_KEY)));
   const [done, setDone] = useState<Run | null>(null);
-  const [view, setView] = useState<View>(fromHash);
-  const [guide, setGuide] = useState<string | null>(null);
+  const open = useRef({ run, done });
+  open.current = { run, done };
+  const { route, go, replace, leave } = useRoute((r: Route) =>
+    (r === "test" && !open.current.run) || (r === "result" && !open.current.done) ? "today" : r,
+  );
 
   const [runSaved, setRunSaved] = useState(true);
   const setRun = useCallback((r: Run | null) => {
     setRunSaved(write(RUN_KEY, r));
     setRunState(r);
   }, []);
+  /** Closes the round. Its page has nothing to show then. */
+  const close = useCallback(() => {
+    open.current = { run: null, done: null };
+    setRunState(null);
+    setDone(null);
+    if (location.hash === "#test" || location.hash === "#result") replace("today");
+  }, [replace]);
   // Deleted: a running test or a result would write its answers back.
   useEffect(() => {
     if (!erased) return;
-    setRun(null);
-    setDone(null);
-  }, [erased, setRun]);
+    setRunSaved(write(RUN_KEY, null));
+    close();
+  }, [erased, close]);
+  // The round was answered, stopped or finished in another tab: show the same here.
   useEffect(() => {
-    const on = () => {
-      setView(fromHash());
-      setDone(null);
+    const on = (e: StorageEvent) => {
+      if (e.key !== RUN_KEY) return;
+      const r = cleanRun(read(RUN_KEY));
+      if (r) setRunState(r);
+      else if (open.current.run) close();
     };
-    window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
-  }, []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts at its top
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, [close]);
   useEffect(() => {
-    window.scrollTo?.(0, 0);
-  }, [view, guide]);
+    document.title = titleOf(route, run?.title);
+  }, [route, run?.title]);
 
-  const start = (title: string, ids: string[]) => {
+  const goOn = useRef<HTMLButtonElement>(null);
+  const begin = (r: Run) => {
     setDone(null);
-    setRun({ mode: "practice", title, items: ids.map((id) => makeItem(id)), at: 0, ends: 0 });
+    setRun(r);
+    go("test");
+  };
+  const start = (title: string, ids: string[]) => {
+    // An open mock test has answers that are saved nowhere else: never replace it.
+    if (run?.mode === "mock") return goOn.current?.focus();
+    begin({ mode: "practice", title, items: ids.map((id) => makeItem(id)), at: 0, ends: 0 });
   };
   const mock = () => {
-    setDone(null);
-    setRun({
+    if (run?.mode === "mock") return go("test");
+    begin({
       mode: "mock",
       title: "Mock test",
       items: mockTest(progress).map((id) => makeItem(id)),
@@ -81,8 +95,10 @@ export function App({ now = realNow }: { now?: () => number }) {
       }
       setRun(null);
       setDone(r);
+      open.current = { run: null, done: r };
+      replace("result");
     },
-    [change, now, setRun],
+    [change, now, setRun, replace],
   );
   // The new questions are picked at random: keep one pick while the page shows it.
   const day = localDay(now());
@@ -100,59 +116,77 @@ export function App({ now = realNow }: { now?: () => number }) {
     };
   }, []);
 
-  const go = (v: View) => {
-    setDone(null);
-    setGuide(null);
-    if (location.hash.slice(1) !== v) location.hash = v;
-    setView(v);
+  const stop = () => {
+    open.current = { ...open.current, run: null };
+    setRun(null);
+    if (route === "test") leave("today");
   };
   const tick = (id: string, on: boolean) =>
     change((p) => ({ ...p, ticks: { ...p.ticks, [id]: { on, t: stamp(now(), p.ticks[id]) } } }));
-  const body = run ? (
-    <Session
-      run={run}
-      now={now}
-      change={setRun}
-      answered={(id, right) => change((p) => answer(p, id, right, now()))}
-      finish={finish}
-      stop={() => setRun(null)}
-    />
-  ) : done ? (
-    <Result run={done} home={() => go("today")} again={mock} />
-  ) : view === "practice" ? (
-    <Practice progress={progress} start={(t, ids) => start(t, shuffle(ids))} />
-  ) : view === "test-day" ? (
-    <TestDay progress={progress} tick={tick} />
-  ) : view === "paperwork" ? (
-    <Paperwork progress={progress} open={guide} show={setGuide} tick={tick} />
-  ) : (
-    <Today
-      progress={progress}
-      work={work}
-      now={now()}
-      study={() => start("Today’s questions", [...work.review, ...work.fresh])}
-      mock={mock}
-      repeat={() => start("Missed questions", shuffle(missed(progress)))}
-      plan={(s, t) => change((p) => ({ ...p, plan: { start: s, test: t, t: stamp(now(), p.plan) } }))}
-      live={(id) => change((p) => ({ ...p, place: { id, t: stamp(now(), p.place) } }))}
-      load={load}
-    />
-  );
+  const guide = guideOf(route);
+  const body =
+    route === "test" && run ? (
+      <Session
+        run={run}
+        now={now}
+        change={setRun}
+        answered={(id, right) => change((p) => answer(p, id, right, now()))}
+        finish={finish}
+        stop={stop}
+      />
+    ) : route === "result" && done ? (
+      <Result run={done} home={() => go("today")} again={mock} />
+    ) : route === "practice" ? (
+      <Practice progress={progress} start={(t, ids) => start(t, shuffle(ids))} />
+    ) : route === "test-day" ? (
+      <TestDay progress={progress} tick={tick} />
+    ) : route === "paperwork" || guide ? (
+      <Paperwork progress={progress} open={guide} go={go} all={() => leave("paperwork", true)} tick={tick} />
+    ) : (
+      <Today
+        progress={progress}
+        work={work}
+        now={now()}
+        study={() => start("Today’s questions", [...work.review, ...work.fresh])}
+        mock={mock}
+        repeat={() => start("Missed questions", shuffle(missed(progress)))}
+        plan={(s, t) => change((p) => ({ ...p, plan: { start: s, test: t, t: stamp(now(), p.plan) } }))}
+        live={(id) => change((p) => ({ ...p, place: { id, t: stamp(now(), p.place) } }))}
+        load={load}
+      />
+    );
+  const testing = route === "test" && run !== null;
   return (
     <MotionConfig reducedMotion="user">
-      <div className={run ? "app busy" : "app"}>
-        {!run && (
+      <div className={testing ? "app busy" : "app"}>
+        {!testing && (
           <nav aria-label="Views">
             {(Object.keys(VIEWS) as View[]).map((v) => (
-              <Button key={v} kind="quiet" aria-current={view === v ? "page" : undefined} onClick={() => go(v)}>
+              <Go key={v} to={v} go={go} aria-current={viewOf(route) === v ? "page" : undefined}>
                 {VIEWS[v]}
-              </Button>
+              </Go>
             ))}
           </nav>
         )}
         {run && !runSaved && <p className="notice">{SAVED.off}</p>}
-        <main>{body}</main>
-        {!run && (
+        {run && !testing && (
+          <div className="card row open-round">
+            <p className="grow">
+              <b>{run.title}</b> is still open, at question {run.at + 1} of {run.items.length}.
+              {run.mode === "mock" && " Its clock keeps running. Finish or stop it before you start another round."}
+            </p>
+            <Button ref={goOn} kind="main" onClick={() => go("test")}>
+              Continue
+            </Button>
+            {run.mode === "practice" && (
+              <Button kind="quiet" onClick={stop}>
+                Close it
+              </Button>
+            )}
+          </div>
+        )}
+        <main tabIndex={-1}>{body}</main>
+        {!testing && (
           <footer className="small">
             <YourData saved={SAVED[saved]} erase={erase} />
             <p>

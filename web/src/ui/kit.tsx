@@ -15,6 +15,28 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({ kind = "plai
   />
 ));
 
+/** A link to a page of this app. A new tab, a new window and "copy link" work as on any site. */
+export function Go<T extends string>({
+  to,
+  go,
+  kind = "quiet",
+  ...rest
+}: Omit<HTMLMotionProps<"a">, "href" | "onClick"> & { to: T; go: (to: T) => void; kind?: "quiet" | "option" }) {
+  return (
+    <motion.a
+      className={`btn ${kind}`}
+      href={`#${to}`}
+      onClick={(e) => {
+        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        go(to);
+      }}
+      {...press}
+      {...rest}
+    />
+  );
+}
+
 export const Out = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noopener noreferrer">
     {children}

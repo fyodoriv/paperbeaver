@@ -11,11 +11,14 @@ sends them nowhere, your browser blocks it from contacting other sites, and one 
 **[Open paperbeaver](https://fyodoriv.github.io/paperbeaver/)**: phone or computer, nothing to install.
 
 To keep it on your phone, open the link, then **Share** and **Add to Home Screen** (iPhone), or the
-menu and **Add to home screen** (Android).
+menu and **Add to home screen** (Android). On Windows, Edge and Chrome can install it as an app from their menu.
+
+**Works on**: iPhone, iPad, Android, Windows and Mac, in a current Chrome, Edge, Firefox or Safari.
+Each change is tested in Chrome on an Android emulator, and in Edge, Chrome and Firefox on Windows.
 
 ## Mac app
 
-You need this only to seal your application dates and documents on your own Mac, or to work with an
+It needs macOS: it uses the Keychain and Touch ID. You need this only to seal your application dates and documents on your own Mac, or to work with an
 AI agent. With Claude Code or another agent, say:
 
 ```text
@@ -33,7 +36,7 @@ Docs map: [docs/README.md](docs/README.md).
 ## Use cases
 
 - **Pass the citizenship test.** Practice daily, take timed mock tests, follow the test-day list.
-- **Listen to the official book.** In the app, **Listen to the book** gives an address to paste in Podcasts.
+- **Listen to the official book.** In the app, **Listen to the book** gives an address for your podcast app, or plays in the browser.
   Or say "listen to the citizenship book" to your agent.
 - **Do the paperwork in order.** Tick each step for citizenship, a first passport, the changes after
   citizenship, and PR card renewal. Each step links the official page.

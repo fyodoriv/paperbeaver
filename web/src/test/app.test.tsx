@@ -7,7 +7,8 @@ import { ACTIONS, GUIDES } from "../paperwork/Paperwork";
 const NOW = new Date(2028, 4, 2, 11).getTime();
 let time = NOW;
 const now = () => time;
-const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const control = (name: string | RegExp) => screen.queryByRole("link", { name }) ?? screen.getByRole("button", { name });
+const click = (name: string | RegExp) => fireEvent.click(control(name));
 const right = () => {
   const q = QUESTIONS.find((x) => x.q === screen.getByRole("heading", { level: 2 }).textContent);
   if (!q) throw new Error("no question on the page");
@@ -19,7 +20,7 @@ const choose = (text: string) =>
 beforeEach(() => {
   time = NOW;
   localStorage.clear();
-  location.hash = "";
+  history.replaceState(null, "", "#today");
   window.scrollTo = vi.fn(async () => {}) as never; // Chrome returns a promise
 });
 afterEach(() => {
@@ -198,8 +199,7 @@ test("a paperwork step stays ticked after a reload and moves the next step", () 
   expect(screen.getByText(`Next: ${first.title}`)).toBeTruthy();
   fireEvent.click(screen.getByLabelText(`Done: ${first.title}`));
   cleanup();
-  render(<App now={now} />);
-  open();
+  render(<App now={now} />); // the address still names the checklist
   expect(screen.getByText(`Next: ${second.title}`)).toBeTruthy();
 });
 
@@ -277,7 +277,8 @@ test("the audio book: the address is copied, the steps are shown, and every chap
   render(<App now={now} />);
   await act(async () => click("Copy the podcast address"));
   expect(writeText).toHaveBeenCalledWith("https://fyodoriv.github.io/paperbeaver/listen.xml");
-  expect(screen.getByText(/on an iPhone: Library.*Follow a Show by URL/)).toBeTruthy();
+  for (const device of ["iPhone", "Android", "Windows", "Mac"]) expect(screen.getByText(device)).toBeTruthy();
+  expect(screen.getByText(/Library.*Follow a Show by URL/)).toBeTruthy();
   vi.unstubAllGlobals();
   const chapters = [...document.querySelectorAll<HTMLAnchorElement>(".chapters a")];
   expect(chapters).toHaveLength(14);
@@ -302,4 +303,33 @@ test("delete my data: asks first, then removes all of it, also in another open t
   act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-progress", newValue: null })));
   expect(screen.getByRole("heading", { name: "Set your dates" })).toBeTruthy();
   expect(localStorage).toHaveLength(0);
+});
+
+test("an open mock test: shown on every view, never replaced, and its score waits when the time is up", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  choose(right()[0]);
+  act(() => {
+    history.replaceState(null, "", "#practice");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(screen.getByText(/is still open, at question 1 of 20/)).toBeTruthy();
+  click(/The economy/);
+  expect(document.activeElement?.textContent).toBe("Continue");
+  expect(JSON.parse(localStorage.getItem("paperbeaver-run") ?? "{}").mode).toBe("mock");
+  time += 46 * 60_000;
+  click("Continue");
+  expect(screen.getByText(/Time is up/)).toBeTruthy();
+  expect(screen.getByText("1 of 20")).toBeTruthy();
+  expect(location.hash).toBe("#result");
+});
+
+test("a test finished in another tab closes here, so its score is counted once", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  localStorage.removeItem("paperbeaver-run");
+  act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-run", newValue: null })));
+  expect(screen.getByRole("button", { name: "Take a mock test" })).toBeTruthy();
+  expect(screen.queryByText(/is still open/)).toBeNull();
+  expect(location.hash).toBe("#today");
 });
