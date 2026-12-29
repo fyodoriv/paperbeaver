@@ -277,7 +277,7 @@ test("the audio book: the address is copied, the steps are shown, and every chap
   render(<App now={now} />);
   await act(async () => click("Copy the podcast address"));
   expect(writeText).toHaveBeenCalledWith("https://fyodoriv.github.io/paperbeaver/listen.xml");
-  expect(screen.getByText(/Follow a Show by URL/)).toBeTruthy();
+  expect(screen.getByText(/on an iPhone: Library.*Follow a Show by URL/)).toBeTruthy();
   vi.unstubAllGlobals();
   const chapters = [...document.querySelectorAll<HTMLAnchorElement>(".chapters a")];
   expect(chapters).toHaveLength(14);

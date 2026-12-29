@@ -12,7 +12,10 @@
       "read": "oath-citizenship",
       "reader": "Robert-Douglas Watt",
       "about": "The promise that every new citizen makes at the ceremony, in English and French, and what it means.",
-      "now": "This recording is older than today’s oath. The current words name King Charles the Third and the rights of Indigenous peoples. Learn them from the official page."
+      "now": {
+        "text": "The oath now names King Charles the Third, and it includes the Aboriginal and treaty rights of First Nations, Inuit and Métis peoples. Learn the words on the official page, not from this audio.",
+        "source": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/oath-citizenship.html"
+      }
     },
     {
       "title": "Message to Our Readers",
@@ -22,7 +25,10 @@
       "read": "message-readers",
       "reader": "Robert-Douglas Watt",
       "about": "What the guide is for, and what Canada asks of new citizens.",
-      "now": "The rules changed after this recording: today the test is for people aged 18 to 54."
+      "now": {
+        "text": "The test is now for people who are 18 to 54 when they apply.",
+        "source": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/discover-canada-audio.html"
+      }
     },
     {
       "title": "Applying for Citizenship",
@@ -32,7 +38,10 @@
       "read": "applying-citizenship",
       "reader": "Robert-Douglas Watt",
       "about": "How to use the guide to prepare, what the test is, and what happens after it.",
-      "now": "Follow your invitation for the test rules. This recording is older."
+      "now": {
+        "text": "For how and when you take the test, follow the official test page and your own invitation.",
+        "source": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/study.html"
+      }
     },
     {
       "title": "Rights and Responsibilities of Citizenship",
@@ -41,8 +50,7 @@
       "seconds": 418,
       "read": "rights-resonsibilities-citizenship",
       "reader": "Robert-Douglas Watt",
-      "about": "Where your rights come from, the fundamental freedoms, the equality of women and men, and the responsibilities of citizenship.",
-      "now": ""
+      "about": "Where your rights come from, the fundamental freedoms, the equality of women and men, and the responsibilities of citizenship."
     },
     {
       "title": "Who We Are",
@@ -51,8 +59,7 @@
       "seconds": 684,
       "read": "who-are-canadians",
       "reader": "The Rt. Hon. Adrienne Clarkson",
-      "about": "The founding peoples, English and French, and the many communities that make up Canada.",
-      "now": ""
+      "about": "The three founding peoples (Aboriginal, French and British), the two official languages, and the many communities of Canada."
     },
     {
       "title": "Canada’s History",
@@ -61,8 +68,7 @@
       "seconds": 2469,
       "read": "canadas-history",
       "reader": "Richard Margison and The Rt. Hon. Adrienne Clarkson",
-      "about": "From Aboriginal peoples and New France to Confederation, the railway, and the two world wars. The longest chapter: take it in two or three walks.",
-      "now": ""
+      "about": "From Aboriginal peoples and New France to Confederation, the railway, and the two world wars. The longest chapter: take it in two or three walks."
     },
     {
       "title": "Modern Canada",
@@ -71,8 +77,7 @@
       "seconds": 920,
       "read": "modern-canada",
       "reader": "The Rt. Hon. Adrienne Clarkson",
-      "about": "Trade and growth after the war, Canada in the world, Quebec, the arts, and Canadian discoveries and inventions.",
-      "now": ""
+      "about": "Trade and growth after the war, Canada in the world, Quebec, the arts, and Canadian discoveries and inventions."
     },
     {
       "title": "How Canadians Govern Themselves",
@@ -82,7 +87,10 @@
       "read": "how-canadians-govern-themselves",
       "reader": "Albert Schultz",
       "about": "The federal state, Parliament, how a bill becomes law, and the constitutional monarchy.",
-      "now": "The King is now the Head of State. The app’s questions name who holds office today."
+      "now": {
+        "text": "The Sovereign is King Charles III. The Commonwealth has 56 member countries.",
+        "source": "https://www.canada.ca/en/canadian-heritage/services/crown-canada/monarch.html"
+      }
     },
     {
       "title": "Federal Elections",
@@ -92,7 +100,10 @@
       "read": "federal-elections",
       "reader": "Ian Hanomansing",
       "about": "Who can vote, how voting works step by step, and what each level of government does.",
-      "now": "The number of seats in the House of Commons changes. Check the official page."
+      "now": {
+        "text": "Canada has 343 electoral districts, not 308. It is now called His Majesty’s Loyal Opposition.",
+        "source": "https://www.ourcommons.ca/members/en/constituencies"
+      }
     },
     {
       "title": "The Justice System",
@@ -102,7 +113,10 @@
       "read": "justice-system",
       "reader": "Ian Hanomansing",
       "about": "The courts, the police, and how to get legal help.",
-      "now": ""
+      "now": {
+        "text": "The Court of Queen’s Bench is now called the Court of King’s Bench.",
+        "source": "https://www.manitobacourts.mb.ca/court-of-queens-bench/news/court-of-king-s-bench/"
+      }
     },
     {
       "title": "Canadian Symbols",
@@ -112,7 +126,10 @@
       "read": "canadian-symbols",
       "reader": "The Rt. Hon. Adrienne Clarkson",
       "about": "The Crown, the flag, the beaver, the anthem, the honours system and the holidays.",
-      "now": "The words of O Canada and the Royal Anthem have changed. The official page has the current words."
+      "now": {
+        "text": "In O Canada, “in all thy sons command” is now “in all of us command”. The Sovereign is King Charles III.",
+        "source": "https://www.canada.ca/en/canadian-heritage/services/anthem-canada.html"
+      }
     },
     {
       "title": "Canada’s Economy",
@@ -122,7 +139,10 @@
       "read": "canadas-economy",
       "reader": "Albert Schultz",
       "about": "Trade, the three main types of industries, and the ties with the United States.",
-      "now": ""
+      "now": {
+        "text": "NAFTA was replaced by CUSMA in 2020. The G8 is now the G7.",
+        "source": "https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g7/index.aspx?lang=eng"
+      }
     },
     {
       "title": "Canada’s Regions",
@@ -131,8 +151,7 @@
       "seconds": 863,
       "read": "canadas-regions",
       "reader": "Geraint Wyn Davies",
-      "about": "The five regions, every province and territory, and their capital cities.",
-      "now": ""
+      "about": "The five regions, every province and territory, and their capital cities."
     },
     {
       "title": "Study Questions",
@@ -142,7 +161,10 @@
       "read": "study-questions",
       "reader": "Patricia E. Phenix",
       "about": "Sample questions to answer out loud. Pause after each one.",
-      "now": ""
+      "now": {
+        "text": "The Sovereign is King Charles III, not Queen Elizabeth II.",
+        "source": "https://www.canada.ca/en/canadian-heritage/services/crown-canada/monarch.html"
+      }
     }
   ]
 }

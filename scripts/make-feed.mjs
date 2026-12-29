@@ -15,7 +15,7 @@ const x = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&
 const problems = [];
 if (new Set(chapters.map((c) => c.file)).size !== chapters.length) problems.push("two chapters use one file");
 for (const c of chapters)
-  if (!c.title || !c.reader || !c.about || !c.read || !/^\d\d-[a-z-]+\.mp3$/.test(c.file) || !(c.bytes > 0) || !(c.seconds > 0))
+  if (!c.title || !c.reader || !c.about || !c.read || (c.now && !(c.now.text && /^https:/.test(c.now.source))) || !/^\d\d-[a-z-]+\.mp3$/.test(c.file) || !(c.bytes > 0) || !(c.seconds > 0))
     problems.push(`a chapter is not complete: ${JSON.stringify(c)}`);
 
 // The files are dated Nov 8, 2017 on canada.ca. One minute apart keeps every app in book order.
@@ -31,12 +31,12 @@ const aboutHtml = [
   `<ul><li>${a(site, "Practice questions and mock tests, free")}</li><li>${a(page, "The official audio page")}</li><li>${a(read.replace(/\/$/, ".html"), "Read the guide online")}</li></ul>`,
   `<p>${maker}</p>`,
 ].join("");
-const notes = (c) => `${c.about}${c.now ? ` Newer than the recording: ${c.now}` : ""} Read by ${c.reader}.`;
+const notes = (c) => `${c.about}${c.now ? ` Newer than the recording: ${c.now.text}` : ""} Read by ${c.reader}.`;
 const notesHtml = (c) =>
   [
     `<p>${x(c.about)}</p>`,
-    c.now ? `<p><b>Newer than the recording:</b> ${x(c.now)}</p>` : "",
-    `<ul><li>${a(`${read}${c.read}.html`, "Read this chapter on canada.ca")}</li><li>${a(`${site}#practice`, "Practice questions on this topic")}</li></ul>`,
+    c.now ? `<p><b>Newer than the recording:</b> ${x(c.now.text)} ${a(c.now.source, "Source")}</p>` : "",
+    `<ul><li>${a(`${read}${c.read}.html`, "Read this chapter on canada.ca")}</li><li>${a(`${site}#practice`, "Practice questions and mock tests, free")}</li></ul>`,
     `<p>Read by ${x(c.reader)}. Audio: Immigration, Refugees and Citizenship Canada.</p>`,
   ].join("");
 /** web/art/make-art.mjs draws the pictures when the website is built; none is in git. */
@@ -89,6 +89,8 @@ if (process.argv.includes("--live"))
       .catch(() => "");
     if (!text) problems.push(`${c.read}: the page is not there`);
     else if (!text.includes(c.file)) problems.push(`${c.read}: the page does not link ${c.file}`);
+    if (c.now && !(await fetch(c.now.source, { signal: AbortSignal.timeout(30_000) }).catch(() => ({}))).ok)
+      problems.push(`${c.title}: its source is not there: ${c.now.source}`);
     const r = await fetch(files + c.file, { method: "HEAD", signal: AbortSignal.timeout(30_000) }).catch((e) => e);
     const size = Number(r.headers?.get("content-length"));
     if (!r.ok) problems.push(`${c.file}: ${r.status ?? r.message}`);
