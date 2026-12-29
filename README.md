@@ -14,7 +14,8 @@ To keep it on your phone, open the link, then **Share** and **Add to Home Screen
 menu and **Add to home screen** (Android). On Windows, Edge and Chrome can install it as an app from their menu.
 
 **Works on**: iPhone, iPad, Android, Windows and Mac, in a current Chrome, Edge, Firefox or Safari.
-Each change is tested in Chrome on an Android emulator, and in Edge, Chrome and Firefox on Windows.
+Each pull request is tested in Chrome on an Android emulator, in Edge, Chrome and Firefox on Windows,
+and in WebKit, the engine of Safari.
 
 ## Mac app
 

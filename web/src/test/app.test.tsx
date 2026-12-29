@@ -324,6 +324,33 @@ test("an open mock test: shown on every view, never replaced, and its score wait
   expect(location.hash).toBe("#result");
 });
 
+test("a test that another tab already closed is not scored again, even before this tab hears of it", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 0; i < 19; i++) click("Skip");
+  localStorage.removeItem("paperbeaver-run");
+  click("Finish");
+  click("Finish and see the score");
+  expect(screen.queryByText("0 of 20")).toBeNull();
+  expect(screen.getByRole("button", { name: "Take a mock test" })).toBeTruthy();
+  expect(screen.queryByText("Your last mock tests")).toBeNull();
+});
+
+test("a mock test whose time ran out while the app was closed offers its score, dated when it ended", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  cleanup();
+  history.replaceState(null, "", "#today");
+  time += 24 * 60 * 60_000;
+  render(<App now={now} />);
+  expect(screen.getByText(/The time is up/)).toBeTruthy();
+  click("See the score");
+  expect(screen.getByText("0 of 20")).toBeTruthy();
+  const { mocks } = JSON.parse(localStorage.getItem("paperbeaver-progress") ?? "{}");
+  expect(mocks).toHaveLength(1);
+  expect(JSON.stringify(mocks)).toContain(String(NOW + 45 * 60_000));
+});
+
 test("a test finished in another tab closes here, so its score is counted once", () => {
   render(<App now={now} />);
   click("Take a mock test");

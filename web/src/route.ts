@@ -72,11 +72,13 @@ export function useRoute(allowed: (r: Route) => Route) {
   const leave = useCallback(
     (parent: Route, only = false) => {
       const from = history.state?.from as Route | undefined;
+      // Opened by its address: there is no page behind a round to return to.
+      if (!from && here.current === "test") return replace(parent);
       if (!from || (only && from !== parent)) return go(parent);
       move(ask.current(from), true);
       history.back();
     },
-    [go, move],
+    [go, move, replace],
   );
 
   useEffect(() => {

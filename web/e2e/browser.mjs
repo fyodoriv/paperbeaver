@@ -2,11 +2,12 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, firefox } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 
-/** Playwright's own browser, else Chrome. With a name: firefox, or an installed one (msedge, chrome). */
+/** Playwright's own browser, else Chrome. With a name: firefox, webkit (the engine of Safari), or an installed one (msedge, chrome). */
 export async function browser(name) {
   if (name === "firefox") return firefox.launch();
+  if (name === "webkit") return webkit.launch();
   const args = ["--use-mock-keychain", "--password-store=basic"];
   if (name) return chromium.launch({ channel: name, args });
   for (const o of [{}, { channel: "chrome" }]) {

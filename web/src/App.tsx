@@ -46,6 +46,12 @@ export function App({ now = realNow }: { now?: () => number }) {
     setRunSaved(write(RUN_KEY, null));
     close();
   }, [erased, close]);
+  // The browser brings back a frozen copy of this page: its memory can be older than the storage.
+  useEffect(() => {
+    const on = (e: PageTransitionEvent) => e.persisted && location.reload();
+    window.addEventListener("pageshow", on);
+    return () => window.removeEventListener("pageshow", on);
+  }, []);
   // The round was answered, stopped or finished in another tab: show the same here.
   useEffect(() => {
     const on = (e: StorageEvent) => {
@@ -65,7 +71,8 @@ export function App({ now = realNow }: { now?: () => number }) {
   const begin = (r: Run) => {
     setDone(null);
     setRun(r);
-    go("test");
+    // "Take another": the new test takes the place of the old score.
+    route === "result" ? replace("test") : go("test");
   };
   const start = (title: string, ids: string[]) => {
     // An open mock test has answers that are saved nowhere else: never replace it.
@@ -85,7 +92,9 @@ export function App({ now = realNow }: { now?: () => number }) {
   const finish = useCallback(
     (r: Run) => {
       if (r.mode === "mock") {
-        const at = now();
+        // Finished or deleted in another tab, before this one heard of it: count nothing here.
+        if (runSaved && cleanRun(read(RUN_KEY))?.ends !== r.ends) return close();
+        const at = Math.min(now(), r.ends);
         change((p) => {
           // A blank answer says nothing about what the learner knows.
           const picked = r.items.filter((x) => x.pick !== null);
@@ -98,7 +107,7 @@ export function App({ now = realNow }: { now?: () => number }) {
       open.current = { run: null, done: r };
       replace("result");
     },
-    [change, now, setRun, replace],
+    [change, now, setRun, replace, close, runSaved],
   );
   // The new questions are picked at random: keep one pick while the page shows it.
   const day = localDay(now());
@@ -116,6 +125,13 @@ export function App({ now = realNow }: { now?: () => number }) {
     };
   }, []);
 
+  // The card of an open test says when its time is up.
+  const ends = run?.mode === "mock" ? run.ends : 0;
+  useEffect(() => {
+    if (!ends) return;
+    const id = setTimeout(() => look((n) => n + 1), Math.max(0, ends - now()) + 50);
+    return () => clearTimeout(id);
+  }, [ends, now]);
   const stop = () => {
     open.current = { ...open.current, run: null };
     setRun(null);
@@ -156,6 +172,7 @@ export function App({ now = realNow }: { now?: () => number }) {
       />
     );
   const testing = route === "test" && run !== null;
+  const over = run?.mode === "mock" && now() >= run.ends;
   return (
     <MotionConfig reducedMotion="user">
       <div className={testing ? "app busy" : "app"}>
@@ -172,11 +189,19 @@ export function App({ now = realNow }: { now?: () => number }) {
         {run && !testing && (
           <div className="card row open-round">
             <p className="grow">
-              <b>{run.title}</b> is still open, at question {run.at + 1} of {run.items.length}.
-              {run.mode === "mock" && " Its clock keeps running. Finish or stop it before you start another round."}
+              {over ? (
+                <>
+                  The time is up for your <b>mock test</b>.
+                </>
+              ) : (
+                <>
+                  <b>{run.title}</b> is still open, at question {run.at + 1} of {run.items.length}.
+                  {run.mode === "mock" && " Its clock keeps running. Finish or stop it before you start another round."}
+                </>
+              )}
             </p>
             <Button ref={goOn} kind="main" onClick={() => go("test")}>
-              Continue
+              {over ? "See the score" : "Continue"}
             </Button>
             {run.mode === "practice" && (
               <Button kind="quiet" onClick={stop}>

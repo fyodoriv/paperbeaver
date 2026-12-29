@@ -1,4 +1,4 @@
-# The web page on real Windows and on an Android phone emulator. The gate (ci.yml) covers the Mac.
+# The web page on real Windows, in Safari's engine, and on an Android phone emulator. The gate (ci.yml) covers the Mac.
 name: devices
 on:
   pull_request:
@@ -25,9 +25,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm exec playwright install firefox
+      - run: pnpm exec playwright install firefox webkit
       - run: node e2e/navigation.mjs
-        env: { BROWSERS: "msedge,chrome,firefox" }
+        env: { BROWSERS: "msedge,chrome,firefox,webkit" }
       - run: node e2e/privacy.mjs
       - run: node e2e/comfort.mjs
   android:

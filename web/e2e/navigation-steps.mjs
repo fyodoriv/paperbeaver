@@ -52,6 +52,13 @@ export async function checkNavigation(ctx, url, { desktop, pressBack }) {
       .locator(".question")
       .innerText({ timeout: 1500 })
       .catch(() => null);
+  const finishTest = async () => {
+    while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
+      await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
+    await tap("Finish");
+    await tap("Finish and see the score");
+    await settle();
+  };
   const steps = {
     "each view": async () => {
       await fresh();
@@ -115,13 +122,14 @@ export async function checkNavigation(ctx, url, { desktop, pressBack }) {
       await view("Practice").click();
       await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       const y = await p.evaluate(() => scrollY);
+      check(desktop || y > 0, "the list does not scroll, so the place on the page is not tested");
       await tap("Who holds office now");
       await settle();
       const q = await question();
       check(Boolean(q) && hash() === "test", `the round is at #${hash()}`);
       await back();
       await at("practice", VIEWS.Practice[1], "Back");
-      check(Math.abs((await p.evaluate(() => scrollY)) - y) < 90 || y === 0, "Back loses the place on the page");
+      check(Math.abs((await p.evaluate(() => scrollY)) - y) < 90, "Back loses the place on the page");
       check((await control("Continue").count()) === 1, "Back: no way to continue the round");
       await forward();
       check((await question()) === q, "Forward does not return to the question");
@@ -149,11 +157,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack }) {
       await tap("Continue");
       check((await question()) === q, "Continue opens another question");
       check((await p.locator("[aria-pressed=true]").count()) === 1, "Back lost the answer");
-      while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
-        await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
-      await tap("Finish");
-      await tap("Finish and see the score");
-      await settle();
+      await finishTest();
       await at("result", /pass/i, "finish");
       await back();
       check((await p.locator("nav [aria-current=page]").count()) === 1, "Back from the score: no view is open");
@@ -163,6 +167,17 @@ export async function checkNavigation(ctx, url, { desktop, pressBack }) {
       await tap("Back to today");
       await settle();
       await at("today", VIEWS.Today[1], "Back to today");
+      await fresh("practice");
+      await view("Today").click();
+      await tap("Take a mock test");
+      await finishTest();
+      await tap("Take another mock test");
+      await tap("Stop the test");
+      await tap("Stop without a score");
+      await settle();
+      await at("today", VIEWS.Today[1], "stop the second test");
+      await back();
+      await at("practice", VIEWS.Practice[1], "Back after the second test");
     },
     "two tabs": async () => {
       await fresh();

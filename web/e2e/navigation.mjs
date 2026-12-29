@@ -13,7 +13,7 @@ const problems = [];
 let checks = 0;
 for (const name of names.length ? names : [undefined]) {
   const b = await browser(name);
-  const { defaultBrowserType, ...android } = devices["Pixel 7"];
+  const { defaultBrowserType, ...android } = devices[name === "webkit" ? "iPhone 15" : "Pixel 7"];
   // Firefox has no phone mode in Playwright: a narrow window there.
   const phone = name === "firefox" ? { viewport: { width: 412, height: 839 } } : android;
   for (const [screen, options] of Object.entries({ phone, desktop: { viewport: { width: 1280, height: 800 } } })) {
