@@ -10,30 +10,50 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "web/public/listen.xml");
-const { site, files, page, chapters } = JSON.parse(fs.readFileSync(path.join(ROOT, "web/src/exam/audio.json"), "utf8"));
+const { site, files, page, read, chapters } = JSON.parse(fs.readFileSync(path.join(ROOT, "web/src/exam/audio.json"), "utf8"));
 const x = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const problems = [];
 if (new Set(chapters.map((c) => c.file)).size !== chapters.length) problems.push("two chapters use one file");
 for (const c of chapters)
-  if (!c.title || !/^\d\d-[a-z-]+\.mp3$/.test(c.file) || !(c.bytes > 0) || !(c.seconds > 0))
+  if (!c.title || !c.reader || !c.about || !c.read || (c.now && !(c.now.text && /^https:/.test(c.now.source))) || !/^\d\d-[a-z-]+\.mp3$/.test(c.file) || !(c.bytes > 0) || !(c.seconds > 0))
     problems.push(`a chapter is not complete: ${JSON.stringify(c)}`);
 
 // The files are dated Nov 8, 2017 on canada.ca. One minute apart keeps every app in book order.
 const date = (i) => new Date(Date.UTC(2017, 10, 8, 12, i)).toUTCString();
-const about =
-  "The official study guide for the Canadian citizenship test, read aloud, one chapter per episode. The audio plays from canada.ca. It is from 2017 or earlier, so names of office holders are out of date. This feed is made by paperbeaver, not by the Government of Canada.";
+const maker = "This feed is made by paperbeaver, a free practice app. It is not from the Government of Canada.";
+const old = "The recordings are from 2017 or earlier, so some names and rules are out of date.";
+const a = (href, text) => `<a href="${href}">${x(text)}</a>`;
+/** Show notes, twice: plain text for every app, and HTML with links for apps that show it. */
+const about = `The official study guide for the Canadian citizenship test, read aloud, one chapter per episode. ${old} Practice for free, with today's facts: ${site} ${maker}`;
+const aboutHtml = [
+  "<p>The official study guide for the Canadian citizenship test, read aloud, one chapter per episode.</p>",
+  `<p>${old}</p>`,
+  `<ul><li>${a(site, "Practice questions and mock tests, free")}</li><li>${a(page, "The official audio page")}</li><li>${a(read.replace(/\/$/, ".html"), "Read the guide online")}</li></ul>`,
+  `<p>${maker}</p>`,
+].join("");
+const notes = (c) => `${c.about}${c.now ? ` Newer than the recording: ${c.now.text}` : ""} Read by ${c.reader}.`;
+const notesHtml = (c) =>
+  [
+    `<p>${x(c.about)}</p>`,
+    c.now ? `<p><b>Newer than the recording:</b> ${x(c.now.text)} ${a(c.now.source, "Source")}</p>` : "",
+    `<ul><li>${a(`${read}${c.read}.html`, "Read this chapter on canada.ca")}</li><li>${a(`${site}#practice`, "Practice questions and mock tests, free")}</li></ul>`,
+    `<p>Read by ${x(c.reader)}. Audio: Immigration, Refugees and Citizenship Canada.</p>`,
+  ].join("");
+/** web/art/make-art.mjs draws the pictures when the website is built; none is in git. */
 const feed = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
-    <title>Discover Canada: the citizenship test book</title>
+    <title>Discover Canada: Citizenship Test Audio Book</title>
     <link>${site}</link>
     <atom:link href="${site}listen.xml" rel="self" type="application/rss+xml"/>
     <language>en-ca</language>
     <description>${x(about)}</description>
+    <content:encoded><![CDATA[${aboutHtml}]]></content:encoded>
     <copyright>Audio: Immigration, Refugees and Citizenship Canada</copyright>
-    <itunes:author>Audio by Immigration, Refugees and Citizenship Canada</itunes:author>
-    <itunes:image href="${site}icon-maskable.png"/>
-    <itunes:category text="Education"/>
+    <itunes:author>Audio: Immigration, Refugees and Citizenship Canada. Feed: paperbeaver</itunes:author>
+    <itunes:image href="${site}art/cover.jpg"/>
+    <image><url>${site}art/cover.jpg</url><title>Discover Canada: Citizenship Test Audio Book</title><link>${site}</link></image>
+    <itunes:category text="Education"><itunes:category text="Courses"/></itunes:category>
     <itunes:explicit>false</itunes:explicit>
     <itunes:type>serial</itunes:type>
     <itunes:block>Yes</itunes:block>
@@ -41,13 +61,16 @@ ${chapters
   .map(
     (c, i) => `    <item>
       <title>${x(c.title)}</title>
+      <itunes:title>${x(c.title)}</itunes:title>
       <itunes:episode>${i + 1}</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:duration>${c.seconds}</itunes:duration>
+      <itunes:image href="${site}art/${c.file.slice(0, 2)}.jpg"/>
       <guid isPermaLink="false">discover-canada-${c.file.slice(0, 2)}</guid>
       <pubDate>${date(i)}</pubDate>
-      <link>${page}</link>
-      <description>${x(`Chapter ${i + 1} of ${chapters.length}. Official page: ${page}`)}</description>
+      <link>${read}${c.read}.html</link>
+      <description>${x(notes(c))}</description>
+      <content:encoded><![CDATA[${notesHtml(c)}]]></content:encoded>
       <enclosure url="${files}${c.file}" length="${c.bytes}" type="audio/mpeg"/>
     </item>`,
   )
@@ -61,6 +84,13 @@ if (process.argv.includes("--check")) {
 } else if (!problems.length) fs.writeFileSync(OUT, feed);
 if (process.argv.includes("--live"))
   for (const c of chapters) {
+    const text = await fetch(`${read}${c.read}.html`, { signal: AbortSignal.timeout(30_000) })
+      .then((r) => (r.ok ? r.text() : ""))
+      .catch(() => "");
+    if (!text) problems.push(`${c.read}: the page is not there`);
+    else if (!text.includes(c.file)) problems.push(`${c.read}: the page does not link ${c.file}`);
+    if (c.now && !(await fetch(c.now.source, { signal: AbortSignal.timeout(30_000) }).catch(() => ({}))).ok)
+      problems.push(`${c.title}: its source is not there: ${c.now.source}`);
     const r = await fetch(files + c.file, { method: "HEAD", signal: AbortSignal.timeout(30_000) }).catch((e) => e);
     const size = Number(r.headers?.get("content-length"));
     if (!r.ok) problems.push(`${c.file}: ${r.status ?? r.message}`);

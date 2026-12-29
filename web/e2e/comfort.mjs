@@ -34,7 +34,7 @@ const VIEWS = {
   },
   "move progress": (p) => p.getByText("Use your progress on another device").click(),
   listen: async (p) => {
-    await p.getByText("Android, or one chapter without an app").click();
+    await p.getByText("Play one chapter without an app").click();
     await p.locator("#listen").scrollIntoViewIfNeeded();
   },
   "your data": async (p) => {

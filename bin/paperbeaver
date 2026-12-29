@@ -1,7 +1,7 @@
 #!/bin/bash
 # paperbeaver: Canadian paperwork and the citizenship test, private, on this Mac.
 #   bin/paperbeaver          open the web app
-#   bin/paperbeaver listen   open the official audio book in Podcasts
+#   bin/paperbeaver listen   copy the address of the official audio book, and open Podcasts
 #   bin/paperbeaver <verb>   run the engine (see bin/paperbeaver help)
 set -euo pipefail
 
@@ -50,8 +50,13 @@ case "${1:-}" in
     engine
     FEED="$("$ENGINE" listen)"
     echo "The official audio book: $FEED"
-    echo "In Podcasts, press Follow. An iPhone with the same Apple account then has it too."
-    [ "${2:-}" = --print ] || [ "$(uname)" != Darwin ] || open "podcast:${FEED#https:}"
+    echo "On an iPhone: Podcasts, Library, the ... button, Follow a Show by URL, paste."
+    echo "On a Mac: Podcasts, File, Follow a Show by URL, paste."
+    if [ "${2:-}" != --print ] && [ "$(uname)" = Darwin ]; then
+      printf %s "$FEED" | pbcopy
+      echo "Copied the address."
+      open "podcast:${FEED#https:}" # opens the box; Podcasts leaves it empty
+    fi
     ;;
   build) engine; web; echo "built" ;;
   *) engine; exec "$ENGINE" "$@" ;;
