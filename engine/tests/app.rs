@@ -93,7 +93,7 @@ fn settings_refuse_unknown_keys_and_folders_that_do_not_exist() {
 }
 
 #[test]
-fn an_agent_cannot_copy_the_sealed_files() {
+fn adopt_an_agent_cannot_copy_the_sealed_files() {
     let d = temp("adopt");
     let (code, out, _) = run(&d, false, &["adopt"]);
     assert_eq!(code, 2);
@@ -102,7 +102,7 @@ fn an_agent_cannot_copy_the_sealed_files() {
 }
 
 #[test]
-fn the_copy_is_exact_keeps_the_source_and_refuses_an_existing_target() {
+fn adopt_copy_is_exact_keeps_the_source_and_refuses_an_existing_target() {
     let d = temp("copy");
     let (from, to) = (d.join("from"), d.join("own/paperwork"));
     std::fs::create_dir_all(from.join("docs")).unwrap();
@@ -118,7 +118,7 @@ fn the_copy_is_exact_keeps_the_source_and_refuses_an_existing_target() {
 
 #[cfg(unix)]
 #[test]
-fn the_copy_refuses_links_and_leaves_nothing_behind() {
+fn adopt_copy_refuses_links_and_leaves_nothing_behind() {
     let d = temp("link");
     let from = d.join("from");
     std::fs::create_dir_all(&from).unwrap();
@@ -301,7 +301,7 @@ fn any_command_removes_an_old_report_page() {
 }
 
 #[test]
-fn the_copy_is_refused_when_other_people_have_files_there() {
+fn adopt_is_refused_when_other_people_have_files_there() {
     let d = temp("others");
     assert!(!loonleaf::app::other_people(&d));
     std::fs::create_dir_all(d.join("users/sam/paperwork")).unwrap();

@@ -504,7 +504,7 @@ pub fn run_as(
             else {
                 return Ok((
                     format!(
-                        "enter the day you became a PR first: run loonleaf set {pid} pr_date in a terminal"
+                        "enter the day you became a PR first: run bin/loonleaf set {pid} pr_date in a terminal"
                     ),
                     1,
                 ));

@@ -24,7 +24,9 @@ The only log is the gate's: `.metrics/events.jsonl`, never committed.
 | Metric | Goal | Pivot | Command |
 |---|---|---|---|
 | Pass on the first try ([VISION.md](VISION.md)) | yes | a "ready" learner fails: remove the estimate | ask the learner |
-| Guide quote problems | 0 | any | `node scripts/check-guide.mjs` |
+| Guide and official-page quote problems | 0 | any | `node scripts/check-guide.mjs` |
+| Clone to a passing doctor (US-01) | under 5 minutes | 2x | `time E2E_COLD=1 bash tests/e2e/us-01-setup.sh` |
+| Private values printed to an agent (US-03) | 0 | any | `bash tests/e2e/us-03-agent-refused.sh` |
 | Changed official pages | 0 | unfixed for 30 days | `bin/loonleaf sources --live` |
 | Comfort problems on the page | 0 | any | `node web/e2e/comfort.mjs` |
 | Gate time | under 120 s | 2x | `scripts/metrics.sh` |

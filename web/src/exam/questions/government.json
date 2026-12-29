@@ -37,7 +37,9 @@
     "quote": "Canada’s Head of State is a hereditary Sovereign",
     "now": {
       "text": "Today the Sovereign is King Charles III.",
-      "source": "https://www.canada.ca/en/canadian-heritage/services/crown-canada/monarch.html"
+      "source": "https://www.canada.ca/en/canadian-heritage/services/crown-canada/monarch.html",
+      "checked": "2026-12-29",
+      "proof": ["His Majesty King Charles III"]
     }
   },
   {
@@ -251,7 +253,9 @@
     "quote": "As Head of the Commonwealth, the Sovereign links Canada to 53 other nations",
     "now": {
       "text": "The guide's count is old: the Commonwealth now has 56 member countries, including Canada. The answer is still the Commonwealth.",
-      "source": "https://www.canada.ca/en/canadian-heritage/services/important-commemorative-days/commonwealth-day.html"
+      "source": "https://www.canada.ca/en/canadian-heritage/services/important-commemorative-days/commonwealth-day.html",
+      "checked": "2026-12-29",
+      "proof": ["The 56 member countries of the Commonwealth, including Canada"]
     }
   },
   {
@@ -295,5 +299,33 @@
     "level": 1,
     "chapter": "how-canadians-govern-themselves",
     "quote": "The members of the legislature are called members of the Legislative Assembly (MLAs)"
+  },
+  {
+    "id": "three-levels-of-government",
+    "q": "What are the three levels of government in Canada?",
+    "answers": [
+      "Federal, provincial or territorial, and municipal",
+      "Executive, legislative and judicial, in that order",
+      "House of Commons, Senate and Governor General",
+      "Royal, national and regional councils"
+    ],
+    "why": "Levels are places: country, province or territory, city. Branches are jobs: Executive, Legislative, Judicial.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "There are federal, provincial, territorial and municipal governments in Canada"
+  },
+  {
+    "id": "constitutional-monarchy-meaning",
+    "q": "What does it mean that Canada is a constitutional monarchy?",
+    "answers": [
+      "The Sovereign is Head of State and reigns under the Constitution",
+      "The Sovereign writes the laws and picks the Cabinet without Parliament",
+      "The Prime Minister is both the Head of State and the head of government",
+      "Voters elect a new Head of State every four years"
+    ],
+    "why": "Constitutional = the King follows the rule of law. The Prime Minister runs the government.",
+    "level": 1,
+    "chapter": "how-canadians-govern-themselves",
+    "quote": "Head of State is a hereditary Sovereign (Queen or King), who reigns in accordance with the Constitution"
   }
 ]

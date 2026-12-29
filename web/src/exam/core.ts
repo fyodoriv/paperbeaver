@@ -28,7 +28,7 @@ interface Raw {
   level: number;
   chapter?: string;
   quote?: string;
-  now?: { text: string; source: string };
+  now?: { text: string; source: string; checked: string };
   source?: string;
   checked?: string;
 }

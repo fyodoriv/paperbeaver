@@ -6,6 +6,7 @@ For an agent or a person. Run every command from the repo root.
 
 - macOS. The sealed tracker uses the Keychain and Touch ID.
 - [Rust](https://rustup.rs), Node, pnpm, `jq`, `git`, `curl`.
+- Swift for the Touch ID check: `xcode-select --install`.
 - Google Chrome, or your default browser.
 
 ## Steps

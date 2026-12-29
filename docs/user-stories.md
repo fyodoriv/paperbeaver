@@ -1,6 +1,7 @@
 # User stories
 
-Each story is something a person does end to end. Each case has a test in `tests/e2e/`.
+Each story is something a person does end to end. Each case names its test.
+A test in `tests/e2e/` runs the real app. The others are named tests in the web app or the engine.
 `scripts/check-docs.sh` fails when this file and the tests drift apart.
 The app sends no telemetry, so the metrics below are read by the person or by the gate.
 
@@ -22,6 +23,15 @@ The app sends no telemetry, so the metrics below are read by the person or by th
 | Case | Test |
 |---|---|
 | happy: every view works on phone and desktop | `tests/e2e/us-02-study.sh` |
+| mock test: 20 questions, 45 minutes, 15 to pass, no hints until the end | `web/src/test/app.test.tsx`: "a full mock test" |
+| mock test: the timer ends the test on the last question | `web/src/test/app.test.tsx`: "the timer warns" |
+| spaced review: a right answer comes back later, a miss comes back tomorrow | `web/src/test/core.test.ts`: "a right answer comes back later" |
+| readiness: the estimate starts at guessing, and "ready" needs all three signs | `web/src/test/core.test.ts`: "the estimate starts at guessing" |
+| day plan: every question is met before the test day | `web/src/test/core.test.ts`: "the plan meets every question" |
+| 30-day window: the start day counts, and a day outside is refused | `web/src/test/core.test.ts`: "the window is 30 days"; `app.test.tsx`: "the dates" |
+| test-day list: the ticks stay after a reload | `web/src/test/app.test.tsx`: "test-day ticks" |
+| phone and Mac page share progress: both sides merge (simulated store) | `web/src/test/app.test.tsx`: "devices share progress" |
+| error: storage is blocked, and the app says that it does not save | `web/src/test/app.test.tsx`: "blocked storage" |
 | error: the page cannot build and the command says why | `tests/e2e/us-02-no-pnpm.sh` |
 
 ## US-03: Track paperwork privately
@@ -33,13 +43,19 @@ The app sends no telemetry, so the metrics below are read by the person or by th
 |---|---|
 | happy: steps, marks, sealed files, ID numbers hidden | `tests/e2e/us-03-paperwork.sh` |
 | error: an agent cannot read or type private values | `tests/e2e/us-03-agent-refused.sh` |
+| other paperwork: passport, PR card and changes after citizenship have steps | `engine/tests/app.rs`: `list_shows_every_process_and_short_names_work` |
+| guided application: a good example passes, and each seeded mistake is found | `engine/tests/citizenship.rs`: `passes_the_synthetic_example`, `catches_each_seeded_defect` |
+| adopt: old sealed files are copied exactly, and the old ones stay | `engine/tests/app.rs`: `adopt_copy_is_exact_keeps_the_source_and_refuses_an_existing_target` |
+| error: adopt refuses an agent, a link, and a folder other people use | `engine/tests/app.rs`: tests that start with `adopt_` |
+| error: a changed or swapped sealed file is refused | `engine/tests/paperwork.rs`: `a_tampered_or_swapped_file_is_refused` |
 
 ## US-04: Trust the facts
 
 - **As** a learner or applicant, **I want** each fact tied to an official source, **so that** I can rely on it.
-- **Metric**: guide quotes or process facts that fail their check. **Target**: 0.
+- **Metric**: quotes or process facts that fail their check. **Target**: 0.
 
 | Case | Test |
 |---|---|
 | happy: quotes, processes, web copy and action list agree | `tests/e2e/us-04-facts.sh` |
-| error: a made-up quote is reported | `tests/e2e/us-04-bad-quote.sh` |
+| error: a made-up quote, a wrong or old office holder, or a chapter with no question is reported | `tests/e2e/us-04-bad-quote.sh` |
+| error: with no network nothing passes, and a process with no source fails | `tests/e2e/us-04-fail-closed.sh` |

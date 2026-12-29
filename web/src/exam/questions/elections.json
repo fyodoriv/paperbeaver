@@ -79,7 +79,9 @@
     "quote": "Canada is divided into 308 electoral districts",
     "now": {
       "text": "The guide says 308. There have been 343 districts since the 2025 election. Answer 343.",
-      "source": "https://www.ourcommons.ca/members/en/party-standings"
+      "source": "https://www.ourcommons.ca/members/en/constituencies",
+      "checked": "2026-12-29",
+      "proof": ["Canada is divided into 343 electoral districts"]
     }
   },
   {
@@ -245,7 +247,9 @@
     "quote": "The opposition party with the most members of the House of Commons is the Official Opposition",
     "now": {
       "text": "It is now called His Majesty's Loyal Opposition.",
-      "source": "https://www.ourcommons.ca/procedure-and-practice-4/ch01-3-e.html"
+      "source": "https://www.ourcommons.ca/procedure-and-practice-4/ch01-3-e.html",
+      "checked": "2026-12-29",
+      "proof": ["His Majesty's loyal opposition"]
     }
   },
   {
@@ -277,7 +281,9 @@
     "quote": "the Conservative Party, the Liberal Party, and the New Democratic Party",
     "now": {
       "text": "Seats have changed: the Bloc Québécois now has more MPs than the NDP. If the test asks for the guide's three, answer Conservative, Liberal and NDP.",
-      "source": "https://www.ourcommons.ca/members/en/party-standings"
+      "source": "https://www.ourcommons.ca/members/en/party-standings",
+      "checked": "2026-12-29",
+      "proof": ["NDP This party has less than 12 members in the House of Commons"]
     }
   },
   {

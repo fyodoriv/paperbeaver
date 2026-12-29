@@ -100,11 +100,8 @@ engine() { (cd engine && "$@"); }
 web() { (cd web && "$@"); }
 if [ -d web/node_modules ]; then :; else step web-install web pnpm install --frozen-lockfile --silent; fi
 step processes node scripts/check-processes.mjs
-if [ "${CHECK_OFFLINE:-0}" != 1 ] || [ -d .cache/guide ]; then
-  step guide node scripts/check-guide.mjs
-else
-  echo "check.sh: guide quotes skipped (offline, and the guide is not in .cache/guide)"
-fi
+# Never cached and never skipped: official pages change, and an unchecked quote is not a pass.
+key="" step guide node scripts/check-guide.mjs
 step rust-format engine cargo fmt --check
 step web-lint web pnpm -s lint
 step web-types web pnpm -s typecheck

@@ -6,6 +6,7 @@
     "why": "Charles III is King of Canada. The 2012 guide still shows Queen Elizabeth II, so answer with today's fact.",
     "level": 1,
     "source": "https://www.canada.ca/en/canadian-heritage/services/royal-family.html",
+    "proof": ["His Majesty King Charles III, the King of Canada"],
     "checked": "2026-12-29"
   },
   {
@@ -14,7 +15,8 @@
     "answers": ["Louise Arbour", "Mary Simon", "Julie Payette", "David Johnston"],
     "why": "Louise Arbour represents the Sovereign in Canada. Mary Simon held the job before.",
     "level": 1,
-    "source": "https://www.gg.ca/en",
+    "source": "https://www.gg.ca/en/governor-general",
+    "proof": ["Louise Arbour, Governor General of Canada, was sworn in on June 8, 2026"],
     "checked": "2026-12-29"
   },
   {
@@ -23,7 +25,8 @@
     "answers": ["Mark Carney", "Justin Trudeau", "Pierre Poilievre", "Doug Ford"],
     "why": "Mark Carney heads the federal government. Do not pick Doug Ford: Ford is Ontario's Premier.",
     "level": 1,
-    "source": "https://www.pm.gc.ca/en",
+    "source": "https://www.pm.gc.ca/en/about",
+    "proof": ["The Right Honourable Mark Carney, Prime Minister of Canada"],
     "checked": "2026-12-29"
   },
   {
@@ -32,7 +35,8 @@
     "answers": ["The Liberal Party", "The Conservative Party", "The New Democratic Party", "The Bloc Québécois"],
     "why": "The Liberals hold the most seats in the House of Commons.",
     "level": 1,
-    "source": "https://www.ourcommons.ca/members/en/party-standings",
+    "source": "https://www.pm.gc.ca/en/about",
+    "proof": ["Mark Carney is Canada's 24 th Prime Minister. He was elected Leader of the Liberal Party of Canada"],
     "checked": "2026-12-29"
   },
   {
@@ -42,6 +46,7 @@
     "why": "The Conservatives hold the second-most seats. Pierre Poilievre leads them and is Leader of the Opposition.",
     "level": 1,
     "source": "https://www.ourcommons.ca/members/en/pierre-poilievre(25524)",
+    "proof": ["Leader of the Opposition (Leader of the Official Opposition)", "Leader of the Conservative Party of Canada"],
     "checked": "2026-12-29"
   },
   {
@@ -50,7 +55,8 @@
     "answers": ["Edith Dumont", "Elizabeth Dowdeswell", "David Onley", "James Bartleman"],
     "why": "Edith Dumont represents the Sovereign in Ontario.",
     "level": 1,
-    "source": "https://lgontario.ca/en/",
+    "source": "https://lgontario.ca/en/her-honour/edith-dumont/",
+    "proof": ["The Honourable Edith Dumont is the 30th Lieutenant Governor of Ontario"],
     "checked": "2026-12-29"
   },
   {
@@ -60,6 +66,7 @@
     "why": "Doug Ford is Premier of Ontario. Premier = province, Prime Minister = Canada.",
     "level": 1,
     "source": "https://www.ontario.ca/page/premier",
+    "proof": ["Doug Ford, Premier of Ontario"],
     "checked": "2026-12-29"
   },
   {
@@ -74,6 +81,7 @@
     "why": "In Ontario, the New Democrats are the Official Opposition. Marit Stiles leads them.",
     "level": 1,
     "source": "https://www.ola.org/en/members/all/marit-stiles",
+    "proof": ["Leader of the Official Opposition", "Leader, New Democratic Party of Ontario"],
     "checked": "2026-12-29"
   },
   {
@@ -83,6 +91,7 @@
     "why": "Olivia Chow was re-elected Mayor of Toronto on October 26, 2026.",
     "level": 1,
     "source": "https://www.toronto.ca/city-government/council/office-of-the-mayor/",
+    "proof": ["About Mayor Olivia Chow"],
     "checked": "2026-12-29"
   }
 ]

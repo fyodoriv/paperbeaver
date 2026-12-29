@@ -11,8 +11,8 @@ reading old chats.
 ## Decision
 
 Record each such choice as `docs/decisions/NNNN-<title>.md` with Context,
-Decision, and Consequences. The first ones: the stack (Rust (cargo, clippy, rustfmt)) and the
-profile (assistant). The repo was scaffolded and scored with the
+Decision, and Consequences. The stack is Rust for the engine and TypeScript for the web app. The
+profile is assistant. The repo was scaffolded and scored with the
 `new-project` skill (`scripts/check-setup.sh --profile assistant --strict`).
 
 ## Consequences

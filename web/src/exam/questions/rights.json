@@ -202,10 +202,16 @@
       "The Constitution and the flag",
       "The Governor General and Parliament"
     ],
-    "why": "Canadians are loyal to a person, the Sovereign, who stands for all Canadians. Today that is King Charles III.",
+    "why": "Canadians are loyal to a person, the Sovereign, who stands for all Canadians.",
     "level": 1,
     "chapter": "oath-citizenship",
-    "quote": "And bear true allegiance To His Majesty King Charles the Third King of Canada"
+    "quote": "And bear true allegiance To His Majesty King Charles the Third King of Canada",
+    "now": {
+      "text": "The Sovereign is King Charles III.",
+      "source": "https://www.canada.ca/en/canadian-heritage/services/royal-family.html",
+      "checked": "2026-12-29",
+      "proof": ["His Majesty King Charles III, the King of Canada"]
+    }
   },
   {
     "id": "oath-promise-observe",
@@ -234,5 +240,61 @@
     "level": 2,
     "chapter": "oath-citizenship",
     "quote": "The Aboriginal and treaty rights of First Nations, Inuit and Métis peoples"
+  },
+  {
+    "id": "two-key-documents-rights",
+    "q": "Which two key documents contain our rights and freedoms?",
+    "answers": [
+      "Magna Carta and the Canadian Charter of Rights and Freedoms",
+      "The Treaty of Paris and the Statute of Westminster of 1931",
+      "The Canada Elections Act and the National Anthem Act",
+      "Hansard and the Order of Canada"
+    ],
+    "why": "Magna Carta (England, 1215) is the old one. The Charter (1982) is part of Canada's Constitution.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "The Constitution of Canada was amended in 1982 to entrench the Canadian Charter of Rights and Freedoms"
+  },
+  {
+    "id": "equality-of-women-and-men",
+    "q": "What does the equality of women and men mean in Canada?",
+    "answers": [
+      "Men and women are equal under the law",
+      "Men and women must do the same jobs",
+      "Men and women vote in separate elections",
+      "Married women give up some legal rights"
+    ],
+    "why": "The law is the same for all. Forced marriage and violence in the family are crimes in Canada.",
+    "level": 1,
+    "chapter": "rights-resonsibilities-citizenship",
+    "quote": "In Canada, men and women are equal under the law"
+  },
+  {
+    "id": "citizenship-ceremony-steps",
+    "q": "What do you do at your citizenship ceremony?",
+    "answers": [
+      "Take the Oath and sign the oath form",
+      "Write the knowledge test a second time",
+      "Give up the passport of your first country",
+      "Choose the province that you will live in"
+    ],
+    "why": "You take the Oath, sign the form and receive your citizenship certificate.",
+    "level": 2,
+    "chapter": "applying-citizenship",
+    "quote": "At the ceremony, you will: Take the Oath of Citizenship; Sign the oath form"
+  },
+  {
+    "id": "notice-to-appear-oath",
+    "q": "Which document tells you the date, time and place of your citizenship ceremony?",
+    "answers": [
+      "A Notice to Appear to Take the Oath",
+      "A voter information card",
+      "A Canadian Citizenship Certificate",
+      "A letter from your member of Parliament"
+    ],
+    "why": "It comes after you pass the test and meet the other requirements. You get the certificate at the ceremony.",
+    "level": 2,
+    "chapter": "applying-citizenship",
+    "quote": "This document tells you the date, time and place of your citizenship ceremony"
   }
 ]

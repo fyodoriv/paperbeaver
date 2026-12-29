@@ -28,7 +28,7 @@ The repo is private: you need access to clone it. Docs map: [docs/README.md](doc
 ## Features
 
 - **Exam trainer.** `bin/loonleaf` opens one HTML file. No server. Views: Today, Practice, Test day, Guides.
-  It has 306 practice questions: 297 quote the official guide, and 9 about office holders cite an official page.
+  It has 313 practice questions: 304 quote the official guide, and 9 about office holders quote an official page.
   Mock tests, spaced review, a score estimate and a day plan.
 - **Sealed tracker.** `bin/loonleaf list`. Every fact cites an official page.
   Dates, trips and scans are encrypted; only you enter them.
