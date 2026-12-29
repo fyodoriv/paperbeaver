@@ -12,7 +12,7 @@ export function Listen() {
       <h2>Listen to the book</h2>
       <p>
         The official guide, read aloud: {audio.chapters.length} chapters, {Math.floor(total / 60)} hours {total % 60}{" "}
-        minutes. Podcasts keeps your place and works offline.
+        minutes. Podcasts keeps your place. Download the chapters there to play them offline.
       </p>
       <div className="row">
         <a className="btn main" href={FEED.replace("https:", "podcast:")}>

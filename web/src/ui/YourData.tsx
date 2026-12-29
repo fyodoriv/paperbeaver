@@ -9,8 +9,8 @@ export function YourData({ saved, erase }: { saved: string; erase: () => void })
     <section aria-labelledby="your-data">
       <h2 id="your-data">Your data is private</h2>
       <p>
-        {saved} Nothing you do here is sent anywhere: no account, no cookies, no tracking. The page blocks itself from
-        sending data.
+        {saved} Nothing you do here is sent anywhere: no account, no cookies, no tracking. Your browser also blocks this
+        page from contacting other sites by itself.
       </p>
       <details>
         <summary>

@@ -6,7 +6,7 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 
 /**
  * The privacy promise, enforced by the browser: the page runs only its own script and may not
- * connect, load or send to anything. Only its icons and manifest load, from the same folder.
+ * contact other sites. Only its icons and manifest load, from the same folder (limits: docs/privacy.md).
  */
 const sealed = (): Plugin => ({
   name: "sealed-page",

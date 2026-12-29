@@ -6,7 +6,7 @@ Free practice for the Canadian citizenship test, and step-by-step checklists for
 No account, no ads, no tracking.
 
 **Private:** your answers, dates and ticks are saved only in your browser's local storage. The page
-cannot send them anywhere, and one button deletes them. [How it works](docs/privacy.md).
+sends them nowhere, your browser blocks it from contacting other sites, and one button deletes them. [How it works](docs/privacy.md).
 
 **[Open paperbeaver](https://fyodoriv.github.io/paperbeaver/)**: phone or computer, nothing to install.
 

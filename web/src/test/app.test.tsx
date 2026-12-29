@@ -260,6 +260,17 @@ test("a tick from a device with a fast clock can be undone here", () => {
   expect(box().checked).toBe(false);
 });
 
+test("delete in one tab ends the test that runs in another tab, so nothing is written back", () => {
+  render(<App now={now} />);
+  click("Save the dates");
+  click("Take a mock test");
+  choose(right()[0]);
+  localStorage.clear();
+  act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-progress", newValue: null })));
+  expect(screen.getByRole("button", { name: "Take a mock test" })).toBeTruthy();
+  expect(localStorage).toHaveLength(0);
+});
+
 test("the audio book: one tap opens it in Podcasts, and every chapter has a link", () => {
   render(<App now={now} />);
   const open = screen.getByRole("link", { name: "Open in Podcasts" }).getAttribute("href");

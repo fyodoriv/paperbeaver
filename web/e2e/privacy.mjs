@@ -58,6 +58,9 @@ check(
 );
 check((await ctx.cookies()).length === 0, "a cookie is set");
 
+const plain = site.got.filter((r) => !/^GET \/[\w.-]*$/.test(r));
+check(plain.length === 0, `normal use asked the website for: ${plain.join(", ")}`);
+
 // Code in the page tries to send the progress, to another site and to its own: the browser refuses.
 for (const to of [other.url, site.url])
   await p.evaluate(async (url) => {

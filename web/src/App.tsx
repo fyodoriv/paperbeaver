@@ -24,7 +24,7 @@ const fromHash = (): View => {
 const realNow = () => Date.now();
 
 export function App({ now = realNow }: { now?: () => number }) {
-  const { progress, change, saved, load, erase } = useProgress();
+  const { progress, change, saved, load, erase, erased } = useProgress();
   const [run, setRunState] = useState<Run | null>(() => cleanRun(read(RUN_KEY)));
   const [done, setDone] = useState<Run | null>(null);
   const [view, setView] = useState<View>(fromHash);
@@ -35,6 +35,12 @@ export function App({ now = realNow }: { now?: () => number }) {
     setRunSaved(write(RUN_KEY, r));
     setRunState(r);
   }, []);
+  // Deleted: a running test or a result would write its answers back.
+  useEffect(() => {
+    if (!erased) return;
+    setRun(null);
+    setDone(null);
+  }, [erased, setRun]);
   useEffect(() => {
     const on = () => {
       setView(fromHash());
@@ -148,14 +154,7 @@ export function App({ now = realNow }: { now?: () => number }) {
         <main>{body}</main>
         {!run && (
           <footer className="small">
-            <YourData
-              saved={SAVED[saved]}
-              erase={() => {
-                setRun(null);
-                setDone(null);
-                erase();
-              }}
-            />
+            <YourData saved={SAVED[saved]} erase={erase} />
             <p>
               A free practice app. It is not from the Government of Canada, and it is not legal advice. Your invitation
               and <Out href="https://www.canada.ca/en/services/immigration-citizenship.html">canada.ca</Out> are always

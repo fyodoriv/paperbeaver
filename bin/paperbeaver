@@ -49,9 +49,9 @@ case "${1:-}" in
   listen)
     engine
     FEED="$("$ENGINE" listen)"
-    [ "${2:-}" = --print ] || [ "$(uname)" != Darwin ] || open "podcast:${FEED#https:}"
     echo "The official audio book: $FEED"
     echo "In Podcasts, press Follow. An iPhone with the same Apple account then has it too."
+    [ "${2:-}" = --print ] || [ "$(uname)" != Darwin ] || open "podcast:${FEED#https:}"
     ;;
   build) engine; web; echo "built" ;;
   *) engine; exec "$ENGINE" "$@" ;;

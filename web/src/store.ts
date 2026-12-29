@@ -32,6 +32,8 @@ export function useProgress() {
   const [progress, setProgress] = useState<Progress>(() => clean(read(KEY)));
   const [saved, setSaved] = useState<Saved>("browser");
   const latest = useRef(progress);
+  /** Goes up each time the progress is deleted, here or in another tab. */
+  const [erased, setErased] = useState(0);
 
   const put = useCallback((change: Progress) => {
     // Another tab may have saved since this one read: keep its answers too.
@@ -48,6 +50,7 @@ export function useProgress() {
     write(KEY, null);
     latest.current = EMPTY;
     setProgress(EMPTY);
+    setErased((n) => n + 1);
   }, []);
 
   useEffect(() => {
@@ -78,5 +81,5 @@ export function useProgress() {
     [put],
   );
 
-  return { progress, change, saved, load, erase };
+  return { progress, change, saved, load, erase, erased };
 }

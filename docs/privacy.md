@@ -1,7 +1,7 @@
 # Privacy
 
 - **The web page** saves what you do only in your browser's local storage, on your device. It sends
-  nothing, and the browser enforces that.
+  nothing, and the browser blocks it from contacting other sites.
 - **The Mac app** (optional) saves application details in encrypted files on your own Mac. They never
   go into the web page.
 
@@ -25,9 +25,13 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
 - **What it is**: per question, how often you were right or wrong and when it returns; mock test
   scores and times; test-day and paperwork ticks; your two plan dates; Toronto, Ontario or elsewhere.
 - **Where**: in this browser (`localStorage`). A running test is kept there too, so a refresh keeps it.
-- **Sending is blocked**: the page carries a content security policy. The browser then refuses every
-  connection, form, frame and outside file, even if a bug in the page tried one. `tests/e2e/us-02-private.sh` proves it.
-- **Limits of that block**: links open other sites when you tap them. A browser extension that you
+- **Sending is blocked**: the page carries a content security policy. The browser then refuses
+  connections, forms, frames and files from other sites. `tests/e2e/us-02-private.sh` proves it.
+- **Limits of that block**: it does not stop a link or a change of page, or a picture from the page's own
+  folder on GitHub. The page has no code that puts your progress in either.
+- **Same address**: browsers share local storage between all sites under `fyodoriv.github.io`. Those are
+  other projects of the same author.
+- **Extensions**: a browser extension that you
   installed can read any page, this one too.
 - **Another device**: you save a file and add it there. The page sends nothing by itself.
 - **The website** is hosted by GitHub Pages. GitHub sees your IP address when you open it, as any host
@@ -39,7 +43,7 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
 - **It never holds** a name, an ID number or tracker data. The only dates you type are the test
   window dates. The rest are study timestamps.
 - **To delete it**: at the bottom of any view, open **What is saved, and how to delete it**, then
-  **Delete my data**. Delete the saved files too. Nobody can bring the data back.
+  **Delete my data**. Delete the saved files too. We cannot bring the data back. A backup of your device may still hold it.
 
 The page holds only public facts. Its ticks and the sealed tracker are separate: it never shows
 private tracker progress.
