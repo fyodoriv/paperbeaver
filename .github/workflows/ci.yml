@@ -1,4 +1,5 @@
-# The full gate on a clean Mac, then the website. Both run only while the repo is public.
+# The full gate on Linux, then the website. GitHub has few free Macs, so a Mac runs only what needs
+# one (Keychain, Touch ID, the documented setup): when those files change, and every week.
 name: ci
 on:
   push:
@@ -9,21 +10,50 @@ on:
     - cron: "17 9 * * 1" # weekly: finds an official page that changed
 permissions:
   contents: read
+# Only pull requests share a queue: a run that waits for a Mac must not hold back the next push.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
-  gate:
+  linux:
     if: github.event.repository.private == false
-    runs-on: macos-latest
-    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      mac: ${{ steps.changed.outputs.mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: brew install gitleaks
-      # The documented install. The runner has no pnpm, so Homebrew installs it as on a user's Mac.
+      - id: changed
+        name: Does this change need a Mac?
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          mac=false
+          need=(engine bin scripts/setup.sh scripts/doctor.sh tests/e2e/lib.sh
+            'tests/e2e/us-01-*' 'tests/e2e/us-03-*' tests/e2e/us-02-no-pnpm.sh)
+          # After a merge nothing waits for the Mac, so look at more: this file and the web packages.
+          [ "$EVENT" != push ] || need+=(.github/workflows/ci.yml web/package.json web/pnpm-lock.yaml web/vite.config.ts)
+          case "$EVENT" in
+            schedule | workflow_dispatch) mac=true ;;
+            *)
+              files="$(git diff --name-only "$BASE...HEAD" -- "${need[@]}")"
+              if [ -n "$files" ]; then mac=true; printf '%s\n' "$files"; fi ;;
+          esac
+          echo "mac=$mac" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock') }}
+      - run: npm install --global pnpm@9.12.0
+      - run: |
+          /home/linuxbrew/.linuxbrew/bin/brew install gitleaks
+          echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
       - run: scripts/setup.sh
       - run: scripts/check.sh
       # The podcast pictures: drawn here, so no picture file is in git.
@@ -32,10 +62,39 @@ jobs:
         if: github.ref == 'refs/heads/main'
         with:
           path: web/dist
+  mac:
+    needs: linux
+    if: needs.linux.outputs.mac == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # The documented install. The runner has no pnpm, so Homebrew installs it as on a user's Mac.
+      - run: scripts/setup.sh
+      - run: cargo test --quiet
+        working-directory: engine
+      - run: for t in tests/e2e/us-01-*.sh tests/e2e/us-02-no-pnpm.sh tests/e2e/us-03-*.sh; do "$t"; done
+  # The one check that main requires.
+  gate:
+    needs: [linux, mac]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          LINUX: ${{ needs.linux.result }}
+          MAC: ${{ needs.mac.result }}
+          NEEDS_MAC: ${{ needs.linux.outputs.mac }}
+        run: |
+          echo "linux: $LINUX, mac: $MAC, needs a Mac: $NEEDS_MAC"
+          [ "$LINUX" = success ]
+          if [ "$NEEDS_MAC" = true ]; then [ "$MAC" = success ]; else [ "$MAC" = skipped ]; fi
   website:
-    needs: gate
+    needs: linux
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency: { group: pages, cancel-in-progress: false }
     permissions:
       pages: write
       id-token: write
@@ -43,5 +102,14 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - id: newest
+        name: Is this still the newest version?
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          head="$(git ls-remote "https://github.com/$REPO" refs/heads/main | cut -f1)"
+          [ -n "$head" ]
+          if [ "$head" = "$GITHUB_SHA" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "A newer version is on main: not published."; fi
       - id: deploy
+        if: steps.newest.outputs.yes == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
