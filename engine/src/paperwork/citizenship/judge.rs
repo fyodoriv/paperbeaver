@@ -34,7 +34,7 @@ const NO_STAYS: &str = "collect nomads: no stay could be read";
 pub const KINDS: &[&str] = &[
     "pr-card", "passport", "id", "marital", "language", "leases", "linkedin", "nomads", "cra",
 ];
-const EVIDENCE_TTL_ENV: &str = "LOONLEAF_EVIDENCE_TTL_SECS";
+const EVIDENCE_TTL_ENV: &str = "PAPERBEAVER_EVIDENCE_TTL_SECS";
 
 struct Args {
     pos: Vec<String>,
@@ -489,7 +489,7 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
             Ok((out, 0))
         }
         _ => Err(
-            "usage: loonleaf citizenship <answers|questions|screen|template|put|show|collect|collect-all|status|police|versions|restore|proof|report>"
+            "usage: paperbeaver citizenship <answers|questions|screen|template|put|show|collect|collect-all|status|police|versions|restore|proof|report>"
                 .into(),
         ),
     }

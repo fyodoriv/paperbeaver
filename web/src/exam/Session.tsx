@@ -57,7 +57,8 @@ export function Why({ q }: { q: Question }) {
       )}
       {q.now && (
         <p className="quote">
-          Changed since the guide: {q.now.text} <Out href={q.now.source}>Official page</Out>
+          Changed since the guide: {q.now.text} Checked on {friendly(q.now.checked)}. Check it again in the week of your
+          test. <Out href={q.now.source}>Official page</Out>
         </p>
       )}
       {q.source && q.checked && (

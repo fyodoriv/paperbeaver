@@ -14,7 +14,7 @@ has "✓ pr-status" "private: dates, notes and files show with --reveal"
 try presence citizenship
 has "enter the day you became a PR first"
 ok doctor
-has "test key (LOONLEAF_TEST_VAULT_KEY)" "1 encrypted file"
+has "test key (PAPERBEAVER_TEST_VAULT_KEY)" "1 encrypted file"
 
 # Synthetic answers: the scratch file goes, the draft is sealed, ID numbers stay hidden.
 scratch="$E2E_TMP/answers.toml"
@@ -28,5 +28,5 @@ lacks CANARY
 ok citizenship status
 has "uci"
 lacks CANARY
-! grep -rq CANARY "$LOONLEAF_PRIVATE" || fail "a plain value is on disk"
+! grep -rq CANARY "$PAPERBEAVER_PRIVATE" || fail "a plain value is on disk"
 echo "ok US-03 paperwork"

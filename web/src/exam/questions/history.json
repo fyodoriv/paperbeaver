@@ -773,5 +773,19 @@
     "level": 2,
     "chapter": "canadas-history",
     "quote": "a central bank to manage the money supply and bring stability to the financial system"
+  },
+  {
+    "id": "remembrance-day-poppy-meaning",
+    "q": "What is the meaning of the Remembrance Day poppy?",
+    "answers": [
+      "To remember Canadians who served or died in wars",
+      "To remember our Sovereign, Queen Elizabeth II",
+      "To celebrate Confederation and the first Dominion Day",
+      "To honour prime ministers who have died"
+    ],
+    "why": "This is one of the guide's own sample questions. Poppy = sacrifice in wars, up to the present day.",
+    "level": 1,
+    "chapter": "study-questions",
+    "quote": "To remember the sacrifice of Canadians who have served or died in wars up to the present day"
   }
 ]

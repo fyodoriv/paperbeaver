@@ -1,17 +1,17 @@
 #!/bin/bash
-# loonleaf: Canadian paperwork and the citizenship test, private, on this Mac.
-#   bin/loonleaf          open the web app
-#   bin/loonleaf <verb>   run the engine (see bin/loonleaf help)
+# paperbeaver: Canadian paperwork and the citizenship test, private, on this Mac.
+#   bin/paperbeaver          open the web app
+#   bin/paperbeaver <verb>   run the engine (see bin/paperbeaver help)
 set -euo pipefail
 
 SELF="$0"
-while [ -L "$SELF" ]; do # `loonleaf` on the PATH may be a link to this file
+while [ -L "$SELF" ]; do # `paperbeaver` on the PATH may be a link to this file
   LINK="$(readlink "$SELF")"
   case "$LINK" in /*) SELF="$LINK" ;; *) SELF="$(dirname "$SELF")/$LINK" ;; esac
 done
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
-export LOONLEAF_ROOT="${LOONLEAF_ROOT:-$ROOT}"
-ENGINE="$ROOT/engine/target/release/loonleaf"
+export PAPERBEAVER_ROOT="${PAPERBEAVER_ROOT:-$ROOT}"
+ENGINE="$ROOT/engine/target/release/paperbeaver"
 PAGE="$ROOT/web/dist/index.html"
 
 newer() { # newer FILE SOURCES... : true when a source changed after FILE was built

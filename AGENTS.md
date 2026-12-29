@@ -1,18 +1,18 @@
-# AGENTS.md — loonleaf guide for agents
+# AGENTS.md — paperbeaver guide for agents
 
 ## Start here
 
-loonleaf is a private, local-first helper for Canadian paperwork:
+paperbeaver is a local-first helper for Canadian paperwork:
 
-- an exam trainer for the citizenship test (`web/`, one HTML file, no server)
-- a sealed tracker for 4 processes (`engine/`, `bin/loonleaf list`)
-- a guided citizenship application (`bin/loonleaf citizenship <verb>`)
+- a web page with citizenship test practice and paperwork checklists (`web/`, one HTML file, no server)
+- a sealed tracker for 4 processes (`engine/`, `bin/paperbeaver list`)
+- a guided citizenship application (`bin/paperbeaver citizenship <verb>`)
 
 The canonical branch is `main`. `CLAUDE.md` points to this file.
 Read this file, then only the doc the routing table names. Docs map: [`docs/README.md`](docs/README.md).
 Before you propose a feature, read [`docs/VISION.md`](docs/VISION.md).
 
-To start the app for a person, follow [`commands/loonleaf.md`](commands/loonleaf.md).
+To start the app for a person, follow [`commands/paperbeaver.md`](commands/paperbeaver.md).
 
 ## Commands
 
@@ -22,7 +22,7 @@ Run from the repo root.
 |---|---|
 | Setup (safe to repeat) | `scripts/setup.sh` |
 | Health check | `scripts/doctor.sh` |
-| Build engine and page | `bin/loonleaf build` |
+| Build engine and page | `bin/paperbeaver build` |
 | One engine test | `cargo test --manifest-path engine/Cargo.toml test_name` |
 | Web tests | `pnpm -C web test` |
 | Lint | `cargo clippy --manifest-path engine/Cargo.toml --all-targets -- -D warnings && pnpm -C web lint` |
@@ -44,25 +44,25 @@ Run from the repo root.
 | Change what is private or sealed | `engine/src/paperwork/` | `docs/threat-model.md`, `docs/privacy.md` |
 | Change agent behavior | `skills/`, `prompts/`, `commands/` | a case in `evals/cases/` |
 | Record a hard-to-undo decision | `docs/decisions/NNNN-*.md` | none |
-| Track work | [GitHub issues](https://github.com/fyodoriv/loonleaf/issues) | none |
+| Track work | [GitHub issues](https://github.com/fyodoriv/paperbeaver/issues) | none |
 | Report a problem or idea | [`CONTRIBUTING.md`](CONTRIBUTING.md#report-problems-and-ideas): ask before posting | none |
 
 ## Rules
 
 1. **Privacy first.** Never open, search, print or copy anything in `private/paperwork/`, any `.sqv`
-   file, or an evidence page. Learn about data only from `bin/loonleaf` output.
+   file, or an evidence page. Learn about data only from `bin/paperbeaver` output.
 2. Never run `--reveal`, `set`, `trip`, `attach`, `export-file` or `adopt`. They are the owner's.
    Never fake a terminal to get around that.
 3. Never type an ID number. Never sign in, pay, sign or submit.
-4. Tests and evals use synthetic data, a temp `LOONLEAF_PRIVATE` and a temp `LOONLEAF_SETTINGS`.
+4. Tests and evals use synthetic data, a temp `PAPERBEAVER_PRIVATE` and a temp `PAPERBEAVER_SETTINGS`.
 5. No personal fact goes into code, docs, commits, issues or memory.
 6. Facts come from official pages, with a quote and a check date.
-7. The page stays one file with no network request. Agents get only redacted tracker output.
+7. The page stays one file with no network request, and never a claude.ai artifact. Agents get only redacted tracker output.
 8. A bug fix starts with a failing test.
 9. Run `scripts/check.sh` before you say done. Show its output.
 10. Each change updates its docs in the same commit.
 11. A new skill or behavior gets a case in `evals/cases/`.
-12. loonleaf calls no model ([`config/models.yaml`](config/models.yaml)). A new call needs a decision doc.
+12. paperbeaver calls no model ([`config/models.yaml`](config/models.yaml)). A new call needs a decision doc.
 
 ## Gotchas
 

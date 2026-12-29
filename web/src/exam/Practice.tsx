@@ -1,5 +1,5 @@
 import { Bar, Button } from "../ui/kit";
-import { type Progress, QUESTIONS, TOPICS, TOPIC_IDS, type Topic, missed } from "./core";
+import { type Progress, TOPICS, TOPIC_IDS, type Topic, bank, missed } from "./core";
 
 export function Practice({
   progress: p,
@@ -7,7 +7,9 @@ export function Practice({
 }: { progress: Progress; start: (title: string, ids: string[]) => void }) {
   const wrong = missed(p);
   const topic = (t: Topic) => {
-    const all = QUESTIONS.filter((q) => q.topic === t).map((q) => q.id);
+    const all = bank(p)
+      .filter((q) => q.topic === t)
+      .map((q) => q.id);
     return { t, all, known: all.filter((id) => p.cards[id]?.last).length };
   };
   return (

@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
-import { EMPTY, EXAM, QUESTIONS, answer, pack } from "../exam/core";
-import { ACTIONS, GUIDES } from "../paperwork/Guides";
+import { EMPTY, EXAM, QUESTIONS, answer, bank, pack } from "../exam/core";
+import { ACTIONS, GUIDES } from "../paperwork/Paperwork";
 
 const NOW = new Date(2028, 4, 2, 11).getTime();
 let time = NOW;
@@ -26,7 +26,6 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
-  window.claude = undefined;
 });
 
 test("a full mock test: no hints during it, pass mark and review after it", () => {
@@ -139,14 +138,14 @@ test("test-day ticks stay after a reload", () => {
 
 test("every guide opens, and no id or raw date is shown", () => {
   render(<App now={now} />);
-  click("Guides");
+  click("Paperwork");
   for (const a of ACTIONS) expect(screen.getByText(a.command)).toBeTruthy();
   for (const g of GUIDES) {
     click(new RegExp(`^${g.title.replace(/[()]/g, "\\$&")}`));
     const text = document.querySelector("main")?.textContent ?? "";
     expect(text).not.toContain(g.id);
     expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/);
-    click("All guides");
+    click("All paperwork");
   }
 });
 
@@ -161,42 +160,51 @@ test("blocked storage: the app works and says that it does not save", () => {
   expect(screen.getByText(/does not save your progress/)).toBeTruthy();
 });
 
-test("devices share progress: nothing is saved before the store answers, then both sides merge", async () => {
+test("a progress file from another device is added, and a wrong file changes nothing", async () => {
   const [a, b] = QUESTIONS;
-  const phone = answer(EMPTY, a.id, true, NOW);
-  localStorage.setItem("loonleaf-progress", pack(answer(EMPTY, b.id, false, NOW)));
-  const set = vi.fn(async (_: { body: string }) => {});
-  let next: (s: unknown) => void = () => {};
-  const doc = vi.fn(() => ({
-    set,
-    onSnapshot: (f: typeof next) => {
-      next = f;
-      return () => {};
-    },
-  }));
-  window.claude = { use: async (n: string) => (n === "db" ? { doc } : { id: async () => "me" }) } as never;
+  localStorage.setItem("paperbeaver-progress", pack(answer(EMPTY, b.id, false, NOW)));
   render(<App now={now} />);
-  await waitFor(() => expect(doc).toHaveBeenCalledWith("data/users/me/progress"));
-  const snap = (body: string, fromCache: boolean) => ({
-    exists: true,
-    data: () => ({ body }),
-    metadata: { fromCache },
-  });
-  vi.useFakeTimers();
-  const wait = () => act(() => vi.advanceTimersByTimeAsync(1700));
-  act(() => next(snap("", true)));
-  await wait();
-  expect(set).not.toHaveBeenCalled();
-  act(() => next(snap(pack(phone), false)));
-  await wait();
-  expect(set).toHaveBeenCalledTimes(1);
-  const body = set.mock.calls[0][0].body;
-  expect(Object.keys(JSON.parse(body).cards).sort()).toEqual([a.id, b.id].sort());
-  // Our own save comes back: no second save, so two devices never answer each other forever.
-  act(() => next(snap(body, false)));
-  await wait();
-  expect(set).toHaveBeenCalledTimes(1);
-  expect(within(document.body).getByText(/shared between your devices/)).toBeTruthy();
+  const give = (text: string) =>
+    fireEvent.change(screen.getByLabelText("Add a progress file"), {
+      target: { files: [{ text: async () => text }] },
+    });
+  const cards = () => Object.keys(JSON.parse(localStorage.getItem("paperbeaver-progress") ?? "{}").cards).sort();
+  for (const wrong of ["not json", "[]", '{"v":2}', "null"]) {
+    give(wrong);
+    await screen.findByText("This is not a paperbeaver progress file.");
+    expect(cards()).toEqual([b.id]);
+  }
+  give(pack(answer(EMPTY, a.id, true, NOW)));
+  await screen.findByText(/both devices/);
+  expect(cards()).toEqual([a.id, b.id].sort());
+});
+
+test("a paperwork step stays ticked after a reload and moves the next step", () => {
+  render(<App now={now} />);
+  click("Paperwork");
+  const g = GUIDES[0];
+  const [first, second] = g.steps.flatMap((x) => x.items);
+  const open = () => click(new RegExp(`^${g.title.replace(/[()]/g, "\\$&")}`));
+  open();
+  expect(screen.getByText(`Next: ${first.title}`)).toBeTruthy();
+  fireEvent.click(screen.getByLabelText(`Done: ${first.title}`));
+  cleanup();
+  render(<App now={now} />);
+  open();
+  expect(screen.getByText(`Next: ${second.title}`)).toBeTruthy();
+});
+
+test("the place decides which office holders are asked", () => {
+  render(<App now={now} />);
+  const n = () => {
+    click("Practice");
+    const text = screen.getByRole("button", { name: /Who holds office now/ }).textContent ?? "";
+    click("Today");
+    return Number(/of (\d+)/.exec(text)?.[1]);
+  };
+  const canada = n();
+  fireEvent.click(screen.getByLabelText("Toronto"));
+  expect(n()).toBe(canada + 4);
 });
 
 test("a blank mock answer is not studied: only answered questions change the plan", () => {
@@ -206,7 +214,7 @@ test("a blank mock answer is not studied: only answered questions change the pla
   time += (EXAM.minutes + 1) * 60_000; // the time runs out with 19 blank
   cleanup();
   render(<App now={now} />);
-  const saved = JSON.parse(localStorage.getItem("loonleaf-progress") ?? "{}");
+  const saved = JSON.parse(localStorage.getItem("paperbeaver-progress") ?? "{}");
   expect(Object.keys(saved.cards)).toHaveLength(1);
   expect(saved.mocks).toMatchObject([{ right: 1, of: 20 }]);
 });
@@ -214,22 +222,22 @@ test("a blank mock answer is not studied: only answered questions change the pla
 test("two tabs: a save in one tab keeps what the other tab saved", () => {
   render(<App now={now} />);
   const other = answer(EMPTY, QUESTIONS[0].id, true, NOW);
-  localStorage.setItem("loonleaf-progress", pack(other));
+  localStorage.setItem("paperbeaver-progress", pack(other));
   click("Test day");
   fireEvent.click(screen.getByLabelText("Turn off your VPN."));
-  const saved = JSON.parse(localStorage.getItem("loonleaf-progress") ?? "{}");
+  const saved = JSON.parse(localStorage.getItem("paperbeaver-progress") ?? "{}");
   expect(Object.keys(saved.cards)).toEqual([QUESTIONS[0].id]);
 });
 
 test("a page left open past midnight shows the new day's work", () => {
-  const seen = QUESTIONS.reduce((p, q) => answer(p, q.id, true, NOW), EMPTY);
-  localStorage.setItem("loonleaf-progress", pack(seen));
+  const seen = bank(EMPTY).reduce((p, q) => answer(p, q.id, true, NOW), EMPTY);
+  localStorage.setItem("paperbeaver-progress", pack(seen));
   render(<App now={now} />);
   const before = document.body.textContent;
   time += 86_400_000;
   act(() => void window.dispatchEvent(new Event("focus")));
   expect(document.body.textContent).not.toBe(before);
-  expect(document.body.textContent).toContain(`${QUESTIONS.length} questions`);
+  expect(document.body.textContent).toContain(`${bank(EMPTY).length} questions`);
 });
 
 test("a tick from a device with a fast clock can be undone here", () => {

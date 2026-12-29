@@ -106,7 +106,9 @@
     "quote": "In most provinces there is an appeal court and a trial court",
     "now": {
       "text": "The guide's \"Court of Queen's Bench\" is now called the Court of King's Bench.",
-      "source": "https://www.manitobacourts.mb.ca/court-of-queens-bench/news/court-of-king-s-bench/"
+      "source": "https://www.manitobacourts.mb.ca/court-of-queens-bench/news/court-of-king-s-bench/",
+      "checked": "2026-12-29",
+      "proof": ["shall be designated and described as the Court of King's Bench"]
     }
   },
   {

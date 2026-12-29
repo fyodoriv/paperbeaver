@@ -1,7 +1,7 @@
 # Recurring tasks
 
 Work on a cadence. When one fires, do it and bump its `**Last-fired**:` date in the same commit.
-Follow-ups go to [GitHub issues](https://github.com/fyodoriv/loonleaf/issues).
+Follow-ups go to [GitHub issues](https://github.com/fyodoriv/paperbeaver/issues).
 
 ## P1
 
@@ -13,7 +13,7 @@ Follow-ups go to [GitHub issues](https://github.com/fyodoriv/loonleaf/issues).
 - [ ] Health and facts checkup
   - **ID**: weekly-checkup
   - **Cadence**: weekly
-  - **Details**: Run `scripts/checkup.sh`, `bin/loonleaf sources --live`, and
+  - **Details**: Run `scripts/checkup.sh`, `bin/paperbeaver sources --live`, and
     `node scripts/check-guide.mjs --refresh`. A broken story or a changed fact is a P0 issue.
 
 ## P2

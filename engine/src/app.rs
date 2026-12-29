@@ -1,4 +1,4 @@
-//! The `loonleaf` command: finds the person's folder, then hands the words to
+//! The `paperbeaver` command: finds the person's folder, then hands the words to
 //! the tracker or the citizenship guide. It always uses the real today: a
 //! pinned date could probe the presence count (threat model T4). It logs nothing.
 
@@ -9,21 +9,21 @@ use serde_json::json;
 use crate::paperwork::{citizenship::judge, cli, facts, presence};
 use crate::paths;
 
-const HELP: &str = "loonleaf: Canadian paperwork, private, on this Mac
+const HELP: &str = "paperbeaver: Canadian paperwork, private, on this Mac
 
-  bin/loonleaf                           open the web app (exam trainer and guides)
-  bin/loonleaf list                      every process, how far you are, what is next
-  bin/loonleaf steps <process>           the public checklist (citizenship, passport, ...)
-  bin/loonleaf show <process>            your progress; --reveal in a terminal shows dates
-  bin/loonleaf mark <process> <item> <todo|done|na>
-  bin/loonleaf set <process> <field>     enter a private date (terminal only)
-  bin/loonleaf presence <process>        enough days in Canada? yes or no
-  bin/loonleaf sources --live            re-read every official page we cite
-  bin/loonleaf doctor                    check the sealed folder
-  bin/loonleaf citizenship <verb>        the guided citizenship application
-  bin/loonleaf config [set <key> <value>] settings
-  bin/loonleaf adopt                     copy your sealed files into this repo's private/
-  bin/loonleaf actions --json            every action, for agents
+  bin/paperbeaver                           open the web app (exam trainer and guides)
+  bin/paperbeaver list                      every process, how far you are, what is next
+  bin/paperbeaver steps <process>           the public checklist (citizenship, passport, ...)
+  bin/paperbeaver show <process>            your progress; --reveal in a terminal shows dates
+  bin/paperbeaver mark <process> <item> <todo|done|na>
+  bin/paperbeaver set <process> <field>     enter a private date (terminal only)
+  bin/paperbeaver presence <process>        enough days in Canada? yes or no
+  bin/paperbeaver sources --live            re-read every official page we cite
+  bin/paperbeaver doctor                    check the sealed folder
+  bin/paperbeaver citizenship <verb>        the guided citizenship application
+  bin/paperbeaver config [set <key> <value>] settings
+  bin/paperbeaver adopt                     copy your sealed files into this repo's private/
+  bin/paperbeaver actions --json            every action, for agents
 ";
 
 /// Every action: name, where it runs, what it does. The web app shows this list
@@ -95,7 +95,7 @@ fn config(args: &[String]) -> Said {
             Ok((format!("{key} is back to its default"), 0))
         }
         _ => Ok((
-            "usage: loonleaf config [show | set <key> <value> | unset <key>]".into(),
+            "usage: paperbeaver config [show | set <key> <value> | unset <key>]".into(),
             2,
         )),
     }
@@ -171,7 +171,7 @@ pub fn other_people(data: &Path) -> bool {
 fn adopt(terminal: bool) -> Said {
     if !terminal {
         return Ok((
-            "loonleaf: only you copy your sealed files, in a terminal; agents and pipes cannot"
+            "paperbeaver: only you copy your sealed files, in a terminal; agents and pipes cannot"
                 .into(),
             2,
         ));
@@ -190,9 +190,9 @@ fn adopt(terminal: bool) -> Said {
                 .into(),
         );
     }
-    if !presence::confirm("copy your sealed paperwork into loonleaf") {
+    if !presence::confirm("copy your sealed paperwork into paperbeaver") {
         return Ok((
-            "loonleaf: macOS did not confirm you; nothing was copied".into(),
+            "paperbeaver: macOS did not confirm you; nothing was copied".into(),
             2,
         ));
     }
@@ -200,7 +200,7 @@ fn adopt(terminal: bool) -> Said {
     paths::set_setting("data", "")?;
     Ok((
         format!(
-            "copied {n} sealed files to {} and compared each one. loonleaf uses them now.\nThe old folder is unchanged: {}. Check `bin/loonleaf list`, then delete it yourself.",
+            "copied {n} sealed files to {} and compared each one. paperbeaver uses them now.\nThe old folder is unchanged: {}. Check `bin/paperbeaver list`, then delete it yourself.",
             to.display(),
             from.display()
         ),
@@ -234,7 +234,7 @@ fn dispatch(args: &[String]) -> Said {
         "actions" => {
             let rows: Vec<_> = ACTIONS
                 .iter()
-                .map(|(name, runs, what)| json!({"name": name, "runs": runs, "what": what, "command": format!("bin/loonleaf {name}")}))
+                .map(|(name, runs, what)| json!({"name": name, "runs": runs, "what": what, "command": format!("bin/paperbeaver {name}")}))
                 .collect();
             Ok((serde_json::to_string_pretty(&rows).unwrap_or_default(), 0))
         }
@@ -248,11 +248,11 @@ fn dispatch(args: &[String]) -> Said {
             let home = paths::home(user.as_deref())?;
             cli::run(&args, &home, today)
         }
-        w => Err(format!("no command '{w}'; see bin/loonleaf help")),
+        w => Err(format!("no command '{w}'; see bin/paperbeaver help")),
     }
 }
 
-/// Runs `loonleaf ARGS…` and returns the exit code.
+/// Runs `paperbeaver ARGS…` and returns the exit code.
 pub fn run(args: &[String]) -> i32 {
     match dispatch(args) {
         Ok((out, code)) => {

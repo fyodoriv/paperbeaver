@@ -73,7 +73,7 @@ async function live() {
     let detail = "";
     let missing = [];
     try {
-      const r = await fetch(url, { headers: { "user-agent": "loonleaf" }, signal: AbortSignal.timeout(20_000) });
+      const r = await fetch(url, { headers: { "user-agent": "paperbeaver" }, signal: AbortSignal.timeout(20_000) });
       if (r.status === 404 || r.status === 410) [status, detail] = ["CHANGED", ` (HTTP ${r.status})`];
       else if (!r.ok) [status, detail] = ["UNREACHABLE", ` (HTTP ${r.status})`];
       else if (!allowed(r.url)) [status, detail] = ["CHANGED", ` (redirects to ${r.url})`];

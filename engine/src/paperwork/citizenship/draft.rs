@@ -511,7 +511,7 @@ pub fn add_proof(
         }
         i += 1;
     };
-    let work = std::env::temp_dir().join(format!("loonleaf-proof-{}", rand_hex()));
+    let work = std::env::temp_dir().join(format!("paperbeaver-proof-{}", rand_hex()));
     std::fs::create_dir(&work).map_err(|e| format!("cannot make a private temp folder: {e}"))?;
     let sealed_ok = (|| {
         chmod(&work, 0o700)?;

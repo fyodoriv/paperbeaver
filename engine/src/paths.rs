@@ -1,6 +1,6 @@
 //! Where things live: the repo, the settings file and the private data folder.
 //!
-//! Order for the data folder: `$LOONLEAF_PRIVATE` (tests), then `data` in the
+//! Order for the data folder: `$PAPERBEAVER_PRIVATE` (tests), then `data` in the
 //! settings file, then `private/` in the repo. The sealed files are in its
 //! `paperwork/` folder. `--user NAME` picks `users/NAME/` inside it instead.
 
@@ -10,10 +10,10 @@ fn env(key: &str) -> Option<String> {
     std::env::var(key).ok().filter(|v| !v.is_empty())
 }
 
-/// The repo root: `$LOONLEAF_ROOT` (set by `bin/loonleaf`), else three
+/// The repo root: `$PAPERBEAVER_ROOT` (set by `bin/paperbeaver`), else three
 /// folders above the binary (`engine/target/release/`).
 pub fn root() -> PathBuf {
-    if let Some(r) = env("LOONLEAF_ROOT") {
+    if let Some(r) = env("PAPERBEAVER_ROOT") {
         return resolve_path(Path::new(&r));
     }
     let exe = std::env::current_exe().unwrap_or_default();
@@ -39,10 +39,10 @@ pub fn resolve_path(p: &Path) -> PathBuf {
 }
 
 pub fn settings_file() -> PathBuf {
-    if let Some(f) = env("LOONLEAF_SETTINGS") {
+    if let Some(f) = env("PAPERBEAVER_SETTINGS") {
         return PathBuf::from(f);
     }
-    PathBuf::from(env("HOME").unwrap_or_default()).join(".config/loonleaf/settings.toml")
+    PathBuf::from(env("HOME").unwrap_or_default()).join(".config/paperbeaver/settings.toml")
 }
 
 /// The settings a person may change: key, default, what it does.
@@ -104,12 +104,12 @@ pub fn set_setting(key: &str, value: &str) -> Result<(), String> {
 /// Where the data folder is. A broken setting never falls back to the
 /// default: an empty tracker must not look like lost work.
 pub fn data_root() -> Result<PathBuf, String> {
-    if let Some(p) = env("LOONLEAF_PRIVATE") {
+    if let Some(p) = env("PAPERBEAVER_PRIVATE") {
         return Ok(resolve_path(Path::new(&p)));
     }
     match setting("data")? {
         Some(p) if !Path::new(&p).is_dir() => Err(format!(
-            "the data folder in {} does not exist: {p}. Fix it: bin/loonleaf config set data <folder>",
+            "the data folder in {} does not exist: {p}. Fix it: bin/paperbeaver config set data <folder>",
             settings_file().display()
         )),
         Some(p) => Ok(resolve_path(Path::new(&p))),
@@ -135,10 +135,10 @@ pub fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
-/// The person's folder: `--user`, then `$LOONLEAF_USER`, then the data folder itself.
+/// The person's folder: `--user`, then `$PAPERBEAVER_USER`, then the data folder itself.
 pub fn home(user: Option<&str>) -> Result<PathBuf, String> {
     let root = data_root()?;
-    let Some(u) = user.map(str::to_string).or_else(|| env("LOONLEAF_USER")) else {
+    let Some(u) = user.map(str::to_string).or_else(|| env("PAPERBEAVER_USER")) else {
         return Ok(root);
     };
     if !valid_name(&u) {

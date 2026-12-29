@@ -19,7 +19,10 @@ const LISTS: { title: string; items: [string, string][] }[] = [
       ],
       ["browser", "Use Chrome or Safari, with a stable internet connection."],
       ["id", "Find your PR card (an expired one is fine) or another valid photo ID with your signature."],
-      ["numbers", "Have your application number and your UCI on paper. Never type them into this app."],
+      [
+        "numbers",
+        "Have your application number and your UCI (the client number on your invitation) on paper. Never type them into this app.",
+      ],
       ["names", "Learn who represents you: your Member of Parliament and your member of the provincial legislature."],
       ["office", "Practice “Who holds office now” again. Those answers can change."],
     ],
@@ -85,15 +88,25 @@ export function TestDay({ progress: p, tick }: { progress: Progress; tick: (id: 
       ))}
       <h2>Find your representatives</h2>
       <p>
-        <Out href="https://www.ourcommons.ca/members/en/search">Your Member of Parliament</Out>, by postal code. In
-        Ontario: <Out href="https://www.ola.org/en/members/current">your Member of Provincial Parliament (MPP)</Out>.
-        This app’s provincial questions about office holders are for Ontario.
+        <Out href="https://www.ourcommons.ca/members/en/search">Your Member of Parliament</Out>, by postal code.{" "}
+        {!p.place || p.place.id === "other" ? (
+          <>
+            For your province or territory, look up four names on its official site: the Lieutenant Governor or
+            Commissioner, the Premier, the party in opposition, and your own representative. This app has those
+            questions only for Ontario.
+          </>
+        ) : (
+          <>
+            In Ontario:{" "}
+            <Out href="https://www.ola.org/en/members/current">your Member of Provincial Parliament (MPP)</Out>.
+          </>
+        )}
       </p>
       <h2>If it does not go well</h2>
       <p>
-        You have {EXAM.tries} tries in your {EXAM.windowDays} days. After three failed tries, IRCC invites you to a
-        hearing with an officer. If the site breaks and you cannot return within {EXAM.minutes} minutes, write to the
-        address in your invitation. <Out href={PAGES.results}>Results and next steps</Out>
+        You have {EXAM.tries} tries in your {EXAM.windowDays} days. After three failed tries, the immigration department
+        (IRCC) invites you to a hearing with an officer. If the site breaks and you cannot return within {EXAM.minutes}{" "}
+        minutes, write to the address in your invitation. <Out href={PAGES.results}>Results and next steps</Out>
       </p>
       <h2>What is official</h2>
       <p>

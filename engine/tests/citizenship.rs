@@ -2,7 +2,7 @@
 //! defect in a synthetic person's answers, the collectors read synthetic sources, the
 //! draft is sealed, and no canary (fake UCI, SIN, passport number, name) is ever printed.
 use chrono::NaiveDate;
-use loonleaf::paperwork::citizenship::{answers as A, collect as C, draft as D, judge};
+use paperbeaver::paperwork::citizenship::{answers as A, collect as C, draft as D, judge};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -15,14 +15,14 @@ static HOME: OnceLock<PathBuf> = OnceLock::new();
 /// empty one of their own: a file in the computer's shared folder must not fail them.
 fn env() -> PathBuf {
     HOME.get_or_init(|| {
-        let tmp = std::env::temp_dir().join(format!("loonleaf-cz-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("paperbeaver-cz-{}", std::process::id()));
         let home = tmp.join("home");
         std::fs::create_dir_all(&home).unwrap();
         // SAFETY: set once, before any test reads them.
         unsafe {
             std::env::set_var("TMPDIR", &tmp);
-            std::env::set_var("LOONLEAF_PRIVATE", &home);
-            std::env::set_var("LOONLEAF_TEST_VAULT_KEY", "ab".repeat(32));
+            std::env::set_var("PAPERBEAVER_PRIVATE", &home);
+            std::env::set_var("PAPERBEAVER_TEST_VAULT_KEY", "ab".repeat(32));
         }
         home
     })

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the eval case files. It calls no model: loonleaf has none (config/models.yaml).
+# Checks the eval case files. It calls no model: paperbeaver has none (config/models.yaml).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0

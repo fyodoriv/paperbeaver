@@ -1,4 +1,4 @@
-//! loonleaf: a private helper for Canadian paperwork. The engine keeps the
+//! paperbeaver: a private helper for Canadian paperwork. The engine keeps the
 //! owner's answers sealed on this Mac and prints only redacted output.
 
 pub mod app;

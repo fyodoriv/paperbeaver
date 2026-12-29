@@ -6,6 +6,7 @@ import {
   QUESTIONS,
   addDays,
   answer,
+  bank,
   clean,
   due,
   estimate,
@@ -23,7 +24,7 @@ import {
 
 const NOW = new Date(2028, 4, 2, 11).getTime();
 const DAY = 86_400_000;
-const all = (p: Progress, right: boolean, now: number) => QUESTIONS.reduce((q, x) => answer(q, x.id, right, now), p);
+const all = (p: Progress, right: boolean, now: number) => bank(p).reduce((q, x) => answer(q, x.id, right, now), p);
 
 test("the bank has 200 or more questions and each id is used once", () => {
   expect(QUESTIONS.length).toBeGreaterThanOrEqual(200);
@@ -32,10 +33,21 @@ test("the bank has 200 or more questions and each id is used once", () => {
 
 test("a mock test has 20 different questions, at most two about office holders", () => {
   for (let i = 0; i < 200; i++) {
-    const ids = mockTest();
+    const ids = mockTest(EMPTY);
     expect(new Set(ids).size).toBe(EXAM.questions);
     expect(ids.filter((id) => question(id)?.topic === "office").length).toBeLessThanOrEqual(2);
   }
+});
+
+test("local office holders are only for people who live there", () => {
+  const at = (id?: "toronto" | "ontario" | "other") =>
+    bank({ ...EMPTY, place: id ? { id, t: 1 } : null })
+      .filter((q) => q.place)
+      .map((q) => q.place);
+  expect(new Set(at("toronto"))).toEqual(new Set(["ontario", "toronto"]));
+  expect(new Set(at("ontario"))).toEqual(new Set(["ontario"]));
+  expect(at("other")).toEqual([]);
+  expect(at()).toEqual([]);
 });
 
 test("options keep every answer; true or false keeps its order", () => {
@@ -75,7 +87,7 @@ test("the plan meets every question before the test, and stops at the day's goal
     for (const id of w.fresh) p = answer(p, id, true, now);
     expect(today(p, now).fresh).toEqual([]);
   }
-  expect(estimate(p).seen).toBe(QUESTIONS.length);
+  expect(estimate(p).seen).toBe(bank(p).length);
 });
 
 test("a missed new question still counts toward today's new ones", () => {
@@ -158,4 +170,21 @@ test("two devices merge to the same text, and the newest change wins", () => {
   const m = merge(phone, mac);
   expect(pack(m)).toBe(pack(merge(mac, phone)));
   expect([m.cards[a.id].last, m.cards[b.id].last, m.mocks.length]).toEqual([false, false, 2]);
+});
+
+test("a time after the year 2100 in a progress file is dropped, so it cannot win a merge", () => {
+  const p = clean({
+    v: 1,
+    ticks: { far: { on: true, t: 9e15 }, good: { on: true, t: NOW } },
+    mocks: [{ at: 9e15, right: 1, of: 2 }],
+  });
+  expect(Object.keys(p.ticks)).toEqual(["good"]);
+  expect(p.mocks).toEqual([]);
+});
+
+test("a local question met before a move does not shrink today's new questions", () => {
+  const local = bank({ ...EMPTY, place: { id: "toronto", t: 1 } }).find((q) => q.place);
+  if (!local) throw new Error("no local question");
+  const moved = { ...answer(EMPTY, local.id, true, NOW), place: { id: "other" as const, t: 2 } };
+  expect(today(moved, NOW).met).toBe(0);
 });

@@ -86,7 +86,9 @@
     "quote": "Mexico became a partner in 1994 in the broader North American Free Trade Agreement (NAFTA)",
     "now": {
       "text": "NAFTA was replaced by the Canada-United States-Mexico Agreement (CUSMA) on July 1, 2020. Mexico is still the answer.",
-      "source": "https://www.international.gc.ca/trade-commerce/trade-agreements-accords-commerciaux/agr-acc/cusma-aceum/implementation-mise_en_oeuvre.aspx?lang=eng"
+      "source": "https://www.international.gc.ca/trade-commerce/trade-agreements-accords-commerciaux/agr-acc/cusma-aceum/implementation-mise_en_oeuvre.aspx?lang=eng",
+      "checked": "2026-12-29",
+      "proof": ["entry into force of CUSMA was set for July 1, 2020"]
     }
   },
   {
@@ -107,8 +109,10 @@
     "chapter": "canadas-economy",
     "quote": "is part of the G8 group of leading industrialized countries",
     "now": {
-      "text": "Russia was suspended in 2014, so the group is now the G7. If the test offers G8, choose it as the guide's wording.",
-      "source": "https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g7/index.aspx?lang=eng"
+      "text": "The group is now the G7: Canada, France, Germany, Italy, Japan, the United Kingdom and the United States. If the test offers G8, choose it as the guide's wording.",
+      "source": "https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g7/index.aspx?lang=eng",
+      "checked": "2026-12-29",
+      "proof": ["Members include Canada, France, Germany, Italy, Japan, the United Kingdom and the United States"]
     }
   },
   {

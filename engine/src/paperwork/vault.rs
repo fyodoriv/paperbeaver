@@ -16,11 +16,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const MAGIC: &[u8; 4] = b"SQV1";
-pub const SERVICE: &str = "loonleaf";
+pub const SERVICE: &str = "paperbeaver";
 /// Older apps that held the same key, newest first: read once and copied to `SERVICE`.
-pub const LEGACY_SERVICES: &[&str] = &["cashcast", "sidequest"];
+pub const LEGACY_SERVICES: &[&str] = &["loonleaf", "cashcast", "sidequest"];
 pub const ACCOUNT: &str = "paperwork-key";
-pub const TEST_KEY_ENV: &str = "LOONLEAF_TEST_VAULT_KEY";
+pub const TEST_KEY_ENV: &str = "PAPERBEAVER_TEST_VAULT_KEY";
 
 fn aad(purpose: &str) -> Vec<u8> {
     format!("sidequest-vault:v1:{purpose}").into_bytes()
@@ -211,7 +211,7 @@ fn keychain_read(service: &str) -> Result<Option<[u8; 32]>, String> {
 
 /// No -U: never replace an existing item, whose key may still open the data.
 pub fn keychain_write_command(hex: &str) -> String {
-    format!("add-generic-password -s {SERVICE} -a {ACCOUNT} -l \"loonleaf\" -w {hex}\n")
+    format!("add-generic-password -s {SERVICE} -a {ACCOUNT} -l \"paperbeaver\" -w {hex}\n")
 }
 
 /// The key goes in on stdin (`security -i`), never as an argument.
@@ -253,7 +253,7 @@ pub fn with_key<T>(k: [u8; 32], f: impl FnOnce() -> T) -> T {
 }
 
 /// The key if one exists; None when none was made yet. A key found only in an
-/// older app's item is copied to the loonleaf item first; the old item stays.
+/// older app's item is copied to the paperbeaver item first; the old item stays.
 pub fn key() -> Result<Option<[u8; 32]>, String> {
     if let Some(k) = HELD.with(|h| *h.borrow()) {
         return Ok(Some(k));
@@ -272,7 +272,9 @@ pub fn key() -> Result<Option<[u8; 32]>, String> {
             keychain_write(&old)?;
             return match keychain_read(SERVICE)? {
                 Some(back) if back == old => Ok(Some(old)),
-                _ => Err("could not copy the paperwork key to the loonleaf Keychain item".into()),
+                _ => {
+                    Err("could not copy the paperwork key to the paperbeaver Keychain item".into())
+                }
             };
         }
     }

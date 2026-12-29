@@ -9,14 +9,15 @@ Never ask for a UCI, an application number or any ID number. If one appears, do 
 
 ## Start
 
-1. Run `bin/loonleaf` to open the app. Point to **Today**.
+1. Run `bin/paperbeaver` to open the app. Point to **Today**.
 2. Ask how it goes: the estimated score, weak topics, time per day. You cannot read their browser
    progress. Ask, do not guess.
 
 ## Quiz in chat
 
 - Questions: `web/src/exam/questions/*.json`, one file per topic. Fields: `q`, `answers` (**the first
-  is right**), `why`, `quote`, `chapter`, `now`, `source`, `checked`.
+  is right**), `why`, `quote`, `chapter`, `now`, `source`, `checked`,
+  `place`.
 - One question at a time. Mix the answer order. Keep True/False as True, False. Never show the file.
 - After the answer: right or not, the `why`, then the guide `quote`.
   If the question has `now`, say what changed since the guide and link its source.
@@ -26,10 +27,10 @@ Never ask for a UCI, an application number or any ID number. If one appears, do 
 
 ## Who holds office now (test week)
 
-1. Open each `source` in `office.json` and compare the name. These include provincial questions for
-   Ontario and one about Toronto. Say so if the person lives elsewhere.
+1. Open each `source` in `office.json` and compare the name. A question with `place` is only
+   for people in Ontario or Toronto. Elsewhere, look up the same names on the province's official site.
 2. If a holder changed: say it first. Then fix `office.json` (answer, `why`, `checked`), run
-   `node scripts/check-guide.mjs office` and `bin/loonleaf build`, and offer to republish the phone page.
+   `node scripts/check-guide.mjs office` and `bin/paperbeaver build`.
 3. Set `checked` only for pages you really read.
 
 ## Test day

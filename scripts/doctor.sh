@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Health check. One line per check: "ok", or "FAIL" plus the exact fix.
 # Exit 0 only when every check passes. Content-free: it never reads user data
-# (the sealed folder has its own check: bin/loonleaf doctor).
+# (the sealed folder has its own check: bin/paperbeaver doctor).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 

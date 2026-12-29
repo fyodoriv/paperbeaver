@@ -1,7 +1,7 @@
-# Agent dependencies for loonleaf. Preview: `agentbrew sync --dry-run`. Apply: `agentbrew sync`.
+# Agent dependencies for paperbeaver. Preview: `agentbrew sync --dry-run`. Apply: `agentbrew sync`.
 # Generated per-agent files (.claude/, .codex/) are outputs; edit this file instead.
 task_backend: github-issues
-repo: fyodoriv/loonleaf
+repo: fyodoriv/paperbeaver
 
 skills:
   - test-driven-development
@@ -14,6 +14,6 @@ skills:
 sources:
   - ./skills
 
-# /loonleaf and other slash commands deploy from here (one agent command starts the app).
+# /paperbeaver and other slash commands deploy from here (one agent command starts the app).
 commands:
   - ./commands

@@ -1,0 +1,130 @@
+import { type Progress, friendly } from "../exam/core";
+import { Bar, Button, Copy, Out } from "../ui/kit";
+import data from "./guides.json";
+
+export const GUIDES = data.guides;
+export const ACTIONS = data.actions;
+type Guide = (typeof GUIDES)[number];
+type Item = Guide["steps"][number]["items"][number];
+const tickId = (g: Guide, i: Item) => `${g.id}/${i.id}`;
+const items = (g: Guide) => g.steps.flatMap((s) => s.items);
+
+function Head({ g, p }: { g: Guide; p: Progress }) {
+  const all = items(g);
+  const done = all.filter((i) => p.ticks[tickId(g, i)]?.on);
+  const next = all.find((i) => !p.ticks[tickId(g, i)]?.on);
+  return (
+    <div className="card">
+      <h2>{next ? `Next: ${next.title}` : "Every step is done"}</h2>
+      <Bar label={`${g.title}: steps done`} value={done.length} max={all.length} />
+      <p className="small">
+        {done.length} of {all.length} steps done
+      </p>
+    </div>
+  );
+}
+
+export function Paperwork({
+  progress: p,
+  open,
+  show,
+  tick,
+}: {
+  progress: Progress;
+  open: string | null;
+  show: (id: string | null) => void;
+  tick: (id: string, on: boolean) => void;
+}) {
+  const g = GUIDES.find((x) => x.id === open);
+  if (g)
+    return (
+      <section>
+        <Button kind="quiet" onClick={() => show(null)}>
+          All paperwork
+        </Button>
+        <h1>{g.title}</h1>
+        {g.summary !== g.title && <p>{g.summary}</p>}
+        <Head g={g} p={p} />
+        <p className="small">
+          Tick a step when it is done, or when it does not apply to you. This page never asks for your documents, dates
+          or ID numbers.
+        </p>
+        {g.steps.map((s) => (
+          <div key={s.id}>
+            <h2>{s.title}</h2>
+            {s.items.map((i) => (
+              <div key={i.id} className="step">
+                <label className="box">
+                  <input
+                    id={`step-${i.id}`}
+                    type="checkbox"
+                    aria-label={`Done: ${i.title}`}
+                    checked={p.ticks[tickId(g, i)]?.on ?? false}
+                    onChange={(e) => tick(tickId(g, i), e.target.checked)}
+                  />
+                </label>
+                <details>
+                  <summary>
+                    <span className="grow">{i.title}</span>
+                  </summary>
+                  <p>{i.how}</p>
+                  {i.sources.map((x) => (
+                    <p key={x.url} className="small">
+                      <Out href={x.url}>{x.title}</Out>, checked {friendly(x.checked)}
+                    </p>
+                  ))}
+                </details>
+              </div>
+            ))}
+          </div>
+        ))}
+      </section>
+    );
+  return (
+    <section>
+      <h1>Paperwork, step by step</h1>
+      <p>Each checklist says what to do, what to have ready, and which official page says so.</p>
+      <ul className="topics">
+        {GUIDES.map((x) => {
+          const all = items(x);
+          const done = all.filter((i) => p.ticks[tickId(x, i)]?.on).length;
+          return (
+            <li key={x.id}>
+              <Button kind="option" onClick={() => show(x.id)}>
+                <span className="grow">
+                  <b>{x.title}</b>
+                  {x.summary !== x.title && <span className="small">{x.summary}</span>}
+                  <Bar label={`${x.title}: steps done`} value={done} max={all.length} />
+                </span>
+                <span className="small">
+                  {done} of {all.length}
+                </span>
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <h2>Keep dates and documents too</h2>
+      <p>
+        The free Mac version of paperbeaver also seals your dates, trips and scans on your own Mac, and works with an AI
+        agent. <Out href="https://github.com/fyodoriv/paperbeaver#readme">How to install it</Out>
+      </p>
+      <details>
+        <summary>
+          <span className="grow">Commands of the Mac version</span>
+        </summary>
+        <ul className="actions">
+          {ACTIONS.map((a) => (
+            <li key={a.name}>
+              <span className="grow">
+                {a.what}
+                {a.runs === "terminal" && <span className="small">Only you, in Terminal</span>}
+              </span>
+              <Copy text={a.command} label={`Copy the command: ${a.what}`} />
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}

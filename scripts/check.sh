@@ -8,7 +8,7 @@
 # Fast yet full: a step that passed is skipped while the repo's inputs are
 # unchanged (hash of tracked, staged, unstaged, and untracked files, like the
 # nx cache). Any change re-runs every step. NO_CACHE=1 forces a full run (do it
-# after a tool upgrade). CHECK_OFFLINE=1 skips steps that need the network.
+# after a tool upgrade). CHECK_OFFLINE=1 skips the tasks lint. The guide check always needs the network.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-full}"
@@ -100,11 +100,8 @@ engine() { (cd engine && "$@"); }
 web() { (cd web && "$@"); }
 if [ -d web/node_modules ]; then :; else step web-install web pnpm install --frozen-lockfile --silent; fi
 step processes node scripts/check-processes.mjs
-if [ "${CHECK_OFFLINE:-0}" != 1 ] || [ -d .cache/guide ]; then
-  step guide node scripts/check-guide.mjs
-else
-  echo "check.sh: guide quotes skipped (offline, and the guide is not in .cache/guide)"
-fi
+# Never cached and never skipped: official pages change, and an unchecked quote is not a pass.
+key="" step guide node scripts/check-guide.mjs
 step rust-format engine cargo fmt --check
 step web-lint web pnpm -s lint
 step web-types web pnpm -s typecheck
@@ -113,7 +110,7 @@ if [ "$mode" != fast ]; then
   step rust-lint engine cargo clippy --all-targets -- -D warnings
   step rust-unit engine cargo test --quiet
   step web-unit web pnpm -s test
-  step build bin/loonleaf build
+  step build bin/paperbeaver build
   step export-guides scripts/export-guides.sh --check
 fi
 

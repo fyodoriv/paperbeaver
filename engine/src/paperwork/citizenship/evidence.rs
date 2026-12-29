@@ -325,7 +325,7 @@ pub fn evidence_page(x: &EvidenceInput) -> String {
 <section><h2>Police certificates</h2>{police}</section>
 {next}
 <section><h2>Answers</h2><div class="list">{cards}</div></section>
-<p class="foot">Made by <code>bin/loonleaf citizenship report</code> from your answers file. Make it again after each collect.</p>
+<p class="foot">Made by <code>bin/paperbeaver citizenship report</code> from your answers file. Make it again after each collect.</p>
 </main></body></html>
 "#,
         theme = crate::REPORT_THEME,

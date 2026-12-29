@@ -7,7 +7,7 @@ guided application, ID numbers. A change to it updates this page in the same PR.
 
 - Sealed data stays on the Mac: AES-256-GCM, key in the macOS Keychain, never in a file.
 - The web page holds public facts and your exam progress. It never holds tracker data.
-- loonleaf has no server, no telemetry and no event log. It calls no model.
+- paperbeaver has no server, no telemetry and no event log. It calls no model.
 - Agents get a redacted tracker view. Only you enter dates, trips and documents, in a terminal,
   after Touch ID or your login password.
 - The guided application is different: your agent reads your answers. ID numbers are hidden in
@@ -24,7 +24,7 @@ guided application, ID numbers. A change to it updates this page in the same PR.
 | A5 | Data key | Keychain only |
 | A6 | Official facts and questions | public, in git |
 | A7 | Application answers, including UCI, SIN and passport numbers | sealed draft, versions, proofs |
-| A8 | Exam progress | browser; claude.ai page store ([privacy.md](privacy.md#exam-progress)) |
+| A8 | Exam progress, paperwork ticks | browser, and files you save ([privacy.md](privacy.md#progress-on-the-web-page)) |
 
 The tracker never asks for ID numbers. The guided application does (A7).
 
@@ -72,15 +72,15 @@ Test names are functions in `engine/tests/`.
 - Format: `SQV1`, nonce (12), tag (16), ciphertext.
 - Additional data: `sidequest-vault:v1:<purpose>`. The old name stays so old files open
   (`opens_a_sidequest_blob`).
-- Key: 32 random bytes in the login Keychain, service `loonleaf`, account `paperwork-key`.
-  If it is missing, it is copied once from the `cashcast` or `sidequest` item, which stays.
+- Key: 32 random bytes in the login Keychain, service `paperbeaver`, account `paperwork-key`.
+  If it is missing, it is copied once from the `loonleaf` (this app's first name), `cashcast` or `sidequest` item, which stays.
 - Adapter: `engine/src/paperwork/vault.rs`.
 
 ## Tests never use the real Keychain
 
 When the data folder, and what its `paperwork` points to, is inside `/private/tmp`, `/private/var/folders`
 or `/tmp` (fixed paths: `TMPDIR` is not used), the vault never calls `/usr/bin/security`
-unless a fake `security` is first on PATH. Tests pass a synthetic key in `LOONLEAF_TEST_VAULT_KEY`; only that key skips Touch ID, and it cannot open real data. The vault refuses
+unless a fake `security` is first on PATH. Tests pass a synthetic key in `PAPERBEAVER_TEST_VAULT_KEY`; only that key skips Touch ID, and it cannot open real data. The vault refuses
 that variable for any other folder, and the doctor fails on it.
 
 ## Not protected
@@ -98,7 +98,7 @@ that variable for any other folder, and the doctor fails on it.
 - Daily yes/no answers from the redacted view could, over time, reveal the day a rule flips.
 - Someone who can write the folder can put back an older sealed file. GCM proves it is ours, not
   that it is the newest.
-- Plain files outside loonleaf: originals, mail, the official portal. Memory and swap (FileVault
+- Plain files outside paperbeaver: originals, mail, the official portal. Memory and swap (FileVault
   covers disk).
 - Losing the Keychain key: the sealed data is then gone.
 

@@ -44,11 +44,12 @@ const VIEWS = {
     await finish(p);
     await tap(p, "Back to today");
   },
+  "move progress": (p) => p.getByText("Use your progress on another device").click(),
   practice: (p) => tap(p, "Practice"),
   "test day": (p) => tap(p, "Test day"),
-  guides: (p) => tap(p, "Guides"),
-  "one guide": async (p) => {
-    await tap(p, "Guides");
+  paperwork: (p) => tap(p, "Paperwork"),
+  "one checklist": async (p) => {
+    await tap(p, "Paperwork");
     await tap(p, /passport/i);
     await p.locator("summary").first().click();
   },
@@ -102,7 +103,7 @@ function audit() {
   const name = (e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.id).trim().slice(0, 40)}"`;
   for (const e of document.querySelectorAll("button, a, input, summary")) {
     if (!seen(e)) continue;
-    const box = (e.type === "checkbox" ? e.closest("label") : e).getBoundingClientRect();
+    const box = (["checkbox", "radio"].includes(e.type) ? e.closest("label") : e).getBoundingClientRect();
     // A link inside a sentence needs the height only (WCAG 2.5.8 exempts it).
     if (box.height < 43.5 || (e.tagName !== "A" && box.width < 43.5))
       out.push(`target ${Math.round(box.width)}x${Math.round(box.height)}: ${name(e)}`);
@@ -151,7 +152,7 @@ for (const [screen, viewport] of Object.entries(SCREENS))
       await ctx.close();
     }
 
-// Taps from the start page: study 1, mock test 1, one topic 2, one guide 2 (VIEWS above uses these paths).
+// Taps from the start page: study 1, mock test 1, one topic 2, one checklist 2 (VIEWS above uses these paths).
 const ctx = await b.newContext({ viewport: SCREENS.phone });
 const p = await ctx.newPage();
 await p.goto(page);

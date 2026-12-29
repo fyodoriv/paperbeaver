@@ -15,7 +15,7 @@ The owner first. Then newcomers to Canada who study for the citizenship test.
 
 - **Metric**: the learner passes the real test on the first try.
 - **Target**: yes, for each learner who was "ready" in the app (all three checks done).
-- **Measured by**: the official result page, reported by the learner. loonleaf collects nothing.
+- **Measured by**: the official result page, reported by the learner. paperbeaver collects nothing.
   The early signal is in the app: 18 or more of 20 in 3 mock tests in a row.
 
 ## Non-goals
@@ -28,7 +28,7 @@ The owner first. Then newcomers to Canada who study for the citizenship test.
 
 No telemetry exists, so we ask people. Review on each date.
 
-- **2027-03-31**: stop if `node scripts/check-guide.mjs` or `bin/loonleaf sources --live` has
+- **2027-03-31**: stop if `node scripts/check-guide.mjs` or `bin/paperbeaver sources --live` has
   reported changed facts for more than 30 days with no fix.
 - **2027-06-30**: archive if nobody finished a mock test in the last 60 days.
 - **2027-12-31**: drop newcomer features if no newcomer besides the owner has used it.
