@@ -29,8 +29,9 @@ export function App({ now = realNow }: { now?: () => number }) {
   const [view, setView] = useState<View>(fromHash);
   const [guide, setGuide] = useState<string | null>(null);
 
+  const [runSaved, setRunSaved] = useState(true);
   const setRun = useCallback((r: Run | null) => {
-    write(RUN_KEY, r);
+    setRunSaved(write(RUN_KEY, r));
     setRunState(r);
   }, []);
   useEffect(() => {
@@ -142,6 +143,7 @@ export function App({ now = realNow }: { now?: () => number }) {
             ))}
           </nav>
         )}
+        {run && !runSaved && <p className="notice">{SAVED.off}</p>}
         <main>{body}</main>
         {!run && (
           <footer className="small">

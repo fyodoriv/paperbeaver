@@ -160,6 +160,15 @@ test("blocked storage: the app works and says that it does not save", () => {
   expect(screen.getByText(/does not save your progress/)).toBeTruthy();
 });
 
+test("blocked storage: a mock test says at once that a reload loses it", () => {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  render(<App now={now} />);
+  click("Take a mock test");
+  expect(screen.getByText(/does not save your progress/)).toBeTruthy();
+});
+
 test("a progress file from another device is added, and a wrong file changes nothing", async () => {
   const [a, b] = QUESTIONS;
   localStorage.setItem("paperbeaver-progress", pack(answer(EMPTY, b.id, false, NOW)));
