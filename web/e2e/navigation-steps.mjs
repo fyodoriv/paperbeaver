@@ -7,7 +7,7 @@ const VIEWS = {
 };
 const PASSPORT = "paperwork/ca-passport-adult";
 
-export async function checkNavigation(ctx, url, { desktop, pressBack }) {
+export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
   const problems = [];
   let checks = 0;
   let part = "";
@@ -42,7 +42,14 @@ export async function checkNavigation(ctx, url, { desktop, pressBack }) {
     await p.evaluate(() => history.forward());
     await settle();
   };
+  /** An emulator is slow: gives the address up to 3 seconds to become the right one. */
+  const reached = async (want) => {
+    for (let i = 0; i < 30 && hash() !== want; i++) await p.waitForTimeout(100);
+    await settle();
+    return hash() === want;
+  };
   const at = async (want, heading, how) => {
+    await reached(want);
     check(hash() === want, `${how}: the address is #${hash()}, not #${want}`);
     const text = p.url().startsWith(url) ? await h1() : "(left the site)";
     check(heading.test(text), `${how}: the page shows "${text}"`);
@@ -113,7 +120,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack }) {
         ["result", "today"],
       ]) {
         await fresh(bad);
-        check(hash() === good, `#${bad} stays #${hash()}, not #${good}`);
+        check(await reached(good), `#${bad} stays #${hash()}, not #${good}`);
         check((await p.locator("nav [aria-current=page]").count()) === 1, `#${bad}: no view is marked as open`);
       }
     },
@@ -228,6 +235,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack }) {
   };
   for (const [name, run] of Object.entries(steps)) {
     part = name;
+    say?.(name);
     try {
       await run();
     } catch (e) {
