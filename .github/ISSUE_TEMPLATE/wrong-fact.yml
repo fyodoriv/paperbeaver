@@ -1,0 +1,21 @@
+name: Wrong or old fact
+description: A question, an answer or a paperwork step does not match the official page
+title: "Fact: "
+body:
+  - type: markdown
+    attributes:
+      value: Everyone can read this. Leave out names, dates of your application, ID numbers and documents.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong?
+      description: Copy the question or the step.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Official page that shows the right fact
+      placeholder: https://www.canada.ca/...
+    validations:
+      required: true

@@ -1,0 +1,13 @@
+name: Idea
+description: A province, a kind of paperwork, or anything that would help
+title: "Idea: "
+body:
+  - type: markdown
+    attributes:
+      value: Everyone can read this. Leave out names, dates of your application, ID numbers and documents.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help you, and when would you use it?
+    validations:
+      required: true

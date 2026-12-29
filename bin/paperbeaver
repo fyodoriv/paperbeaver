@@ -20,7 +20,7 @@ newer() { # newer FILE SOURCES... : true when a source changed after FILE was bu
 }
 
 engine() {
-  newer "$ENGINE" "$ROOT/engine/src" "$ROOT/engine/processes" "$ROOT/engine/assets" "$ROOT/engine/Cargo.toml" || return 0
+  newer "$ENGINE" "$ROOT/engine/src" "$ROOT/engine/processes" "$ROOT/engine/assets" "$ROOT/engine/Cargo.toml" "$ROOT/engine/Cargo.lock" || return 0
   command -v cargo >/dev/null || { echo "Rust is missing. Install it: https://rustup.rs" >&2; exit 1; }
   echo "… Building the engine. The first build takes a minute or two." >&2
   cargo build --release --quiet --manifest-path "$ROOT/engine/Cargo.toml"
@@ -29,7 +29,7 @@ engine() {
 
 web() {
   local web="$ROOT/web"
-  newer "$PAGE" "$web/src" "$web/index.html" "$web/package.json" "$web/vite.config.ts" || return 0
+  newer "$PAGE" "$web/src" "$web/public" "$web/index.html" "$web/package.json" "$web/pnpm-lock.yaml" "$web/vite.config.ts" || return 0
   command -v pnpm >/dev/null || { echo "pnpm is missing. Install it: npm i -g pnpm" >&2; exit 1; }
   echo "… Building the web app." >&2
   # Built beside the old page and swapped in, so a failed build never breaks it.

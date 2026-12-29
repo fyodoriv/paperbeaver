@@ -1,0 +1,15 @@
+# A pull request when a dependency has a new version. Each one runs the full gate.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /engine
+    schedule: { interval: monthly }
+    groups: { cargo: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: monthly }
+    groups: { npm: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }

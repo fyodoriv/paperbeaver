@@ -1,0 +1,24 @@
+name: Something does not work
+description: The website or the Mac app fails or surprises you
+title: "Bug: "
+body:
+  - type: markdown
+    attributes:
+      value: Everyone can read this. Leave out names, dates of your application, ID numbers and documents.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what did you expect, and what happened?
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [Website on a phone, Website on a computer, Mac app]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Browser or macOS version

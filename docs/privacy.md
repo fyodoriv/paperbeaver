@@ -21,6 +21,9 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
   scores and times; test-day and paperwork ticks; your two plan dates; Toronto, Ontario or elsewhere.
 - **Where**: in this browser (`localStorage`). A running test is kept there too, so a refresh keeps it.
 - **Another device**: you save a file and add it there. The page sends nothing by itself.
+- **The website** is hosted by GitHub Pages. GitHub sees your IP address when you open it, as any host
+  does ([its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
+  paperbeaver has no analytics and gets nothing.
 - **A paperwork tick can show what you apply for** to someone who uses the same browser.
 - **It never holds** a name, an ID number or tracker data. The only dates you type are the test
   window dates. The rest are study timestamps.

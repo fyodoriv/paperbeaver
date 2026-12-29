@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>paperbeaver</title>
+  <rect width="512" height="512" rx="112" fill="#0f4757"/>
+  <circle cx="148" cy="118" r="44" fill="#8a5532"/><circle cx="148" cy="120" r="21" fill="#d9ac7f"/>
+  <circle cx="364" cy="118" r="44" fill="#8a5532"/><circle cx="364" cy="120" r="21" fill="#d9ac7f"/>
+  <path d="M256 66C352 66 400 134 400 220C400 312 342 358 256 358C170 358 112 312 112 220C112 134 160 66 256 66Z" fill="#8a5532"/>
+  <ellipse cx="256" cy="264" rx="100" ry="70" fill="#d9ac7f"/>
+  <circle cx="190" cy="182" r="20" fill="#0b0f10"/><circle cx="197" cy="175" r="7" fill="#fff"/>
+  <circle cx="322" cy="182" r="20" fill="#0b0f10"/><circle cx="329" cy="175" r="7" fill="#fff"/>
+  <ellipse cx="256" cy="222" rx="37" ry="25" fill="#0b0f10"/>
+  <path d="M214 310h40v62a8 8 0 0 1-8 8h-24a8 8 0 0 1-8-8zM258 310h40v62a8 8 0 0 1-8 8h-24a8 8 0 0 1-8-8z" fill="#fff"/>
+  <path d="M136 404h240v108H136z" fill="#f4f8f8"/>
+  <path d="M182 454l17 18 32-40" fill="none" stroke="#c2183a" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M254 438h78M254 474h50" stroke="#7c9097" stroke-width="13" stroke-linecap="round"/>
+  <ellipse cx="134" cy="466" rx="27" ry="40" fill="#744526"/><ellipse cx="378" cy="466" rx="27" ry="40" fill="#744526"/>
+</svg>
