@@ -58,7 +58,8 @@ Run from the repo root.
 4. Tests and evals use synthetic data, a temp `PAPERBEAVER_PRIVATE` and a temp `PAPERBEAVER_SETTINGS`.
 5. No personal fact goes into code, docs, commits, issues or memory.
 6. Facts come from official pages, with a quote and a check date.
-7. The page stays one file with no network request, and never a claude.ai artifact. Agents get only redacted tracker output.
+7. The page stays one file, and never a claude.ai artifact. It sends only the three anonymous counts of
+   [decision 0006](docs/decisions/0006-three-anonymous-counts.md): never a new field or address without a new decision. Agents get only redacted tracker output.
 8. A bug fix starts with a failing test.
 9. Run `scripts/check.sh` before you say done. Show its output.
 10. Each change updates its docs in the same commit.

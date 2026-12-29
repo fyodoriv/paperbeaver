@@ -29,6 +29,7 @@ jobs:
       - run: node e2e/navigation.mjs
         env: { BROWSERS: "msedge,chrome,firefox,webkit" }
       - run: node e2e/privacy.mjs
+      - run: node e2e/count.mjs
       - run: node e2e/comfort.mjs
   android:
     runs-on: ubuntu-latest

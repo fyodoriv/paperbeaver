@@ -1,5 +1,5 @@
 /**
- * Where progress lives: in this browser only (localStorage). Nothing is sent anywhere. A file
+ * Where progress lives: in this browser only (localStorage). None of it is sent anywhere. A file
  * that the learner saves and opens moves it to another device. It holds practice results, two
  * dates, a place from a list of three, and ticks: never a name, an ID number or a document.
  */
@@ -28,7 +28,7 @@ export function write(key: string, value: unknown): boolean {
 
 export type Saved = "browser" | "off";
 /** Tries one write and removes it, so the first page can warn before anything is lost. */
-const works = () => write("paperbeaver-check", 1) && write("paperbeaver-check", null);
+export const works = () => write("paperbeaver-check", 1) && write("paperbeaver-check", null);
 
 export function useProgress() {
   const [progress, setProgress] = useState<Progress>(() => clean(read(KEY)));

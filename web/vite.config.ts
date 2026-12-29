@@ -5,8 +5,8 @@ import { type Plugin, defineConfig } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
 /**
- * The privacy promise, enforced by the browser: the page runs only its own script and may not
- * contact other sites. Only its icons and manifest load, from the same folder (limits: docs/privacy.md).
+ * The privacy promise, enforced by the browser: the page runs only its own script and may
+ * contact one other address, the anonymous counter (src/count.ts). Only its icons and manifest load, from the same folder (limits: docs/privacy.md).
  */
 const sealed = (): Plugin => ({
   name: "sealed-page",
@@ -26,6 +26,7 @@ const sealed = (): Plugin => ({
       `style-src ${hashes("style")}`,
       "img-src 'self'",
       "manifest-src 'self'",
+      "connect-src https://eu.i.posthog.com/i/v0/e/",
       "form-action 'none'",
       "base-uri 'none'",
     ].join("; ");

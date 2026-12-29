@@ -3,10 +3,11 @@
 # paperbeaver
 
 Free practice for the Canadian citizenship test, and step-by-step checklists for Canadian paperwork.
-No account, no ads, no tracking.
+No account, no ads, no cookies.
 
 **Private:** your answers, dates and ticks are saved only in your browser's local storage. The page
-sends them nowhere, your browser blocks it from contacting other sites, and one button deletes them. [How it works](docs/privacy.md).
+sends them nowhere, and one button deletes them. The website counts visits and finished rounds with no
+name and no ID, and a switch turns that off. [How it works](docs/privacy.md).
 
 **[Open paperbeaver](https://fyodoriv.github.io/paperbeaver/)**: phone or computer, nothing to install.
 

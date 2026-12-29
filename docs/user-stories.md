@@ -3,7 +3,7 @@
 Each story is something a person does end to end. Each case names its test.
 A test in `tests/e2e/` runs the real app. The others are named tests in the web app or the engine.
 `scripts/check-docs.sh` fails when this file and the tests drift apart.
-The app sends no telemetry, so the metrics below are read by the person or by the gate.
+The Mac app sends no telemetry and the website sends only [three anonymous counts](privacy.md#what-the-website-counts), so most metrics below are read by the person or by the gate.
 
 ## US-01: Set up
 
@@ -36,7 +36,7 @@ The app sends no telemetry, so the metrics below are read by the person or by th
 | another device: a saved progress file is added, and a wrong file changes nothing | `web/src/test/app.test.tsx`: "a progress file" |
 | my place: office questions for Ontario and Toronto are only for people there | `web/src/test/app.test.tsx`: "the place decides"; `core.test.ts`: "local office holders" |
 | listen: one address adds the official audio book to a podcast app, and every file is on canada.ca | `web/src/test/app.test.tsx`: "the audio book"; `node scripts/make-feed.mjs --check --live` |
-| private: progress is only in local storage, the browser blocks sending, and Delete removes it | `tests/e2e/us-02-private.sh`; `web/src/test/app.test.tsx`: "delete my data" |
+| private: progress is only in local storage, is never sent, and Delete removes it; the anonymous counts hold nothing else and stop on "no" | `tests/e2e/us-02-private.sh`; `web/src/test/app.test.tsx`: "delete my data" |
 | error: storage is blocked, and the app says that it does not save | `web/src/test/app.test.tsx`: "blocked storage" |
 | error: the page cannot build and the command says why | `tests/e2e/us-02-no-pnpm.sh` |
 

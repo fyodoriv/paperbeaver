@@ -13,10 +13,29 @@ The owner first. Then newcomers to Canada who study for the citizenship test.
 
 ## Success
 
+There are two goals: help learners pass, and show practical AI engineering.
+
+### 1. Learners pass
+
 - **Metric**: the learner passes the real test on the first try.
 - **Target**: yes, for each learner who was "ready" in the app (all three checks done).
-- **Measured by**: the official result page, reported by the learner. paperbeaver collects nothing.
+- **Measured by**: the official result page, reported by the learner. No result is collected.
   The early signal is in the app: 18 or more of 20 in 3 mock tests in a row.
+- **Use**: 20 finished mock tests in 28 days by 2027-06-30, from the
+  [anonymous counts](privacy.md#what-the-website-counts).
+
+### 2. It shows practical AI engineering
+
+AI agents write most of this project. The goal is to show, with numbers, how to make that safe to trust.
+
+| What it shows | Metric | Now | Target | Command |
+|---|---|---|---|---|
+| Grounded facts: code checks that each AI-written question has its quote on an official page | questions with a quote found | 313 of 313 | all | `node scripts/check-guide.mjs` |
+| Evals: a real model is graded on the rules for agents | cases that pass | not measured: `evals/run.sh` runs no model | 90 % by 2027-01-31 | to build ([issue](https://github.com/fyodoriv/paperbeaver/issues/23)) |
+| Guardrails: the tracker refuses to show or change private values for an agent | private tracker commands that an agent can run | 0 | 0 | `bash tests/e2e/us-03-agent-refused.sh` |
+| A write-up others can learn from | one page with the design, the numbers and what failed | none | by 2027-02-28 | [issue](https://github.com/fyodoriv/paperbeaver/issues/24) |
+
+New work must serve one of the two goals. When two tasks are equal, take the one that shows more AI engineering.
 
 ## Non-goals
 
@@ -26,12 +45,13 @@ The owner first. Then newcomers to Canada who study for the citizenship test.
 
 ## Kill criteria
 
-No telemetry exists, so we ask people. Review on each date.
+The anonymous counts and the commands above answer most of these. The last one needs a learner to tell us.
+Visits include the owner and repeat visitors, so the numbers are a high estimate. Review on each date.
 
 - **2027-03-31**: stop if `node scripts/check-guide.mjs` or `bin/paperbeaver sources --live` has
   reported changed facts for more than 30 days with no fix.
-- **2027-06-30**: archive if nobody finished a mock test in the last 60 days.
-- **2027-12-31**: drop newcomer features if no newcomer besides the owner has used it.
+- **2027-06-30**: archive if nobody finished a mock test in the last 60 days (`paperbeaver.mock`).
+- **2027-12-31**: drop newcomer features if there were fewer than 10 first visits in 90 days (`paperbeaver.visit`, `first`).
 - **Any time**: remove the score estimate if a "ready" learner fails the real test.
 
 ## Prior art
