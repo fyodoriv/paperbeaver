@@ -188,7 +188,7 @@ export function App({ now = realNow }: { now?: () => number }) {
             ))}
           </nav>
         )}
-        {run && !runSaved && <p className="notice">{SAVED.off}</p>}
+        {(saved === "off" || (run && !runSaved)) && <p className="notice">{SAVED.off}</p>}
         {run && !testing && (
           <div className="card row open-round">
             <p className="grow">
@@ -214,6 +214,7 @@ export function App({ now = realNow }: { now?: () => number }) {
           </div>
         )}
         <main tabIndex={-1}>{body}</main>
+        {testing && <p className="small">Private: your answers stay in this browser.</p>}
         {!testing && (
           <footer className="small">
             <YourData saved={SAVED[saved]} erase={erase} />

@@ -89,7 +89,7 @@ export function Session({
 }) {
   const mock = run.mode === "mock";
   const [left, setLeft] = useState(() => run.ends - now());
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"stop" | "finish" | null>(null);
   const it = run.items[run.at];
   const q = question(it.id) as Question;
   const shown = !mock && it.pick !== null;
@@ -138,7 +138,7 @@ export function Session({
   const go = (at: number) => change({ ...run, at });
   const forward = () => {
     if (!lastOne) go(run.at + 1);
-    else if (mock) setAsking(true);
+    else if (mock) setAsking("finish");
     else finish(run);
   };
   const keys = useRef((_: KeyboardEvent) => {});
@@ -216,17 +216,17 @@ export function Session({
       {asking ? (
         <div className="ask" role="alertdialog" aria-labelledby="ask-title">
           <p id="ask-title">
-            {lastOne
+            {asking === "finish"
               ? blank
                 ? `${blank} ${blank === 1 ? "question has" : "questions have"} no answer. A blank answer is a wrong answer.`
                 : "All questions have an answer. Finish the test?"
               : "Stop this test? Its answers are not saved."}
           </p>
           <div className="row">
-            <Button ref={stay} onClick={() => setAsking(false)}>
+            <Button ref={stay} onClick={() => setAsking(null)}>
               Keep going
             </Button>
-            {lastOne ? (
+            {asking === "finish" ? (
               <Button kind="main" onClick={() => finish(run)}>
                 Finish and see the score
               </Button>
@@ -238,7 +238,7 @@ export function Session({
         </div>
       ) : (
         <div className="row foot">
-          <Button kind="quiet" onClick={() => (mock ? setAsking(true) : stop())}>
+          <Button kind="quiet" onClick={() => (mock ? setAsking("stop") : stop())}>
             {mock ? "Stop the test" : "Stop here"}
           </Button>
           <span className="grow" />

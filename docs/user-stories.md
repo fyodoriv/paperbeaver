@@ -63,6 +63,7 @@ The app sends no telemetry, so the metrics below are read by the person or by th
 | Case | Test |
 |---|---|
 | happy: a tick stays after a reload, and the next step moves on | `web/src/test/app.test.tsx`: "a paperwork step" |
+| alternate: only the steps of the chosen way to apply show and count | `web/src/test/app.test.tsx`: "shows one way to apply" |
 | every checklist opens and shows its sources | `web/src/test/app.test.tsx`: "every guide opens" |
 
 ## US-04: Trust the facts

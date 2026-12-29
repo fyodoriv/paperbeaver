@@ -102,8 +102,8 @@
   },
   {
     "id": "leading-industrialized-group",
-    "q": "Canada belongs to which group of leading industrialized countries?",
-    "answers": ["The G8, which is now the G7", "The European Union", "The Arab League", "The African Union"],
+    "q": "Discover Canada says Canada is part of which group of leading industrialized countries?",
+    "answers": ["The G8", "The European Union", "The Arab League", "The African Union"],
     "why": "The 2012 guide says G8 and lists Russia. The group is now the G7.",
     "level": 2,
     "chapter": "canadas-economy",

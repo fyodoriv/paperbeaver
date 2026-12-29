@@ -280,10 +280,10 @@
     "chapter": "federal-elections",
     "quote": "the Conservative Party, the Liberal Party, and the New Democratic Party",
     "now": {
-      "text": "Seats have changed: the NDP now has fewer than 12 MPs. If the test asks for the guide's three, answer Conservative, Liberal and NDP.",
+      "text": "Seats have changed: the NDP now has fewer than 12 MPs, and the Bloc Québécois has more than the NDP. If the test asks for the guide's three, answer Conservative, Liberal and NDP.",
       "source": "https://www.ourcommons.ca/members/en/party-standings",
       "checked": "2026-12-29",
-      "proof": ["NDP This party has less than 12 members in the House of Commons"]
+      "proof": ["cois BQ NDP This party has less than 12 members in the House of Commons"]
     }
   },
   {

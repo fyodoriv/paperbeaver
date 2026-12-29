@@ -98,7 +98,7 @@
     "place": "toronto",
     "q": "Who is the Mayor of Toronto?",
     "answers": ["Olivia Chow", "John Tory", "Doug Ford", "Rob Ford"],
-    "why": "Olivia Chow was re-elected Mayor of Toronto on October 26, 2026.",
+    "why": "The City of Toronto names Olivia Chow as mayor on its own page.",
     "level": 1,
     "source": "https://www.toronto.ca/city-government/council/office-of-the-mayor/",
     "proof": ["About Mayor Olivia Chow"],

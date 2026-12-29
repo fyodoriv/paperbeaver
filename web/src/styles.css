@@ -675,6 +675,7 @@ summary .small {
 .actions .grow {
   flex-basis: 240px;
 }
+.step summary .grow .small,
 .actions .grow .small {
   display: block;
 }
