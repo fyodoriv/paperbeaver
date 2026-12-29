@@ -70,13 +70,18 @@ pub fn replace(ask: Option<Ask>) {
     REPLACED.with(|r| *r.borrow_mut() = ask);
 }
 
-/// True when the owner is at this Mac. A test data folder holds no real data,
-/// and the vault never opens the real Keychain for it, so no prompt is needed.
+/// False only when the test key opens the vault: it cannot open real data. A temp folder
+/// alone is not enough, because it can hold a copy of the real files.
+pub fn needs_owner() -> bool {
+    !super::vault::test_key_in_use()
+}
+
+/// True when the owner is at this Mac.
 pub fn confirm(reason: &str) -> bool {
     if let Some(answer) = REPLACED.with(|r| r.borrow().as_ref().map(|f| f(reason))) {
         return answer;
     }
-    if super::vault::test_home() {
+    if !needs_owner() {
         return true;
     }
     mac_ask(reason)

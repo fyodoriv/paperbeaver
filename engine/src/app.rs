@@ -220,6 +220,10 @@ fn dispatch(args: &[String]) -> Said {
     }
     let today = chrono::Local::now().date_naive();
     let word = args.first().map(String::as_str).unwrap_or("help");
+    // A report page left behind by anyone's run is removed by the next command.
+    for folder in crate::paperwork::vault::paperwork_folders() {
+        judge::remove_old_page(folder.parent().unwrap_or(&folder));
+    }
     match word {
         "help" | "--help" | "-h" => Ok((HELP.into(), 0)),
         "config" => config(&args[1..]),
@@ -242,7 +246,6 @@ fn dispatch(args: &[String]) -> Said {
         "citizenship" => judge::run(&args[1..], &paths::home(user.as_deref())?, today),
         w if ACTIONS.iter().any(|(n, _, _)| *n == w) => {
             let home = paths::home(user.as_deref())?;
-            judge::remove_old_page(&home);
             cli::run(&args, &home, today)
         }
         w => Err(format!("no command '{w}'; see bin/loonleaf help")),

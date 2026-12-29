@@ -1103,6 +1103,7 @@ fn doctor_finds_a_plain_file_or_an_open_folder_at_any_depth() {
     let old = root.join("files").join("old");
     std::fs::create_dir_all(&old).unwrap();
     std::fs::write(old.join("scan.txt"), "SYNTH").unwrap();
+    chmod(&old.join("scan.txt"), 0o644); // whatever umask this shell has
     let f = fails(&u);
     assert!(f.contains("unexpected folder"));
     assert!(f.contains("plain file"));

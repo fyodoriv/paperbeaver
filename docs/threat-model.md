@@ -53,7 +53,7 @@ Test names are functions in `engine/tests/`.
 | T2 | Data leaves the Mac | No server, no upload code. `sources --live` only fetches public pages over HTTPS | `config_values_cannot_break_out_of_their_quotes` (`engine/src/http.rs`) |
 | T3 | Data reaches logs | The engine writes no log or event. Errors do not quote typed values | `bad_input_names_the_rule_not_the_value` |
 | T4 | An agent or hosted model reads tracker data | Output that is not a terminal is redacted. Day count says met or not, never how many (a count gives away the PR date). Private verbs, `--reveal`, `--sign` and `--add-note` exit 2 without a terminal. Values are typed at prompts, so `ps` and shell history never see them. The tracker always uses the real today | `the_agent_view_is_redacted`, `the_agent_view_gives_away_no_date`, `agents_and_pipes_cannot_change_dates_try_sign_days_or_move_documents`, `private_values_are_typed_at_a_prompt_never_after_the_command`, `tests/e2e/us-03-agent-refused.sh` |
-| T5 | A program fakes a terminal | Private verbs first ask macOS for Touch ID or the login password, only through `/usr/bin/swift`. A no or a failure shows and changes nothing | `a_terminal_with_no_owner_present_gets_exit_2_and_no_private_value`, `a_changed_tmpdir_does_not_make_a_real_folder_a_test_folder`, `a_temp_folder_that_links_to_real_files_is_not_a_test_folder` |
+| T5 | A program fakes a terminal | Private verbs first ask macOS for Touch ID or the login password, only through `/usr/bin/swift`. A no or a failure shows and changes nothing | `a_terminal_with_no_owner_present_gets_exit_2_and_no_private_value`, `a_changed_tmpdir_does_not_make_a_real_folder_a_test_folder`, `a_temp_folder_that_links_to_real_files_is_not_a_test_folder`, `a_temp_folder_without_the_test_key_still_needs_the_owner` |
 | T6 | The web page leaks private data | The page is built from public questions and `guides.json`; it has no way to read the sealed folder. It makes no request to another site when opened as a file | `tests/e2e/us-02-study.sh`, `tests/e2e/us-04-facts.sh` |
 | T7 | Disk theft, lost backup, synced folder | Encryption; files 600. The doctor fails on links, hard links and a linked paperwork folder, and warns when the folder sits under a link | `doctor_fails_on_links_and_hard_links`, `doctor_fails_when_the_paperwork_folder_is_a_link` |
 | T8 | Someone edits a sealed file | GCM tag check; format version and purpose are bound, so a swapped file fails | `a_tampered_or_swapped_file_is_refused`, `wrong_purpose_or_key_or_tamper_reads_nothing` |
@@ -80,7 +80,7 @@ Test names are functions in `engine/tests/`.
 
 When the data folder, and what its `paperwork` points to, is inside `/private/tmp`, `/private/var/folders`
 or `/tmp` (fixed paths: `TMPDIR` is not used), the vault never calls `/usr/bin/security`
-and skips Touch ID. Tests pass a synthetic key in `LOONLEAF_TEST_VAULT_KEY`. The vault refuses
+unless a fake `security` is first on PATH. Tests pass a synthetic key in `LOONLEAF_TEST_VAULT_KEY`; only that key skips Touch ID, and it cannot open real data. The vault refuses
 that variable for any other folder, and the doctor fails on it.
 
 ## Not protected

@@ -86,7 +86,7 @@ pub fn test_home() -> bool {
 }
 
 /// Every `paperwork` folder in the data folder: the owner's and each `--user`'s.
-fn paperwork_folders() -> Vec<PathBuf> {
+pub fn paperwork_folders() -> Vec<PathBuf> {
     let root = crate::paths::private_root();
     let users = std::fs::read_dir(root.join("users"));
     std::iter::once(root.clone())
@@ -115,12 +115,21 @@ fn any_sealed() -> bool {
     false
 }
 
-/// False when this key does not open a tracker that already exists.
+/// False when this key does not open a tracker or an application draft that already exists.
 fn opens_what_exists(k: &[u8; 32]) -> bool {
     paperwork_folders()
         .iter()
-        .filter_map(|d| std::fs::read(d.join("state.sqv")).ok())
-        .all(|blob| open(k, &blob, super::store::STATE_PURPOSE).is_ok())
+        .flat_map(|d| {
+            [
+                (d.join("state.sqv"), super::store::STATE_PURPOSE),
+                (
+                    d.join("citizenship/answers.sqv"),
+                    super::citizenship::draft::PURPOSE,
+                ),
+            ]
+        })
+        .filter_map(|(f, purpose)| std::fs::read(f).ok().map(|blob| (blob, purpose)))
+        .all(|(blob, purpose)| open(k, &blob, purpose).is_ok())
 }
 
 fn security_on_path() -> Option<PathBuf> {

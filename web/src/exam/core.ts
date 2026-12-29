@@ -108,6 +108,12 @@ export const friendly = (d: string) =>
 /** Days until a question returns, by box: the more often it was right, the later. */
 export const GAPS = [1, 1, 3, 7, 14];
 
+/**
+ * The time of a change. Always later than the change it replaces, so a device with a slow
+ * clock can still undo what a device with a fast clock did.
+ */
+export const stamp = (now: number, before?: { t: number } | null) => Math.max(now, (before?.t ?? 0) + 1);
+
 /** The card after an answer. A miss goes back to the first box and returns tomorrow. */
 export function grade(card: Card | undefined, right: boolean, now: number): Card {
   const today = localDay(now);
@@ -121,7 +127,7 @@ export function grade(card: Card | undefined, right: boolean, now: number): Card
     wrong: (card?.wrong ?? 0) + (right ? 0 : 1),
     last: right,
     first: card?.first ?? today,
-    t: now,
+    t: stamp(now, card),
   };
 }
 export const answer = (p: Progress, id: string, right: boolean, now: number): Progress => ({

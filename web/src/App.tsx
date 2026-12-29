@@ -4,7 +4,7 @@ import { Practice } from "./exam/Practice";
 import { Result, type Run, Session, cleanRun, isRight, makeItem, score } from "./exam/Session";
 import { TestDay } from "./exam/TestDay";
 import { Today } from "./exam/Today";
-import { EXAM, answer, localDay, missed, mockTest, shuffle, today } from "./exam/core";
+import { EXAM, answer, localDay, missed, mockTest, shuffle, stamp, today } from "./exam/core";
 import { Guides } from "./paperwork/Guides";
 import { read, useProgress, write } from "./store";
 import { Button } from "./ui/kit";
@@ -115,7 +115,7 @@ export function App({ now = realNow }: { now?: () => number }) {
   ) : view === "test-day" ? (
     <TestDay
       progress={progress}
-      tick={(id, on) => change((p) => ({ ...p, ticks: { ...p.ticks, [id]: { on, t: now() } } }))}
+      tick={(id, on) => change((p) => ({ ...p, ticks: { ...p.ticks, [id]: { on, t: stamp(now(), p.ticks[id]) } } }))}
     />
   ) : view === "guides" ? (
     <Guides open={guide} show={setGuide} />
@@ -127,7 +127,7 @@ export function App({ now = realNow }: { now?: () => number }) {
       study={() => start("Today’s questions", [...work.review, ...work.fresh])}
       mock={mock}
       repeat={() => start("Missed questions", shuffle(missed(progress)))}
-      plan={(s, t) => change((p) => ({ ...p, plan: { start: s, test: t, t: now() } }))}
+      plan={(s, t) => change((p) => ({ ...p, plan: { start: s, test: t, t: stamp(now(), p.plan) } }))}
     />
   );
   return (

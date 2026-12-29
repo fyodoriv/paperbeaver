@@ -286,7 +286,7 @@ fn a_data_setting_that_is_not_text_is_an_error() {
 #[test]
 fn any_command_removes_an_old_report_page() {
     let d = temp("old-report");
-    let guide = d.join("private/paperwork/citizenship");
+    let guide = d.join("private/users/sam/paperwork/citizenship");
     std::fs::create_dir_all(&guide).unwrap();
     let page = guide.join("evidence.html");
     std::fs::write(&page, "SYNTH").unwrap();

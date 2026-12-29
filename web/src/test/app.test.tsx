@@ -231,3 +231,14 @@ test("a page left open past midnight shows the new day's work", () => {
   expect(document.body.textContent).not.toBe(before);
   expect(document.body.textContent).toContain(`${QUESTIONS.length} questions`);
 });
+
+test("a tick from a device with a fast clock can be undone here", () => {
+  render(<App now={now} />);
+  click("Test day");
+  const box = () => screen.getByLabelText("Turn off your VPN.") as HTMLInputElement;
+  time += 60 * 60_000;
+  fireEvent.click(box());
+  time -= 60 * 60_000;
+  fireEvent.click(box());
+  expect(box().checked).toBe(false);
+});
