@@ -5,6 +5,9 @@
 Free practice for the Canadian citizenship test, and step-by-step checklists for Canadian paperwork.
 No account, no ads, no tracking.
 
+**Private:** your answers, dates and ticks are saved only in your browser's local storage. The page
+cannot send them anywhere, and one button deletes them. [How it works](docs/privacy.md).
+
 **[Open paperbeaver](https://fyodoriv.github.io/paperbeaver/)**: phone or computer, nothing to install.
 
 To keep it on your phone, open the link, then **Share** and **Add to Home Screen** (iPhone), or the
@@ -30,6 +33,8 @@ Docs map: [docs/README.md](docs/README.md).
 ## Use cases
 
 - **Pass the citizenship test.** Practice daily, take timed mock tests, follow the test-day list.
+- **Listen to the official book.** One tap on an iPhone: **Listen to the book**, **Open in Podcasts**, **Follow**.
+  Or say "listen to the citizenship book" to your agent.
 - **Do the paperwork in order.** Tick each step for citizenship, a first passport, the changes after
   citizenship, and PR card renewal. Each step links the official page.
 - **Study on two devices.** Save your progress as a file on one and add it on the other.

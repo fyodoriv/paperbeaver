@@ -1,6 +1,11 @@
 # Privacy
 
-Personal data stays out of git. Details and limits: [threat-model.md](threat-model.md).
+- **The web page** saves what you do only in your browser's local storage, on your device. It sends
+  nothing, and the browser enforces that.
+- **The Mac app** (optional) saves application details in encrypted files on your own Mac. They never
+  go into the web page.
+
+There is no account, no server, no analytics and no cookie. Personal data stays out of git. Details and limits: [threat-model.md](threat-model.md).
 
 ## Where data lives
 
@@ -10,7 +15,7 @@ Personal data stays out of git. Details and limits: [threat-model.md](threat-mod
 | Tracker: dates, trips, notes, scans, progress marks | `private/paperwork/`, encrypted | no |
 | Application answers and proofs | `private/paperwork/citizenship/`, encrypted | to your agent, if you use the guide |
 | Encryption key | macOS Keychain, service `paperbeaver`, account `paperwork-key` | no |
-| Exam progress and paperwork ticks | your browser | only in a file that you save and send |
+| Exam progress and paperwork ticks | your browser's local storage | only in a file that you save and send |
 | Agent preferences (optional) | `private/profile/`, `private/memory/`, plain text | your agent reads them |
 
 The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` setting, `private/`.
@@ -20,14 +25,21 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
 - **What it is**: per question, how often you were right or wrong and when it returns; mock test
   scores and times; test-day and paperwork ticks; your two plan dates; Toronto, Ontario or elsewhere.
 - **Where**: in this browser (`localStorage`). A running test is kept there too, so a refresh keeps it.
+- **Sending is blocked**: the page carries a content security policy. The browser then refuses every
+  connection, form, frame and outside file, even if a bug in the page tried one. `tests/e2e/us-02-private.sh` proves it.
+- **Limits of that block**: links open other sites when you tap them. A browser extension that you
+  installed can read any page, this one too.
 - **Another device**: you save a file and add it there. The page sends nothing by itself.
 - **The website** is hosted by GitHub Pages. GitHub sees your IP address when you open it, as any host
   does ([its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
   paperbeaver has no analytics and gets nothing.
+- **The audio book** plays from canada.ca, in your podcast app or a new tab. canada.ca and the podcast app
+  see that you play it. Nothing from your progress goes with it.
 - **A paperwork tick can show what you apply for** to someone who uses the same browser.
 - **It never holds** a name, an ID number or tracker data. The only dates you type are the test
   window dates. The rest are study timestamps.
-- **To delete it**: clear the site data in your browser. Delete the saved files too.
+- **To delete it**: at the bottom of any view, open **What is saved, and how to delete it**, then
+  **Delete my data**. Delete the saved files too. Nobody can bring the data back.
 
 The page holds only public facts. Its ticks and the sealed tracker are separate: it never shows
 private tracker progress.

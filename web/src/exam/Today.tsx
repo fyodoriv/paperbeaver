@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Bar, Beaver, Button } from "../ui/kit";
+import { Listen } from "./Listen";
 import {
   EXAM,
   PLACES,
@@ -69,6 +70,7 @@ export function Today({
           <p>
             {EXAM.questions} questions in {EXAM.minutes} minutes. {EXAM.pass} right is a pass.
           </p>
+          <p>Private: your progress stays in this browser.</p>
           {left !== null && left < 0 && end && (
             <p>
               {end >= day
@@ -124,6 +126,8 @@ export function Today({
       </div>
 
       <PlanForm key={`${p.plan?.start}-${p.plan?.test}`} progress={p} day={day} save={plan} />
+
+      <Listen />
 
       <fieldset className="card">
         <legend>Where do you live?</legend>
@@ -261,7 +265,7 @@ function PlanForm({
       <h2>Set your dates</h2>
       <p>
         You have {EXAM.windowDays} days and {EXAM.tries} tries, counted from the start date in your invitation. Take the
-        first try early. The dates decide how many new questions you get each day.
+        first try early. The dates decide how many new questions you get each day. They are saved only in this browser.
       </p>
       <div className="row fields">
         <label>

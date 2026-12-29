@@ -8,26 +8,14 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { chromium } from "playwright";
+import { browser } from "./browser.mjs";
 
 const web = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const page = pathToFileURL(path.join(web, "dist/index.html")).href;
-const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const axe = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const at = process.argv.indexOf("--shots");
 const shots = at > 0 ? path.resolve(process.argv[at + 1]) : null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
-
-/** Playwright's own browser, else any cached one, else Chrome. */
-async function browser() {
-  const args = ["--use-mock-keychain", "--password-store=basic"];
-  for (const o of [{}, { channel: "chrome" }]) {
-    try {
-      return await chromium.launch({ ...o, args });
-    } catch (e) {
-      if (o.channel) throw e;
-    }
-  }
-}
 
 const tap = (p, name) =>
   p
@@ -45,6 +33,14 @@ const VIEWS = {
     await tap(p, "Back to today");
   },
   "move progress": (p) => p.getByText("Use your progress on another device").click(),
+  listen: async (p) => {
+    await p.getByText("Android, or one chapter without an app").click();
+    await p.locator("#listen").scrollIntoViewIfNeeded();
+  },
+  "your data": async (p) => {
+    await p.getByText("What is saved, and how to delete it").click();
+    await tap(p, "Delete my data");
+  },
   practice: (p) => tap(p, "Practice"),
   "test day": (p) => tap(p, "Test day"),
   paperwork: (p) => tap(p, "Paperwork"),
@@ -137,7 +133,7 @@ for (const [screen, viewport] of Object.entries(SCREENS))
         await go(p);
         await p.waitForTimeout(250);
         for (const m of await p.evaluate(audit)) say(m);
-        await p.addScriptTag({ path: axe });
+        await p.evaluate(axe); // a script tag would be refused: the page runs only its own script
         const r = await p.evaluate(() =>
           window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] }),
         );

@@ -1,6 +1,7 @@
 #!/bin/bash
 # paperbeaver: Canadian paperwork and the citizenship test, private, on this Mac.
 #   bin/paperbeaver          open the web app
+#   bin/paperbeaver listen   open the official audio book in Podcasts
 #   bin/paperbeaver <verb>   run the engine (see bin/paperbeaver help)
 set -euo pipefail
 
@@ -44,6 +45,13 @@ case "${1:-}" in
     if [ "${2:-}" = --print ] || [ "$(uname)" != Darwin ]; then echo "$PAGE"; exit 0; fi
     open -a "Google Chrome" "$PAGE" 2>/dev/null || open "$PAGE"
     echo "Opened the exam trainer and the guides: $PAGE"
+    ;;
+  listen)
+    engine
+    FEED="$("$ENGINE" listen)"
+    [ "${2:-}" = --print ] || [ "$(uname)" != Darwin ] || open "podcast:${FEED#https:}"
+    echo "The official audio book: $FEED"
+    echo "In Podcasts, press Follow. An iPhone with the same Apple account then has it too."
     ;;
   build) engine; web; echo "built" ;;
   *) engine; exec "$ENGINE" "$@" ;;

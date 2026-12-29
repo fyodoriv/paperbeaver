@@ -259,3 +259,32 @@ test("a tick from a device with a fast clock can be undone here", () => {
   fireEvent.click(box());
   expect(box().checked).toBe(false);
 });
+
+test("the audio book: one tap opens it in Podcasts, and every chapter has a link", () => {
+  render(<App now={now} />);
+  const open = screen.getByRole("link", { name: "Open in Podcasts" }).getAttribute("href");
+  expect(open).toBe("podcast://fyodoriv.github.io/paperbeaver/listen.xml");
+  const chapters = [...document.querySelectorAll<HTMLAnchorElement>(".chapters a")];
+  expect(chapters).toHaveLength(14);
+  expect(chapters.every((a) => a.href.startsWith("https://www.canada.ca/") && a.href.endsWith(".mp3"))).toBe(true);
+});
+
+test("delete my data: asks first, then removes all of it, also in another open tab", () => {
+  render(<App now={now} />);
+  click("Save the dates");
+  expect(screen.getByText(/Nothing you do here is sent anywhere/)).toBeTruthy();
+  click("Delete my data");
+  click("Keep it");
+  expect(localStorage.getItem("paperbeaver-progress")).toBeTruthy();
+  click("Delete my data");
+  click("Delete everything");
+  expect(localStorage).toHaveLength(0);
+  expect(screen.getByRole("heading", { name: "Set your dates" })).toBeTruthy();
+
+  // This page is now the other tab: it holds dates, and the delete happens elsewhere.
+  click("Save the dates");
+  localStorage.removeItem("paperbeaver-progress");
+  act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-progress", newValue: null })));
+  expect(screen.getByRole("heading", { name: "Set your dates" })).toBeTruthy();
+  expect(localStorage).toHaveLength(0);
+});

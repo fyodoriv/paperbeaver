@@ -1282,6 +1282,12 @@
   ],
   "actions": [
     {
+      "command": "bin/paperbeaver listen",
+      "name": "listen",
+      "runs": "agent",
+      "what": "Open the official audio book in Podcasts"
+    },
+    {
       "command": "bin/paperbeaver list",
       "name": "list",
       "runs": "agent",
