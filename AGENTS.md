@@ -24,8 +24,8 @@ Run from the repo root.
 | Health check | `scripts/doctor.sh` |
 | Build engine and page | `bin/paperbeaver build` |
 | One engine test | `cargo test --manifest-path engine/Cargo.toml test_name` |
-| Web tests | `pnpm -C web test` |
-| Lint | `cargo clippy --manifest-path engine/Cargo.toml --all-targets -- -D warnings && pnpm -C web lint` |
+| Web tests | `(cd web && pnpm test)` |
+| Lint | `cargo clippy --manifest-path engine/Cargo.toml --all-targets -- -D warnings && (cd web && pnpm lint)` |
 | Fast gate (each commit) | `scripts/check.sh fast` |
 | Full gate (before you say done) | `scripts/check.sh` (`NO_CACHE=1` reruns all) |
 | E2E only | `scripts/e2e.sh` |
@@ -69,6 +69,7 @@ Run from the repo root.
 | Date | Symptom | Fix |
 |---|---|---|
 | 2026-11-22 | `canada.ca` resets the live fact check | Send no custom User-Agent; run `sources --live` outside an agent sandbox |
+| 2026-12-29 | `ERR_PNPM_BAD_PM_VERSION` in setup | Run pnpm from inside `web/`, not with `-C`; never `corepack enable` in setup |
 | 2026-12-29 | `citizenship show` prints names, dates and addresses | Only ID numbers are hidden. See `docs/privacy.md` |
 
 ## Delivery

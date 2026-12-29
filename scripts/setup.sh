@@ -28,8 +28,8 @@ step "Install dependencies"
 if [ "${SETUP_SKIP_DEPS:-0}" = 1 ]; then
   echo "skipped (SETUP_SKIP_DEPS=1)"
 else
-  corepack enable >/dev/null 2>&1 || true
-  pnpm -C web install --frozen-lockfile
+  # From inside web/, pnpm and corepack both pick the version that package.json pins.
+  (cd web && pnpm install --frozen-lockfile)
   echo "Building the app. The first build takes a minute or two."
   bin/paperbeaver build
 fi
