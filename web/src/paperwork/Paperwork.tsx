@@ -1,5 +1,5 @@
 import { type Progress, friendly } from "../exam/core";
-import { Bar, Button, Copy, Out } from "../ui/kit";
+import { Bar, Copy, Go, Out } from "../ui/kit";
 import data from "./guides.json";
 
 export const GUIDES = data.guides;
@@ -27,21 +27,24 @@ function Head({ g, p }: { g: Guide; p: Progress }) {
 export function Paperwork({
   progress: p,
   open,
-  show,
+  go,
+  all: toAll,
   tick,
 }: {
   progress: Progress;
   open: string | null;
-  show: (id: string | null) => void;
+  go: (r: `paperwork/${string}`) => void;
+  /** Back to the list. */
+  all: () => void;
   tick: (id: string, on: boolean) => void;
 }) {
   const g = GUIDES.find((x) => x.id === open);
   if (g)
     return (
       <section>
-        <Button kind="quiet" onClick={() => show(null)}>
+        <Go to="paperwork" go={toAll}>
           All paperwork
-        </Button>
+        </Go>
         <h1>{g.title}</h1>
         {g.summary !== g.title && <p>{g.summary}</p>}
         <Head g={g} p={p} />
@@ -90,7 +93,7 @@ export function Paperwork({
           const done = all.filter((i) => p.ticks[tickId(x, i)]?.on).length;
           return (
             <li key={x.id}>
-              <Button kind="option" onClick={() => show(x.id)}>
+              <Go kind="option" to={`paperwork/${x.id}`} go={go}>
                 <span className="grow">
                   <b>{x.title}</b>
                   {x.summary !== x.title && <span className="small">{x.summary}</span>}
@@ -99,7 +102,7 @@ export function Paperwork({
                 <span className="small">
                   {done} of {all.length}
                 </span>
-              </Button>
+              </Go>
             </li>
           );
         })}

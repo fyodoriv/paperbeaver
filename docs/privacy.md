@@ -31,6 +31,8 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
   folder on GitHub. The page has no code that puts your progress in either.
 - **Same address**: browsers share local storage between all sites under `fyodoriv.github.io`. Those are
   other projects of the same author.
+- **Browser history**: each checklist and the score page have an address, so your browser's history shows
+  that you opened them. A browser that syncs may copy its history. **Delete my data** does not clear it.
 - **Extensions**: a browser extension that you
   installed can read any page, this one too.
 - **Another device**: you save a file and add it there. The page sends nothing by itself.

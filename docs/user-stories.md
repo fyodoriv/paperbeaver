@@ -23,6 +23,9 @@ The app sends no telemetry, so the metrics below are read by the person or by th
 | Case | Test |
 |---|---|
 | happy: every view works on phone and desktop | `tests/e2e/us-02-study.sh` |
+| moving around: every view by tap, Back, Forward, reload, direct link, wrong link, new tab and keyboard | `tests/e2e/us-02-navigation.sh` |
+| Windows and Android: the same steps in Edge, Chrome and Firefox, and with the Back button of an Android phone | `.github/workflows/devices.yml` |
+| an open mock test: no other round replaces it, and it counts once with two tabs | `web/src/test/app.test.tsx`: "an open mock test", "a test finished in another tab", "a test that another tab already closed", "a mock test whose time ran out" |
 | mock test: 20 questions, 45 minutes, 15 to pass, no hints until the end | `web/src/test/app.test.tsx`: "a full mock test" |
 | mock test: the timer ends the test on the last question | `web/src/test/app.test.tsx`: "the timer warns" |
 | spaced review: a right answer comes back later, a miss comes back tomorrow | `web/src/test/core.test.ts`: "a right answer comes back later" |
@@ -32,7 +35,7 @@ The app sends no telemetry, so the metrics below are read by the person or by th
 | test-day list: the ticks stay after a reload | `web/src/test/app.test.tsx`: "test-day ticks" |
 | another device: a saved progress file is added, and a wrong file changes nothing | `web/src/test/app.test.tsx`: "a progress file" |
 | my place: office questions for Ontario and Toronto are only for people there | `web/src/test/app.test.tsx`: "the place decides"; `core.test.ts`: "local office holders" |
-| listen: one tap opens the official audio book as a podcast, and every file is on canada.ca | `web/src/test/app.test.tsx`: "the audio book"; `node scripts/make-feed.mjs --check --live` |
+| listen: one address adds the official audio book to a podcast app, and every file is on canada.ca | `web/src/test/app.test.tsx`: "the audio book"; `node scripts/make-feed.mjs --check --live` |
 | private: progress is only in local storage, the browser blocks sending, and Delete removes it | `tests/e2e/us-02-private.sh`; `web/src/test/app.test.tsx`: "delete my data" |
 | error: storage is blocked, and the app says that it does not save | `web/src/test/app.test.tsx`: "blocked storage" |
 | error: the page cannot build and the command says why | `tests/e2e/us-02-no-pnpm.sh` |
