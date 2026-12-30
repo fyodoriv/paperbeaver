@@ -2441,3 +2441,62 @@ fn restore_says_which_rows_only_the_list_has_and_what_keeps_them() {
     let (said, _) = run(&u, &["restore", &v]);
     assert!(!said.contains("in no file read since"), "{said}");
 }
+
+// ---- a collect that removes a row says so ----
+
+/// The one line of `collect` output about removed rows. Days only.
+fn removed_line(said: &str) -> Option<&str> {
+    said.lines().find(|l| l.contains("removed from your list"))
+}
+
+#[test]
+fn a_collect_names_the_days_of_each_row_it_removes() {
+    // One name, written again with fewer rows.
+    let u = user("removes-rows");
+    let both = leases(&[CANADA, SHORT, OLD_HOME]);
+    let said = collect(&u, "leases", &[("leases.csv", &both)]);
+    assert_eq!(removed_line(&said), None, "{said}");
+    let said = collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    assert_eq!(
+        removed_line(&said),
+        Some(
+            "leases: removed from your list, as no file read has them now: 2024-01-10 to 2024-02-10; 2015-01-01 to 2015-06-30"
+        ),
+        "{said}"
+    );
+    // Another file removes the row that `restore` brought back.
+    let u = user("removes-restored");
+    let v = read_twice(&u, &[CANADA, SHORT], &[CANADA]);
+    run(&u, &["restore", &v]);
+    let said = collect(&u, "leases", &[("old-homes.csv", &leases(&[OLD_HOME]))]);
+    let line = removed_line(&said).unwrap_or_else(|| panic!("{said}"));
+    assert!(line.ends_with(": 2024-01-10 to 2024-02-10"), "{line}");
+    // LinkedIn: the employer stays out of the line.
+    let u = user("removes-job");
+    let two = format!("{JOBS}Sample Ltd,Developer,,Jan 2015,Dec 2018\n");
+    collect(&u, "linkedin", &[("Positions.csv", &two)]);
+    let said = collect(&u, "linkedin", &[("Positions.csv", JOBS)]);
+    let line = removed_line(&said).unwrap_or_else(|| panic!("{said}"));
+    assert!(
+        line.ends_with(": 2015-01-01 to 2018-12-31") && !line.contains("Sample"),
+        "{line}"
+    );
+}
+
+#[test]
+fn a_collect_that_removes_no_row_says_nothing_about_removing() {
+    let u = user("removes-none");
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    for (name, rows) in [
+        ("leases.csv", &[CANADA][..]),
+        ("leases.csv", &[CANADA, OLD_HOME]),
+        ("more.csv", &[SHORT]),
+    ] {
+        let said = collect(&u, "leases", &[(name, &leases(rows))]);
+        assert_eq!(removed_line(&said), None, "{said}");
+    }
+    // After a `put` the list is yours: a collect takes nothing out of it.
+    put_home(&u);
+    let said = collect(&u, "leases", &[("leases.csv", &leases(&[BAD]))]);
+    assert_eq!(removed_line(&said), None, "{said}");
+}

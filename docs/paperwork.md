@@ -129,6 +129,9 @@ row is open.
   list. So collect again after a `restore`.
   If the current draft has no record that can be read (it is damaged, or an older version wrote
   it), the record of the restored draft is used.
+- **A removed row is said.** When a `collect` takes a row out of your list, it prints the days
+  of that row. This also happens when you write a file again under the same name with fewer rows,
+  so write the whole list each time.
 - **File paths stay in the sealed draft.** Messages print the file name only.
 
 | File | Dates it reads | "Still there" |

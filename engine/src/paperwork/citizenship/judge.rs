@@ -1288,6 +1288,16 @@ fn apply(
         if v.is_some() { " (old draft kept)" } else { "" }
     )
     .unwrap();
+    // A row can leave with its file, or with a file read again under one name. Days only.
+    let gone = c::removed(&before, &next);
+    if !gone.is_empty() {
+        writeln!(
+            out,
+            "{kind}: removed from your list, as no file read has them now: {}",
+            gone.join("; ")
+        )
+        .unwrap();
+    }
     Ok(())
 }
 

@@ -999,6 +999,19 @@ fn days(entry: &Value) -> String {
     format!("{} to {}", day("from"), day("to"))
 }
 
+/// The days of each lease or LinkedIn row that `next` no longer has.
+pub fn removed(before: &Answers, next: &Answers) -> Vec<String> {
+    let mut out = vec![];
+    for (answer, ..) in LISTS {
+        let now: BTreeSet<String> = list(next, answer).iter().map(row_key).collect();
+        let gone = list(before, answer)
+            .iter()
+            .filter(|e| !now.contains(&row_key(e)));
+        out.extend(gone.map(days));
+    }
+    out
+}
+
 /// A `restore` can bring back a row that no file gives now. The next `collect` of that kind
 /// would remove it, so each view names it until then: (the answer, what to say).
 pub fn unfiled(a: &Answers) -> Vec<(&'static str, String)> {
