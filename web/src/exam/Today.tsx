@@ -17,10 +17,12 @@ import {
   pack,
   passed,
   ready,
+  unseen,
   type Today as Work,
 } from "./core";
 import { Listen } from "./Listen";
 import { OfficeGaps } from "./OfficeGaps";
+import { StudyProgress } from "./Session";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const chanceText = (x: number) =>
@@ -33,6 +35,7 @@ export function Today({
   now,
   study,
   mock,
+  more,
   repeat,
   plan,
   live,
@@ -43,6 +46,7 @@ export function Today({
   now: number;
   study: () => void;
   mock: () => void;
+  more: () => void;
   repeat: () => void;
   plan: (start: string, test: string) => void;
   live: (place: Place) => void;
@@ -51,6 +55,7 @@ export function Today({
   const day = localDay(now);
   const e = estimate(p);
   const count = work.review.length + work.fresh.length;
+  const newLeft = unseen(p).length;
   const steps = ready(p);
   const uncovered = p.place ? gaps(p.place.id) : [];
   const missing = !p.place
@@ -93,25 +98,25 @@ export function Today({
       <div className="two">
         <div className="card">
           <h2>{count ? `Today: ${plural(count, "question")}` : "Today’s questions are done"}</h2>
-          <p>
-            {count
-              ? `${[
-                  work.review.length ? `${plural(work.review.length, "question")} to review` : "",
-                  work.fresh.length ? `${work.fresh.length} new` : "",
-                ]
-                  .filter(Boolean)
-                  .join(" and ")}. About ${plural(Math.max(1, Math.round(count / 3)), "minute")}.`
-              : "The next ones come back tomorrow. A mock test is a good use of the time."}
-          </p>
+          {count ? (
+            <p>
+              {[
+                work.review.length ? `${plural(work.review.length, "question")} to review` : "",
+                work.fresh.length ? `${work.fresh.length} new` : "",
+              ]
+                .filter(Boolean)
+                .join(" and ")}
+              . About {plural(Math.max(1, Math.round(count / 3)), "minute")}.
+            </p>
+          ) : (
+            <StudyProgress left={newLeft} />
+          )}
           <div className="row">
-            {count > 0 && (
-              <Button kind="main" onClick={study}>
-                Start today’s questions
-              </Button>
-            )}
-            <Button kind={count ? "plain" : "main"} onClick={mock}>
-              Take a mock test
+            <Button kind="main" onClick={count ? study : more}>
+              {count ? "Start today’s questions" : "Keep studying"}
             </Button>
+            {work.review.length > 0 && newLeft > 0 && <Button onClick={more}>New questions only</Button>}
+            <Button onClick={mock}>Take a mock test</Button>
           </div>
           {wrong > 0 && (
             <Button kind="quiet" onClick={repeat}>

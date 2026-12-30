@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bar, Button, Out } from "../ui/kit";
-import { CROWN, EXAM, friendly, GUIDE, options, passed, type Question, question, TOPICS } from "./core";
+import { CROWN, EXAM, friendly, GUIDE, options, passed, type Question, question, STUDY_BATCH, TOPICS } from "./core";
 
 export interface Item {
   id: string;
@@ -283,7 +283,29 @@ export function Session({
   );
 }
 
-export function Result({ run, home, again }: { run: Run; home: () => void; again: () => void }) {
+export function StudyProgress({ left }: { left: number }) {
+  if (!left) return <p>You’ve answered every question. Keep studying to review weaker and older answers.</p>;
+  return (
+    <p>
+      {left} new {left === 1 ? "question" : "questions"} left.
+      {left > STUDY_BATCH && ` Try ${STUDY_BATCH} more this round.`}
+    </p>
+  );
+}
+
+export function Result({
+  run,
+  left,
+  more,
+  home,
+  again,
+}: {
+  run: Run;
+  left: number;
+  more: () => void;
+  home: () => void;
+  again: () => void;
+}) {
   const mock = run.mode === "mock";
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -323,13 +345,15 @@ export function Result({ run, home, again }: { run: Run; home: () => void; again
         {mock
           ? `The pass mark is ${EXAM.pass} of ${EXAM.questions}. Aim for 18, so a hard set still passes.`
           : wrong.length
-            ? "Right on the first try. The missed ones come back tomorrow."
+            ? "Right on the first try. The missed ones come back for review."
             : "All right on the first try."}
       </p>
+      <StudyProgress left={left} />
       <div className="row">
-        <Button kind="main" onClick={home}>
-          Back to today
+        <Button kind="main" onClick={more}>
+          Keep studying
         </Button>
+        <Button onClick={home}>Back to today</Button>
         {mock && <Button onClick={again}>Take another mock test</Button>}
       </div>
       {wrong.length > 0 && <h2>Review what you missed ({wrong.length})</h2>}

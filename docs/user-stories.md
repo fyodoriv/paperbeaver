@@ -24,6 +24,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | Case | Test |
 |---|---|
 | happy: every view works on phone and desktop | `tests/e2e/us-02-study.sh` |
+| Keep studying after Today or a mock, cover every question in one day, then review weaker and older answers | `web/src/test/core.test.ts`: "keep studying" and `web/src/test/app.test.tsx`: "Keep studying", "the last new questions" |
 | moving around: every view by tap, Back, Forward, reload, direct link, wrong link, new tab and keyboard | `tests/e2e/us-02-navigation.sh` |
 | Windows and Android: the same steps in Edge, Chrome and Firefox, and with the Back button of an Android phone | `.github/workflows/devices.yml` |
 | an open mock test: no other round replaces it, and it counts once with two tabs | `web/src/test/app.test.tsx`: "an open mock test", "a test finished in another tab", "a test that another tab already closed", "a mock test whose time ran out" |
