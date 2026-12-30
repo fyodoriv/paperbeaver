@@ -5,6 +5,9 @@
 //!   `judge_screen`:  does what the owner typed on a form screen match?
 //! Both are pure: same input, same verdict. They never print a value.
 
+use crate::paperwork::facts::{
+    CHECKLIST_AS_OF, CHECKLIST_PAGE, CHECKLIST_REVIEW_BY, CHECKLIST_VERSION,
+};
 use chrono::{Datelike, Duration, Months, NaiveDate};
 use regex::Regex;
 use serde::Serialize;
@@ -792,6 +795,14 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
     }
 
     unchecked_border_days(&a, &mut f);
+    if today > CHECKLIST_REVIEW_BY {
+        f.warn(
+            "checklist",
+            format!(
+                "the document checklist (CIT 0007, version {CHECKLIST_VERSION}) was last checked on {CHECKLIST_AS_OF}: compare your documents with {CHECKLIST_PAGE} before you upload"
+            ),
+        );
+    }
 
     let Some(sign) = vday(get(&a, "sign_date")).map(str::to_string) else {
         return f.0;

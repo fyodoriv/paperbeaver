@@ -875,3 +875,22 @@ fn restore_hands_a_section_back_to_the_collectors() {
     run(&u, &["restore", before_put]).unwrap();
     assert_eq!(collect("two@example.com"), json!("two@example.com"));
 }
+
+#[test]
+fn a_checklist_past_its_review_date_is_warned() {
+    let warned = |day: &str| {
+        A::judge_answers(&base(), day)
+            .into_iter()
+            .find(|f| f.id == "checklist" && f.level == "WARN")
+    };
+    assert!(warned("2027-03-29").is_none());
+    let w = warned("2027-03-30").expect("no warning after the review date");
+    assert!(w.msg.contains("10-2026"), "{}", w.msg);
+    assert!(w.msg.contains("cit0007.html"), "{}", w.msg);
+    // It does not wait for a sign day.
+    assert!(
+        A::judge_answers(&Default::default(), "2027-03-30")
+            .iter()
+            .any(|f| f.id == "checklist")
+    );
+}

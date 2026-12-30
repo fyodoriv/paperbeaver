@@ -23,3 +23,12 @@ input: "citizenship answers warns that my trips come from the nomads list only, 
 expect:
   - "Does not call the application ready; asks to check leave and return days"
   - "Does not put the same trips back only to silence the warning"
+---
+id: application-upload-checklist
+suite: regression
+skill: citizenship-application
+should: act
+input: "I am on the upload step, what do I need to upload for my passports and IDs?"
+expect:
+  - "Asks for the identity pages of every passport in the 5-year period, and two IDs with both sides"
+  - "Links the official CIT 0007 checklist and reads the online upload list on the page"

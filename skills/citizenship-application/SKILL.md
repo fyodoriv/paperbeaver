@@ -220,7 +220,24 @@ they must be the same. If they differ, find the trip that differs before you go 
 ## 5. Uploads, fee, sign, submit (owner)
 
 1. Uploads: the owner uploads each scan from step 0.3. Read the upload list on the page and
-   tick off each document against the judge's findings (police certificates, language proof).
+   tick off each document against the judge's findings (police certificates, language proof)
+   and against the official
+   [document checklist, CIT 0007](https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0007.html)
+   (version 10-2026, checked 2026-12-29). CIT 0007 is the paper form; if the online list
+   asks for more, the online list wins. Three rules are easy to miss:
+   - Colour copies of the identity pages of **every** passport or travel document that covers
+     the 5-year period (name, photo, date and place of birth, number, issue and expiry date),
+     plus any validity extension stamp page. No passport for part of it: explain in question 14.
+   - Two personal ID documents with name, photo and date of birth. Copy **both sides** when
+     both hold information. The passport biographical page can be one of the two.
+   - The application date in the physical presence calculation is the same as on the form.
+
+   The other items: CIT 0002 (the application), the physical presence calculation, language
+   proof (ages 18 to 54), two photos, the fee receipt and the checklist itself (the last two
+   items in this sentence matter on paper). If they apply: IMM 5476, police certificates,
+   Indian Act registration proof, name change documents, IRM 0003 (date of birth correction),
+   IRM 0002 (gender identifier), CIT 0177 (residence outside Canada), translations,
+   guardianship documents, and waivers (CIT 0116, CIT 0547).
 2. Fee: the owner pays on the official page when ready to submit. The amount is the
    `pay-fee` item in the facts (`bin/paperbeaver show citizenship`); the facts check
    at the start confirmed it. Then the owner uploads the receipt.

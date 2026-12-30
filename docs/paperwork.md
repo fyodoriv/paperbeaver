@@ -89,7 +89,7 @@ Ask your agent: "help me with my citizenship application"
 | `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra` |
 | `collect-all <folder>` | the same for a folder |
 | `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file |
-| `answers` | ready or not (exit 0 = ready) |
+| `answers` | ready or not (exit 0 = ready); warns when the document checklist is past its review date |
 | `police` | which countries need a police certificate |
 | `screen <screen.json>` | checks one form screen against your answers |
 | `show` | the answers, ID numbers hidden |
