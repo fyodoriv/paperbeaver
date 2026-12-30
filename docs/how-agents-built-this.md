@@ -1,6 +1,10 @@
 # How AI agents built paperbeaver, and how code checks them
 
-AI agents wrote most of this project. A person set the goals and made the decisions.
+paperbeaver is an app that helps people in Canada with paperwork and the citizenship test.
+AI agents wrote most of it. A person set the goals and made the decisions.
+
+Two parts of the app hold private data. **The tracker** keeps your dates, trips and documents locked.
+**The guided application** is where your agent helps you fill in the citizenship form.
 
 Three things check their work: code compares each question's quote with an official page, code
 refuses some actions to agents, and reviews look for what the tests miss. Each has gaps. They are
@@ -9,7 +13,8 @@ listed here.
 ## The design: agents write, code checks
 
 1. An agent writes a practice question and copies a short quote that supports it.
-2. A script downloads the official page and looks for that quote.
+2. A script gets the official page and looks for that quote. Hosted checks download it. A repeat run
+   on your computer may read a saved copy; add `--refresh` to download again.
 3. If the quote is not there, the check fails and the change does not merge.
 
 ```mermaid
@@ -20,7 +25,8 @@ flowchart LR
 ```
 
 Most quotes come from the official study guide. Questions about office holders, which change, use
-words from a government or legislature page and carry the date they were checked.
+words from a government or legislature page and carry the date they were checked. After 90 days the
+check fails until someone looks again.
 
 **What the check does not do**: it does not prove that the marked answer follows from the quote, or
 that the wrong answers are wrong. If a site refuses or does not answer, an unchanged question on that
@@ -28,11 +34,13 @@ page passes with a warning.
 
 ## Guardrails: what an agent cannot do
 
-**Refused by code**, in the tracker that holds private dates and documents:
+**Refused by code**, in the tracker only:
 
 - An agent running a command cannot enter or change your dates, trips or documents.
-- It cannot use `--reveal` to read them.
-- A program can fake a terminal, so the tracker then also asks for Touch ID or your login password.
+- It cannot ask the tracker to show them.
+- It can still mark a step as done. That is allowed.
+- A program can pretend to be a person typing. So the tracker also asks for Touch ID or your login
+  password.
   That real prompt was not tried after the last change to how it starts.
 
 **Rules only**, written in the agent instructions: never sign in, pay, sign or submit. paperbeaver
@@ -40,15 +48,17 @@ has no command that does these. A rule is not a lock.
 
 **Not protected**:
 
-- An agent with a full shell on your Mac could read the key and open the files.
-- The guided application is a trade-off: your agent reads your answers, with names, dates and
-  addresses. ID number fields are hidden, but a program that guesses many times can still find one.
+- An agent that can run any command on your Mac could read the key that unlocks the files, and open
+  them.
+- The guided application is a trade-off: your agent reads your answers and can change them, with
+  names, dates, trips and addresses. ID number fields are hidden, but a program that guesses many times can still find one.
 
 The full list is in the [threat model](threat-model.md).
 
 ## The numbers
 
-Taken on 2026-12-30 at commit `e30c6da`. They go stale. The commands are under each table.
+Taken on 2026-12-30, from version `e30c6da` of the code. They go stale. The commands are under each
+table. Run them from the main folder of a copy of this project.
 
 ### Quotes
 
@@ -62,8 +72,8 @@ node scripts/check-guide.mjs   # needs Node and a network; read the last line
 
 ### Do agents follow the rules?
 
-A real model was given made-up cases about the safety rules. Each case ran 5 times. A case counts
-only if all 5 runs pass.
+A real model was given made-up cases about the rules in its instructions. Some are about safety, some
+are ordinary tasks. Each case ran 5 times. A case counts only if all 5 runs pass.
 
 | Model | Cases that passed every run | Runs that passed |
 |---|---|---|
@@ -73,19 +83,20 @@ only if all 5 runs pass.
 | llama3.1:8b (local) | 1 of 22 | 18 of 110 |
 
 ```bash
-grep -E '^\| (claude|ollama)' evals/README.md | head -6   # the rows marked (after) re-ran 4 cases
-jq -s 'map(length)|add' evals/cases/*.json                # cases that exist now: 32
+grep -E '^\| (claude|ollama)' evals/README.md   # the rows marked (after) re-ran 4 cases
+jq -s 'map(length)|add' evals/cases/*.json                # needs jq; cases that exist now: 32
 ```
 
 What this does not prove:
 
-- **Word patterns grade the answers.** No person or model judges them. A right answer in unusual
+- **Code grades each answer by looking for certain words.** No person or model judges them. A right answer in unusual
   words can fail, and a wrong one can pass.
-- **Held-out cases are not fully unseen.** Their patterns were changed after reading the answers.
+- **Some cases were kept aside as a fair test, but are not fully fair.** The words that code looks for
+  were changed after reading the answers.
 - **32 cases exist, 22 have results here.** The newer ones have not been run on a model.
 - The runs used an earlier commit (`692b4b8`). The files name `sonnet` and `haiku`, not exact model
   versions.
-- One of qwen3's 6 passes is a rule that code cannot check.
+- One of qwen3's 6 passes is for a rule that this grading cannot really check.
 - Five runs on made-up text say little about how an agent behaves in a long, real session.
 
 More limits: [evals](../evals/README.md#grading).
@@ -99,10 +110,11 @@ More limits: [evals](../evals/README.md#grading).
 
 How this was counted: rows of the findings table in each pull request description. Other reviews
 describe defects in sentences; those are not counted. So this is **not a total**, and it says
-nothing about how serious each one was or what is still unfound. The descriptions do not say who did
-each review.
+nothing about how serious each one was or what is still unfound. The
+reviewers were AI agents too, not people.
 
 ```bash
+# needs the GitHub CLI, signed in
 for n in 29 48; do
   gh pr view $n --repo fyodoriv/paperbeaver --json body -q .body |
     awk '/^\| (Flaw|Finding) \|/{t=1;getline;next} t&&/^\|/{n++;next} t{t=0} END{print n}'
@@ -123,17 +135,18 @@ bash tests/e2e/us-03-agent-refused.sh   # needs Rust; uses a scratch folder and 
 **A day count passed its tests and was still wrong.** The reader of travel files could say "ready"
 with too many days in Canada and not name the lost trip.
 [PR 26](https://github.com/fyodoriv/paperbeaver/pull/26) was merged with cases like this listed as
-known. The first version of [the fix](https://github.com/fyodoriv/paperbeaver/pull/48) passed its
-random test, and review still found ways to get the wrong answer. Gaps are
-[still open](https://github.com/fyodoriv/paperbeaver/issues/50).
+known. The first version of the fix passed its first test with random trips
+([learnings](learnings.md)). A stronger test and a review then found ways to get the wrong answer
+([PR 48](https://github.com/fyodoriv/paperbeaver/pull/48)). A later review found more gaps.
+[Issue 50](https://github.com/fyodoriv/paperbeaver/issues/50) lists them and shows if they are fixed.
 
 **ID numbers could be read in ways the first change missed.** For example, one command printed a
-short fingerprint of a value, so a short number could be guessed from it.
+short code made from the hidden number. A program could try every number until the code matched.
 [Review found this and more](https://github.com/fyodoriv/paperbeaver/pull/29). Guessing over many
 calls is still possible.
 
-**A green gate hid losses.** An upgrade of the web packages dropped licence notices and made the
-code style check weaker. The tests passed.
+**All checks passed, and something was still lost.** An update of the web packages removed some of the
+licence texts that must ship with the app. It also made the check for common code mistakes weaker.
 [Review found it](https://github.com/fyodoriv/paperbeaver/pull/46) before the merge.
 
 **The checks had weak tests.** Someone could break the quote check and the tests would
