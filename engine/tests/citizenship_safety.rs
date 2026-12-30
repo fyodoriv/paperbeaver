@@ -253,6 +253,62 @@ fn put_says_when_it_cannot_delete_the_scratch_file() {
 }
 
 #[test]
+fn put_keeps_the_link_and_names_the_real_file_that_stays() {
+    use std::os::unix::fs::PermissionsExt;
+    let u = user("put-link-stuck");
+    let d = std::path::PathBuf::from(scratch("put-link-stuck.toml", "")).with_extension("d");
+    std::fs::create_dir_all(&d).unwrap();
+    let real = d.join("real-answers.toml");
+    std::fs::write(&real, format!("uci = \"{UCI}\"")).unwrap();
+    let link = d.with_file_name("put-link-stuck-link.toml");
+    let _ = std::fs::remove_file(&link);
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let (o, code) = run(&u, &["put", link.to_str().unwrap()]).unwrap();
+    std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(code, 1, "{o}");
+    assert!(link.symlink_metadata().is_ok(), "the link is gone: {o}");
+    assert!(o.contains("real-answers.toml"), "{o}");
+}
+
+/// macOS shows one folder under two paths.
+#[cfg(target_os = "macos")]
+#[test]
+fn put_refuses_the_citizenship_folder_under_its_other_spelling() {
+    let u = user("put-firmlink");
+    let dir = D::answers_file(&u).parent().unwrap().to_path_buf();
+    std::fs::create_dir_all(&dir).unwrap();
+    let plain = dir.join("plain.toml");
+    std::fs::write(&plain, format!("uci = \"{UCI}\"")).unwrap();
+    let other = Path::new("/System/Volumes/Data").join(
+        std::fs::canonicalize(&plain)
+            .unwrap()
+            .strip_prefix("/")
+            .unwrap(),
+    );
+    assert!(other.exists(), "{other:?}");
+    let r = run(&u, &["put", other.to_str().unwrap()]);
+    assert!(
+        r.as_ref().is_err_and(|e| e.contains("citizenship folder")),
+        "{r:?}"
+    );
+    assert!(plain.exists(), "the file was deleted");
+}
+
+#[test]
+fn put_says_a_link_to_a_sealed_copy_is_already_sealed() {
+    let u = user("put-sealed-link");
+    let copy = scratch("put-sealed-copy.sqv", "sealed bytes");
+    let link = Path::new(&copy).with_file_name("put-sealed-link.toml");
+    let _ = std::fs::remove_file(&link);
+    std::os::unix::fs::symlink(&copy, &link).unwrap();
+    let e = run(&u, &["put", link.to_str().unwrap()]).unwrap_err();
+    assert!(e.contains("already sealed"), "{e}");
+    assert!(!e.contains("delete it"), "{e}");
+    assert!(link.exists() && Path::new(&copy).exists());
+}
+
+#[test]
 fn put_refuses_unknown_keys_and_wrong_shapes_without_the_value() {
     let u = user("put-odd");
     for (i, text) in [

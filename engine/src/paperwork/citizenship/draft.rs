@@ -572,7 +572,7 @@ pub fn add_proof(
     let sealed_ok = (|| {
         chmod(&work, 0o700)?;
         let to = work.join(&name);
-        let small = std::process::Command::new("sips")
+        let small = std::process::Command::new("/usr/bin/sips")
             .args(["-Z", "1600"])
             .arg(image)
             .arg("--out")

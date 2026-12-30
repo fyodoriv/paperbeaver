@@ -349,12 +349,15 @@ pub fn run_as(
             // put deletes its input, so the draft or anything in its folder is refused first.
             let real = std::fs::canonicalize(&p).unwrap_or(p.clone());
             let home = std::fs::canonicalize(&dir).unwrap_or(dir.clone());
-            let in_dir = real.starts_with(&home);
+            let in_dir = inside(&real, &home);
             if sealed(&p) || in_dir {
                 return Err(format!(
                     "put: {}; give a scratch TOML file outside it",
                     if in_dir { "refused a file in the citizenship folder" } else { "refused a sealed .sqv file" }
                 ));
+            }
+            if sealed(&real) {
+                return Err(format!("put: {arg} is a link to a .sqv file, which is already sealed; nothing to put"));
             }
             // A folder with mode 600 cannot be opened, so it is refused before that.
             if p.exists() && !p.is_file() {
@@ -414,13 +417,16 @@ pub fn run_as(
                 Ok(s) => {
                     // Through a link: the real file holds the ID numbers, so it goes first.
                     let mut gone = std::fs::remove_file(&real);
-                    if real != p && p.is_symlink() {
-                        gone = gone.and(std::fs::remove_file(&p));
+                    // While the real file stays, the link stays too: it is how to find it.
+                    let through = real != p && p.is_symlink();
+                    let stays = if through && gone.is_err() { real.display().to_string() } else { arg.to_string() };
+                    if through && gone.is_ok() {
+                        gone = std::fs::remove_file(&p);
                     }
                     Ok(match gone {
                         Ok(()) => (s, 0),
                         Err(e) => (
-                            format!("{s}\nThe answers are sealed, but {arg} could not be deleted ({e}). It holds them in plain text. Delete it yourself."),
+                            format!("{s}\nThe answers are sealed, but {stays} could not be deleted ({e}). It holds them in plain text. Delete it yourself."),
                             1,
                         ),
                     })
@@ -1122,6 +1128,20 @@ fn settle_nomads(before: &Answers, next: &mut Answers, today: &str) {
     set_entries(next, "_settled", settled);
     set_entries(next, "_settled_rows", rows);
     next.insert("_reader".into(), READER.into());
+}
+
+/// True when `file` sits in `folder`. Folders are compared by identity: macOS shows one
+/// folder under two paths (`/System/Volumes/Data/...`).
+fn inside(file: &Path, folder: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let id = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino()));
+        if let Ok(want) = id(folder) {
+            return file.ancestors().any(|a| id(a).is_ok_and(|x| x == want));
+        }
+    }
+    file.starts_with(folder)
 }
 
 /// Moves a damaged draft to a new name beside it.
