@@ -403,13 +403,14 @@ pub fn run_as(
                     if keys.is_empty() { "nothing".into() } else { keys.join(", ") },
                     if v.is_some() { " (old draft kept)" } else { "" }
                 );
-                if keys.iter().any(|k| k == "trips") {
-                    for w in answered_warnings(&next, today)
-                        .into_iter()
-                        .chain(shared_day_warning(&next, today))
-                    {
-                        write!(said, "\nwarning: {w}").unwrap();
-                    }
+                let put = |key: &str| keys.iter().any(|k| k == key);
+                let stays = if put("trips") { answered_warnings(&next, today) } else { Vec::new() };
+                // A new sign day can need the shared days too.
+                let shared = (put("trips") || put("sign_date"))
+                    .then(|| shared_day_warning(&next, today))
+                    .flatten();
+                for w in stays.into_iter().chain(shared) {
+                    write!(said, "\nwarning: {w}").unwrap();
                 }
                 Ok(said)
             })();
@@ -569,7 +570,10 @@ pub fn run_as(
                     write!(out, "\ntrips: {}", f.msg).unwrap();
                 }
             }
-            for w in answered_warnings(&old, today) {
+            for w in answered_warnings(&old, today)
+                .into_iter()
+                .chain(shared_day_warning(&old, today))
+            {
                 write!(out, "\ntrips: {w}").unwrap();
             }
             Ok((out, 0))

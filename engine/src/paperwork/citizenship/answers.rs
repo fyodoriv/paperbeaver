@@ -917,6 +917,7 @@ pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
         && let Some(p) = presence(pr, sign, &trip_spans(a), &temp_spans(a), today)
     {
         let derived = a.get("_sources").and_then(|s| sfield(s, "sign_date")) == Some("derived");
+        let needs_shared = p.shared_counted > 0 && p.total - p.shared_counted < p.needed;
         if !derived {
             write!(
                 msg,
@@ -924,7 +925,19 @@ pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
                 p.shared_counted
             )
             .ok();
-        } else if p.shared_counted > 0 && p.total - p.shared_counted < p.needed {
+            // The owner's day stays. `earliest` is counted without the shared days.
+            if needs_shared {
+                let safe = match p.earliest.as_deref() {
+                    Some(day) => format!(": the first day with enough days is {day}"),
+                    None => String::new(),
+                };
+                write!(
+                    msg,
+                    "; without them, your sign day {sign} is too early{safe}"
+                )
+                .ok();
+            }
+        } else if needs_shared {
             write!(
                 msg,
                 "; the saved sign day {sign} needs shared days: `collect` again, or `put` your own sign_date"

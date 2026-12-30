@@ -695,15 +695,17 @@ struct Counter {
 
 /// Days on which one trip ends and another starts, in date order. The official rule counts
 /// them in Canada, which is true only if the person came home that day and left again.
+/// A trip that ends the day it starts keeps the person at home that night, so it shares none.
 pub fn shared_days(trips: &[Trip]) -> Vec<NaiveDate> {
-    let mut days: Vec<NaiveDate> = trips
+    let spans: Vec<(NaiveDate, NaiveDate)> = trips
         .iter()
-        .enumerate()
-        .filter_map(|(i, t)| {
-            let back = parse_day(&t.returned)?;
-            let next = |(j, u): (usize, &Trip)| j != i && parse_day(&u.left) == Some(back);
-            trips.iter().enumerate().any(next).then_some(back)
-        })
+        .filter_map(|t| Some((parse_day(&t.left)?, parse_day(&t.returned)?)))
+        .filter(|(left, returned)| left < returned)
+        .collect();
+    let mut days: Vec<NaiveDate> = spans
+        .iter()
+        .map(|&(_, back)| back)
+        .filter(|back| spans.iter().any(|(left, _)| left == back))
         .collect();
     days.sort();
     days.dedup();

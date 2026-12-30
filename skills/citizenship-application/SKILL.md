@@ -167,8 +167,10 @@ since the PR date, because each wrong day moves the count by 1.
   warning can stay.
 - **A day that two saved trips share warns.** It counts as a day in Canada only if the owner
   came home that day and left again. Ask the owner. If they did not, `put` one trip for the
-  whole absence. A sign day that the tool works out counts these days as days abroad. A sign
-  day you `put` stays, and the warning says how many of its days are shared days.
+  whole absence. A true homecoming keeps this warning; it does not block. A trip that ends the
+  day it starts shares no day. A sign day that the tool works out counts these days as days
+  abroad. A sign day you `put` stays, and the warning says how many of its days are shared days.
+  If it needs them, the warning calls the day too early and names the first safe day.
 - **A draft from an older version is not ready.** `answers` fails on nomads trips it read. Collect
   the whole file again, or check every trip and `put`. Every saved answer stays.
   A collect of only part of the list also ends this block, so always give the whole file.

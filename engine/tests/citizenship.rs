@@ -3159,3 +3159,70 @@ fn restore_prints_what_the_older_trips_miss() {
     let (out, _) = run(&u, &["restore", &kept]).unwrap();
     assert!(out.contains("2025-03-10 to 2025-03-20"), "{out}");
 }
+
+/// Two stays that touch on 2025-03-10. After a PR on 2024-02-01, the first sign day with
+/// enough days is 2027-02-17 by the official count, and 2027-02-18 without that day.
+const SHARED: [(&str, &str, &str); 2] = [
+    ("2025-03-01", "2025-03-10", "France"),
+    ("2025-03-10", "2025-03-20", "France"),
+];
+
+fn put_sign(u: &Path, tag: &str, sign: &str) -> String {
+    let toml = env().join(format!("{tag}-sign.toml"));
+    std::fs::write(&toml, format!("sign_date = \"{sign}\"\n")).unwrap();
+    run(u, &["put", toml.to_str().unwrap()]).unwrap().0
+}
+
+#[test]
+fn a_same_day_trip_shares_no_day() {
+    let u = user("same-day");
+    let trip = |left, back| (left, back, "France");
+    let long = trip("2025-03-01", "2025-03-10");
+    let day_trip = trip("2025-03-10", "2025-03-10");
+    for trips in [vec![long, day_trip], vec![day_trip, day_trip]] {
+        put_as(&u, "same-day", &trips);
+        let out = answers_of(&u);
+        assert!(shared_warning(&out).is_empty(), "{trips:?}: {out}");
+    }
+    // A day trip between two longer trips hides nothing.
+    let next = trip("2025-03-10", "2025-03-20");
+    put_as(&u, "same-day", &[long, day_trip, next]);
+    let out = answers_of(&u);
+    assert!(shared_warning(&out).contains("2025-03-10"), "{out}");
+}
+
+#[test]
+fn restore_prints_the_shared_day_warning() {
+    let u = user("restore-shared");
+    put_as(&u, "restore-shared", &SHARED);
+    put_as(
+        &u,
+        "restore-shared",
+        &[("2025-03-01", "2025-03-20", "France")],
+    );
+    let kept = D::list_versions(&D::answers_file(&u)).pop().unwrap();
+    let (out, _) = run(&u, &["restore", &kept]).unwrap();
+    assert!(
+        out.contains("two saved trips share these days: 2025-03-10"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_typed_sign_day_before_the_safe_day_is_called_too_early() {
+    let u = user("early-sign");
+    put_pr(&u, "early-sign", "2024-02-01");
+    put_as(&u, "early-sign", &SHARED);
+    let said = put_sign(&u, "early-sign", "2027-02-17");
+    for out in [said, answers_of(&u)] {
+        assert!(out.contains("2027-02-17 is too early"), "{out}");
+        assert!(out.contains("2027-02-18"), "{out}");
+    }
+    // The typed day stays.
+    assert_eq!(sign_day_of(&u), "2027-02-17");
+    for safe in ["2027-02-18", "2027-03-25"] {
+        let out = put_sign(&u, "early-sign", safe);
+        assert!(out.contains("of the days counted"), "{out}");
+        assert!(!out.contains("too early"), "{out}");
+    }
+}
