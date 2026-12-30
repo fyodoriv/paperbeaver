@@ -627,7 +627,59 @@ pub fn uncovered_text(a: &Answers) -> Option<String> {
             })
         })
         .collect();
-    let named: Vec<String> = trips_from_stays(&gone)
+    (!gone.is_empty()).then(|| stays_text(&gone))
+}
+
+/// What a `put` answered that no saved trip touches, and the rows it answered unread. A
+/// `put` stays the answer, so these warn: a `put` of part of the list is never silent.
+pub fn answered_warnings(a: &Answers) -> Vec<String> {
+    let trips = list(a, "trips");
+    let untouched: Vec<c::Stay> = list(a, "_settled")
+        .iter()
+        .filter_map(|s| {
+            let (from, to) = (sfield(s, "from")?, sfield(s, "to")?);
+            let touched = trips.iter().any(|t| {
+                sfield(t, "left").is_some_and(|d| d <= to)
+                    && sfield(t, "returned").is_some_and(|d| d >= from)
+            });
+            (!touched).then(|| c::Stay {
+                from: from.into(),
+                to: to.into(),
+                city: None,
+                country: sfield(s, "country").unwrap_or("").into(),
+            })
+        })
+        .collect();
+    let rows: Vec<String> = list(a, "_settled_rows")
+        .iter()
+        .filter_map(|r| {
+            let days: Vec<&str> = ["from", "to"].iter().filter_map(|k| sfield(r, k)).collect();
+            let note = sfield(r, "note")?;
+            Some(if days.is_empty() {
+                note.to_string()
+            } else {
+                format!("{note} [{}]", days.join(" to "))
+            })
+        })
+        .collect();
+    let mut out = vec![];
+    if !untouched.is_empty() {
+        out.push(format!(
+            "no trip of your `put` touches these days the nomads files showed: {}; if they are real, `put` the whole list with them",
+            stays_text(&untouched)
+        ));
+    }
+    if !rows.is_empty() {
+        out.push(format!(
+            "nomads rows not read that your `put` answered: {}; check that your trips cover them",
+            rows.join("; ")
+        ));
+    }
+    out
+}
+
+fn stays_text(stays: &[c::Stay]) -> String {
+    let named: Vec<String> = trips_from_stays(stays)
         .iter()
         .map(|t| {
             let part = |k: &str| sfield(t, k).unwrap_or("");
@@ -639,7 +691,7 @@ pub fn uncovered_text(a: &Answers) -> Option<String> {
             )
         })
         .collect();
-    (!named.is_empty()).then(|| named.join("; "))
+    named.join("; ")
 }
 
 /// What the nomads files showed that the saved trips do not answer (blocks), and days from
@@ -659,7 +711,7 @@ fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
         f.fail(
             "trips",
             format!(
-                "nomads rows not read, so an absence may be missing: {}; fix them in the whole file and `collect nomads` again (a row clears once a stay with its start day is read; a row with no day clears only with `put`), or check every trip and `put` the trips. For a trip still going on, write your sign day as its end day, and correct it once you are back",
+                "nomads rows not read, so an absence may be missing: {}; fix them in the whole file and `collect nomads` again (a row clears once a stay not read before, with every day, country and city the row gave, is read; else only with `put`), or check every trip and `put` the trips. For a trip still going on, write your sign day as its end day, and correct it once you are back",
                 unread.join("; ")
             ),
         );
@@ -672,6 +724,33 @@ fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
             } else {
                 format!("a nomads collect dropped or shortened saved trips: {gone}; `collect nomads` with the whole file, or if the file is right, check every trip and `put` the trips")
             },
+        );
+    }
+    for w in answered_warnings(a) {
+        f.warn("trips", w);
+    }
+    // An older reader skipped rows without a word, and kept no record of them.
+    if source == Some("nomads") && !a.contains_key("_reader") {
+        f.fail(
+            "trips",
+            "an older version read these trips and could skip rows: `collect nomads` with the whole file again, or check every trip and `put` the trips",
+        );
+    }
+    // A plan whose day passed with no newer file: the owner may still be away.
+    let past: Vec<String> = list(a, "_shown")
+        .iter()
+        .filter_map(|s| {
+            let (from, to, seen) = (sfield(s, "from")?, sfield(s, "to")?, sfield(s, "seen")?);
+            (to > seen && to <= today).then(|| format!("{from} to {to}"))
+        })
+        .collect();
+    if !past.is_empty() {
+        f.warn(
+            "trips",
+            format!(
+                "a planned end day has passed: {}; `collect nomads` again, or correct the end day",
+                past.join("; ")
+            ),
         );
     }
     let planned: Vec<String> = list(a, "trips")

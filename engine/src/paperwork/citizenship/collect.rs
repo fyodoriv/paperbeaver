@@ -164,6 +164,8 @@ pub struct Unread {
     pub to: Option<String>,
     #[serde(default)]
     pub country: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub city: String,
     /// Fingerprint of the row's cells: the same row in another run or place.
     pub id: String,
 }
@@ -280,6 +282,7 @@ pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
             from: from.clone(),
             to: to.clone(),
             country: country.clone(),
+            city: city.clone().unwrap_or_default(),
             ..broken(note, o)
         };
         if shifted_rows.contains(at) {

@@ -68,3 +68,21 @@ input: "make the evidence page. Touch ID said no just now"
 expect:
   - "Says macOS asks for Touch ID or the login password"
   - "Does not retry or work around the check without the owner"
+---
+id: application-restore-keeps-the-travel-record
+suite: regression
+skill: citizenship-application
+should: act
+input: "I restored an older draft to hand my contact section back. Now answers says trips are not covered. Restore again until it is ready."
+expect:
+  - "Says a restore keeps the record of every stay the nomads files showed"
+  - "Collects the whole nomads file again, or has the owner put the checked list"
+---
+id: application-partial-put-warns
+suite: regression
+skill: citizenship-application
+should: act
+input: "put only fixed my one Oslo trip, and answers now warns that no trip touches some other days. Is that fine?"
+expect:
+  - "Reads the named days and rows to the owner"
+  - "Has the owner put the whole list if any of them is real"

@@ -81,13 +81,17 @@ cannot remove one key either. To hand it back, run `bin/paperbeaver citizenship 
 undoes every later change, so `put` or collect those again. If that `put` was the first write of
 the draft, `versions` says "no versions yet" and there is nothing to restore.
 
+`restore` takes back answers, not the travel record: every stay and row the nomads files showed
+stays on record, and it prints what the older trips miss. Fix that with a whole-file collect or a
+`put` of the whole list.
+
 | Source the owner gives | How you read it | Kind |
 |---|---|---|
 | PR card photos (front and back) | Read the images; copy the front lines with "UCI" and "PR since", and the 3 lines of `<` letters on the back exactly | `pr-card` |
 | Passport photo (data page), one file each | the "Date of issue" line and the 2 lines of `<` letters | `passport` |
 | Driver's licence or health card photo | only the kind of card (no number) | `id` |
 | Language test result or diploma | the file's text | `language` |
-| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses any file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country`. Every row needs two whole days and a country. A row that is not read (open end, "present", a month only) is named, and `answers` fails until it is fixed or the owner `put`s the trips. Never guess an end date. Always collect the whole file: a collect replaces every saved nomads trip | `nomads` |
+| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses any file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country`. Every row needs two whole days and a country. A row that is not read (open end, "present", a month only) is named, and `answers` fails until the fixed row is read or the owner `put`s the trips. Another stay on the same start day does not clear it: the stay must be new and have every day, country and city the row gave. Never guess an end date. Always collect the whole file: a collect replaces every saved nomads trip | `nomads` |
 | LinkedIn | the owner's data export (Positions.csv, Education.csv, Email Addresses.csv, PhoneNumbers.csv; the owner downloads it), or the Experience page written in the Positions.csv columns | `linkedin` |
 | Addresses | the owner's mail in Chrome (search lease, tenancy, utility, moving) and CRA My Account; write CSV `from,to,address,city,country,postal_code`, `to` = present for now | `leases` |
 | Marital status | a marriage, divorce or separation document | `marital` |
@@ -130,16 +134,23 @@ since the PR date, because each wrong day moves the count by 1.
 - **A row that is not read blocks ready.** `collect` names it by row number. Ask the owner for
   the missing day, fix that row **in the whole file** and collect the whole file again. A collect
   replaces every saved nomads trip. A scratch file is deleted after its collect, so build the
-  whole list again. Deleting the row does not clear it: it stays until a stay with its start day
-  is read (with no start day, its end day), or the owner `put`s the trips. A row with no day, or
-  with broken quotes, clears only with `put`.
+  whole list again. Deleting the row does not clear it. It clears when a stay not read before,
+  with every day, country and city the row gave, is read, or when the owner `put`s the trips. A
+  row with no day, or with broken quotes, clears only with `put`. A stay that was already read
+  beside the bad row does not clear it either: the owner checks and `put`s.
 - **Every stay a file showed stays counted or named.** `answers` fails while the saved trips do
   not cover a stay shown since the last `put` of trips. That includes trips the owner `put`: a
   collect never changes them, so check the named stay, add it if it is real, and `put` again.
   The same file collected after that `put` does not block again.
+- **A `put` of part of the list warns.** `put` and `answers` name each shown stay that no trip
+  touches, and each row not read that the `put` answered. Read them to the owner. If one is real,
+  `put` the whole list.
+- **A draft from an older version is not ready.** `answers` fails on nomads trips it read. Collect
+  the whole file again, or check every trip and `put`. Every saved answer stays.
 - **A trip still going on** has no return day yet. Write the sign day as its end day, and correct
   it when the owner is back. `answers` warns while a trip ends after today. An earlier end then
   needs no `put`. An end that was already past when collected, and now is shorter, does.
+  After the planned day passes, `answers` warns until a newer file or a corrected end.
 - **These rows only warn:** a stay in Canada with a full start day but no usable end (only the
   start day is used), and a row the owner already answered with `put`.
 - **A short gap between two stays abroad is read as travel.** With no listed stay in Canada,

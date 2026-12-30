@@ -18,7 +18,8 @@
 //! Errors (usage included) come back as `Err`, exit 2.
 
 use super::answers::{
-    Answers, judge_answers, judge_screen, police_countries, questions, uncovered_text,
+    Answers, answered_warnings, judge_answers, judge_screen, police_countries, questions,
+    uncovered_text,
 };
 use super::collect::{self as c, Partial};
 use super::draft::{
@@ -392,11 +393,17 @@ pub fn run_as(
                 }
                 let v = keep_version(&file, 100)?;
                 write_answers(&file, &next)?;
-                Ok(format!(
+                let mut said = format!(
                     "put: {}{}",
                     if keys.is_empty() { "nothing".into() } else { keys.join(", ") },
                     if v.is_some() { " (old draft kept)" } else { "" }
-                ))
+                );
+                if keys.iter().any(|k| k == "trips") {
+                    for w in answered_warnings(&next) {
+                        write!(said, "\nwarning: {w}").unwrap();
+                    }
+                }
+                Ok(said)
             })();
             match r {
                 Ok(s) => {
@@ -504,6 +511,9 @@ pub fn run_as(
                     writeln!(out, "{c}: needed (last stay ends {l}); issue after that day or within 6 months of signing").unwrap();
                 }
             }
+            if judge_answers(&ans, today).iter().any(|f| f.id == "trips" && f.level == "FAIL") {
+                out = format!("{}\nnot final: `answers` does not accept the trips yet", out.trim_end());
+            }
             Ok((out.trim_end().to_string(), 0))
         }
         "versions" => {
@@ -516,10 +526,18 @@ pub fn run_as(
         "restore" => {
             let file = write_file()?;
             let name = arg.filter(|n| list_versions(&file).iter().any(|v| v == n)).ok_or("usage: restore <name from versions>")?;
-            let old = read_answers(&versions_dir(&file).join(name))?;
+            let mut old = read_answers(&versions_dir(&file).join(name))?;
+            keep_record(&read_answers(&file)?, &mut old, today);
             keep_version(&file, 100)?;
             write_answers(&file, &old)?;
-            Ok((format!("restored {name} (the draft before it is kept too)"), 0))
+            out = format!("restored {name} (the draft before it is kept too)");
+            // The record stays, so say at once what the older trips miss.
+            for f in judge_answers(&old, today) {
+                if f.id == "trips" && f.level == "FAIL" {
+                    write!(out, "\ntrips: {}", f.msg).unwrap();
+                }
+            }
+            Ok((out, 0))
         }
         "proof" => {
             let (Some(key), Some(image), Some(source)) = (arg, a.pos.get(2), a.source.as_deref()) else {
@@ -783,8 +801,13 @@ fn collect_part(
                 writeln!(out, "nomads: not read: {}", rows.join("; ")).unwrap();
             }
             if let Some(name) = empty {
+                let named = if rows.is_empty() {
+                    String::new()
+                } else {
+                    format!("; not read: {}", rows.join("; "))
+                };
                 return Err(format!(
-                    "{NO_STAYS} in {name}, so the saved trips were kept; the file needs start, end and country columns (to say you took no trips, `put` a file with `trips = []`)"
+                    "{NO_STAYS} in {name}, so the saved trips were kept{named}; the file needs start, end and country columns (to say you took no trips, `put` a file with `trips = []`)"
                 ));
             }
             stays.sort_by(|x, y| x.from.cmp(&y.from));
@@ -829,8 +852,21 @@ fn collect_into(
 
 /// The nomads ledger. `_shown`: each stay abroad the files showed since the last `put` of
 /// trips (`answers` fails while the saved trips do not cover one). `_unread`: rows not read
-/// (fail). `_settled` and `_settled_rows`: what that `put` answered. `_noted`: warns.
-const LEDGER: &[&str] = &["_shown", "_unread", "_noted", "_settled", "_settled_rows"];
+/// (fail). `_settled` and `_settled_rows`: what a `put` answered (warns while no trip touches
+/// it). `_noted`: warns. `_seen`: every stay ever read. `_reader`: which reader read the
+/// saved trips.
+const LEDGER: &[&str] = &[
+    "_shown",
+    "_unread",
+    "_noted",
+    "_settled",
+    "_settled_rows",
+    "_seen",
+    "_reader",
+];
+
+/// Bump when an older draft's trips can no longer be trusted as read in full.
+const READER: u64 = 1;
 
 fn entries(a: &Answers, k: &str) -> Vec<Value> {
     a.get(k)
@@ -849,6 +885,15 @@ fn set_entries(a: &mut Answers, k: &str, v: Vec<Value>) {
 
 fn text<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
+}
+
+fn same_days(a: &Value, b: &Value) -> bool {
+    text(a, "from") == text(b, "from") && text(a, "to") == text(b, "to")
+}
+
+/// The id of a row a `put` answered. Older drafts kept the id alone.
+fn answered_id(v: &Value) -> &str {
+    v.as_str().unwrap_or_else(|| text(v, "id"))
 }
 
 /// The stays abroad shown so far. A draft from before the ledger has them in its trips.
@@ -875,28 +920,71 @@ fn shown_stays(a: &Answers, today: &str) -> Vec<Value> {
     out
 }
 
+/// The one rule that lets a stay answer a row not read, or a planned end: the stay was never
+/// read before, and it agrees with every day, country and city the row or plan gave. Days
+/// written the wrong way round agree either way. Anything else waits for a `put`.
+fn answers_it(
+    s: &c::Stay,
+    known: &[Value],
+    (from, to): (Option<&str>, Option<&str>),
+    country: &str,
+    city: &str,
+) -> bool {
+    let days = match (from, to) {
+        (Some(a), Some(b)) => (s.from.as_str(), s.to.as_str()) == (a.min(b), a.max(b)),
+        (Some(a), None) => s.from == a,
+        (None, Some(b)) => s.to == b,
+        (None, None) => false,
+    };
+    let agrees = |given: &str, read: &str| given.is_empty() || given.eq_ignore_ascii_case(read);
+    let new = !known.iter().any(|k| {
+        text(k, "from") == s.from && text(k, "to") == s.to && agrees(text(k, "country"), &s.country)
+    });
+    days && new && agrees(country, &s.country) && agrees(city, s.city.as_deref().unwrap_or(""))
+}
+
 /// Adds what one collect showed to the ledger. Nothing is forgotten, except a planned end
-/// (after the day it was shown) that now reads earlier, and a row not read whose day does.
+/// (after the day it was shown) or a row not read, once `answers_it` says so.
 fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, out: &mut String) {
     use serde_json::json;
     let same = |v: &Value, s: &c::Stay| text(v, "from") == s.from && text(v, "to") == s.to;
     let mut shown = shown_stays(before, today);
+    let settled = entries(before, "_settled");
+    let mut known = entries(before, "_seen");
+    known.extend(shown.iter().chain(&settled).cloned());
+
     shown.retain(|old| {
-        now.stays.iter().any(|s| same(old, s))
+        let planned = text(old, "to") > text(old, "seen");
+        !planned
+            || now.stays.iter().any(|s| same(old, s))
             || !now.stays.iter().any(|s| {
-                s.from == text(old, "from")
-                    && s.country.eq_ignore_ascii_case(text(old, "country"))
-                    && s.to.as_str() < text(old, "to")
-                    && text(old, "to") > text(old, "seen")
+                s.to.as_str() < text(old, "to")
+                    && answers_it(
+                        s,
+                        &known,
+                        (Some(text(old, "from")), None),
+                        text(old, "country"),
+                        text(old, "city"),
+                    )
             })
     });
-    let settled = entries(before, "_settled");
+    let mut seen = entries(before, "_seen");
+    for s in &now.stays {
+        let v = json!({"from": s.from, "to": s.to, "country": s.country});
+        if !seen.contains(&v) {
+            seen.push(v);
+        }
+    }
     for s in now.stays.iter().filter(|s| !c::canada(Some(&s.country))) {
         if settled.iter().any(|v| same(v, s)) {
             continue;
         }
         shown.retain(|v| !same(v, s));
-        shown.push(json!({"from": s.from, "to": s.to, "country": s.country, "seen": today}));
+        let mut v = json!({"from": s.from, "to": s.to, "country": s.country, "seen": today});
+        if let Some(city) = &s.city {
+            v["city"] = json!(city);
+        }
+        shown.push(v);
     }
     shown.sort_by(|a, b| text(a, "from").cmp(text(b, "from")));
 
@@ -906,18 +994,14 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
         .collect();
     unread.retain(|u| {
         !now.stays.iter().any(|s| {
-            let day = match (&u.from, &u.to) {
-                (Some(from), _) => *from == s.from,
-                (None, Some(to)) => *to == s.to,
-                _ => false,
-            };
-            day && (u.country.is_empty() || u.country.eq_ignore_ascii_case(&s.country))
+            let days = (u.from.as_deref(), u.to.as_deref());
+            answers_it(s, &known, days, &u.country, &u.city)
         })
     });
     let answered = entries(before, "_settled_rows");
     let mut noted = now.noted.clone();
     for u in &now.unread {
-        if answered.iter().any(|v| v.as_str() == Some(&u.id)) {
+        if answered.iter().any(|v| answered_id(v) == u.id) {
             noted.push(u.note.clone());
             continue;
         }
@@ -932,6 +1016,7 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
         "_noted",
         noted.into_iter().map(Value::String).collect(),
     );
+    set_entries(next, "_seen", seen);
     if let Some(gone) = uncovered_text(next) {
         writeln!(out, "nomads: your saved trips do not cover: {gone}").unwrap();
     }
@@ -941,16 +1026,14 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
 fn settle_nomads(before: &Answers, next: &mut Answers, today: &str) {
     let mut settled = entries(before, "_settled");
     for s in shown_stays(before, today) {
-        let v = serde_json::json!({"from": text(&s, "from"), "to": text(&s, "to")});
-        if !settled.contains(&v) {
-            settled.push(v);
+        if !settled.iter().any(|v| same_days(v, &s)) {
+            settled.push(s);
         }
     }
     let mut rows = entries(before, "_settled_rows");
     for u in entries(before, "_unread") {
-        let v = Value::String(text(&u, "id").to_string());
-        if !rows.contains(&v) {
-            rows.push(v);
+        if !rows.iter().any(|v| answered_id(v) == text(&u, "id")) {
+            rows.push(u);
         }
     }
     for k in ["_shown", "_unread", "_noted"] {
@@ -958,6 +1041,40 @@ fn settle_nomads(before: &Answers, next: &mut Answers, today: &str) {
     }
     set_entries(next, "_settled", settled);
     set_entries(next, "_settled_rows", rows);
+    next.insert("_reader".into(), READER.into());
+}
+
+/// `restore` takes the answers from the older draft and the record from the current one.
+/// Only the older draft's own `put`s still answer: everything else is open again.
+fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
+    let settled = entries(restored, "_settled");
+    let mut shown = shown_stays(current, today);
+    for mut s in entries(current, "_settled") {
+        if s.get("seen").is_none() {
+            s["seen"] = today.into();
+        }
+        shown.push(s);
+    }
+    shown.retain(|s| !settled.iter().any(|v| same_days(v, s)));
+    shown.sort_by(|a, b| text(a, "from").cmp(text(b, "from")));
+
+    let rows = entries(restored, "_settled_rows");
+    let mut unread = entries(current, "_unread");
+    for r in entries(current, "_settled_rows") {
+        unread.push(match r {
+            Value::String(id) => serde_json::json!({
+                "id": id,
+                "note": "a row an older version's `put` answered (collect the whole file again)",
+            }),
+            row => row,
+        });
+    }
+    unread.retain(|u| !rows.iter().any(|v| answered_id(v) == text(u, "id")));
+
+    set_entries(restored, "_shown", shown);
+    set_entries(restored, "_unread", unread);
+    set_entries(restored, "_noted", entries(current, "_noted"));
+    set_entries(restored, "_seen", entries(current, "_seen"));
 }
 
 fn apply(
@@ -980,6 +1097,7 @@ fn apply(
     added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
     if let Some(now) = nomads {
         note_nomads(&before, &mut next, now, today, out);
+        next.insert("_reader".into(), READER.into());
     }
     let kept = if kept.is_empty() {
         String::new()
