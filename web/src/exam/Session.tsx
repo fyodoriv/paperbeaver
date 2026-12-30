@@ -231,7 +231,8 @@ export function Session({
                 Finish and see the score
               </Button>
             ) : null}
-            <Button kind="quiet" onClick={stop}>
+            {/* From the Finish question, one more question before the test is dropped. */}
+            <Button kind="quiet" onClick={asking === "finish" ? () => setAsking("stop") : stop}>
               Stop without a score
             </Button>
           </div>
