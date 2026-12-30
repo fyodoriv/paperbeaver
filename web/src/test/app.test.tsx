@@ -443,6 +443,18 @@ test("each of the 13 places says which main office its questions do not cover, w
   }
 });
 
+test("Nunavut warns on both pages that the federal list may be out of date", () => {
+  for (const hash of ["#today", "#test-day"]) {
+    history.replaceState(null, "", hash);
+    localStorage.setItem("paperbeaver-progress", pack({ ...EMPTY, place: { id: "nunavut", t: 1 } }));
+    render(<App now={now} />);
+    expect(document.querySelector('[data-gap="crown"]')?.textContent, hash).toContain(
+      "The federal list may still show a former Commissioner.",
+    );
+    cleanup();
+  }
+});
+
 test("with no place chosen, Test day says to look up the four names", () => {
   history.replaceState(null, "", "#test-day");
   render(<App now={now} />);
@@ -452,7 +464,7 @@ test("with no place chosen, Test day says to look up the four names", () => {
 test("ready is never claimed while an office is not covered without saying so in the same block", () => {
   for (const [id, missing] of [
     [null, "office holders of your province or territory"],
-    ["quebec", "Lieutenant Governor"],
+    ["nunavut", "Commissioner"],
     ["british-columbia", "opposition leader"],
   ] as const) {
     const place = id ? { id, t: 1 } : null;

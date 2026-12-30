@@ -38,10 +38,17 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
   const moved = async (press) => {
     const from = hash();
     await press();
+    const start = Date.now();
     for (let i = 0; i < 30 && hash() === from; i++) await p.waitForTimeout(100);
+    const waited = Date.now() - start;
+    if (waited > 1000) console.log(`${part}: the address took ${waited} ms to change from #${from}`);
     await settle();
+    return hash() !== from;
   };
-  const back = () => moved(pressBack ?? (() => p.evaluate(() => history.back())));
+  const back = async () => {
+    const from = hash();
+    check(await moved(pressBack ?? (() => p.evaluate(() => history.back()))), `Back: the address stayed #${from}`);
+  };
   const forward = () => moved(() => p.evaluate(() => history.forward()));
   /** An emulator is slow: gives the address up to 3 seconds to become the right one. */
   const reached = async (want) => {

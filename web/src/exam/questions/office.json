@@ -286,7 +286,7 @@
     "q": "Who leads the Official Opposition in Nova Scotia?",
     "answers": ["Claudia Chender", "Zach Churchill", "Tim Houston", "Gary Burrill"],
     "why": "The opposition leader heads the largest party that is not in government.",
-    "level": 2,
+    "level": 1,
     "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
     "proof": ["Claudia Chender , MLA -- New Democratic Party Leader of the Opposition"],
     "checked": "2026-12-29"
@@ -322,6 +322,17 @@
     "level": 1,
     "source": "https://www.assnat.qc.ca/en/deputes/fonctions-parlementaires-ministerielles/fonctions-parlementaires.html",
     "proof": ["St-Pierre Plamondon, Paul Premier"],
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "lieutenant-governor-quebec",
+    "place": "quebec",
+    "q": "Who is the Lieutenant Governor of Quebec?",
+    "answers": ["Manon Jeannotte", "J. Michel Doyon", "Pierre Duchesne", "Lise Thibault"],
+    "why": "Manon Jeannotte represents the Sovereign in Quebec.",
+    "level": 1,
+    "source": "https://www.gg.ca/en/node/94",
+    "proof": ["Manon Jeannotte Lieutenant Governor of Quebec"],
     "checked": "2026-12-29"
   },
   {
@@ -374,9 +385,12 @@
     "q": "Who is the Premier of Prince Edward Island?",
     "answers": ["Rob Lantz", "Dennis King", "Wade MacLauchlan", "Robert Ghiz"],
     "why": "The Premier heads the government of Prince Edward Island.",
-    "level": 2,
+    "level": 1,
     "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
-    "proof": ["The Hon. Rob Lantz -- Progressive Conservative Party"],
+    "proof": [
+      "Premiers of Canada and Leaders of Opposition",
+      "Prince Edward Island The Hon. Rob Lantz -- Progressive Conservative Party"
+    ],
     "checked": "2026-12-29"
   },
   {
@@ -385,7 +399,7 @@
     "q": "Who is the Lieutenant Governor of Prince Edward Island?",
     "answers": ["Wassim Salamoun", "Antoinette Perry", "Frank Lewis", "Barbara Hagerman"],
     "why": "The Lieutenant Governor represents the Sovereign in the province.",
-    "level": 2,
+    "level": 1,
     "source": "https://www.gg.ca/en/node/94",
     "proof": ["Dr. Wassim Salamoun, O.P.E.I. Lieutenant Governor of Prince Edward Island"],
     "checked": "2026-12-29"
@@ -396,9 +410,9 @@
     "q": "Who is the Premier of Yukon?",
     "answers": ["Currie Dixon", "Ranj Pillai", "Sandy Silver", "Darrell Pasloski"],
     "why": "The Premier heads the government of Yukon.",
-    "level": 2,
+    "level": 1,
     "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
-    "proof": ["The Hon. Currie Dixon -- Yukon Party"],
+    "proof": ["Premiers of Canada and Leaders of Opposition", "Yukon The Hon. Currie Dixon -- Yukon Party"],
     "checked": "2026-12-29"
   },
   {
@@ -407,7 +421,7 @@
     "q": "Who is the Commissioner of Yukon?",
     "answers": ["Adeline Webber", "Angélique Bernard", "Doug Phillips", "Geraldine Van Bibber"],
     "why": "A territory has a Commissioner, who does much of what a Lieutenant Governor does in a province.",
-    "level": 2,
+    "level": 1,
     "source": "https://commissionerofyukon.ca/about",
     "proof": ["The Commissioner of Yukon is the Honourable Adeline Webber."],
     "checked": "2026-12-29"
@@ -418,7 +432,7 @@
     "q": "Who leads the Official Opposition in Yukon?",
     "answers": ["Kate White", "Liz Hanson", "Stacey Hassard", "Currie Dixon"],
     "why": "The opposition leader heads the largest party that is not in government.",
-    "level": 2,
+    "level": 1,
     "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
     "proof": ["Kate White , MLA --Yukon NDP Leader of the Official Opposition"],
     "checked": "2026-12-29"

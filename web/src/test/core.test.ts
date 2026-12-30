@@ -202,9 +202,10 @@ test("a removed or added question changes the missing-office line by itself", ()
   const without = QUESTIONS.filter((q) => q.id !== "premier-alberta");
   expect(gaps("alberta").map((g) => g.office)).toEqual([]);
   expect(gaps("alberta", without).map((g) => g.office)).toEqual(["premier"]);
-  const added = [...QUESTIONS, { ...QUESTIONS[0], id: "lieutenant-governor-quebec", place: "quebec" }];
-  expect(gaps("quebec").map((g) => g.office)).toContain("crown");
-  expect(gaps("quebec", added).map((g) => g.office)).not.toContain("crown");
+  const added = [...QUESTIONS, { ...QUESTIONS[0], id: "leader-opposition-manitoba", place: "manitoba" }];
+  expect(gaps("manitoba").map((g) => g.office)).toContain("opposition");
+  expect(gaps("manitoba", added).map((g) => g.office)).not.toContain("opposition");
+  expect(gaps("quebec")).toEqual([]);
   for (const id of Object.keys(PLACES) as Place[])
     for (const g of gaps(id, [])) {
       expect(g.why.length, `${id} ${g.office}`).toBeGreaterThan(12);

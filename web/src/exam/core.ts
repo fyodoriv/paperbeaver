@@ -114,8 +114,7 @@ const WHY: Partial<Record<`${Place}.${Office}`, string>> = {
   "prince-edward-island.opposition": "Only one official page we could read names who holds it.",
   "manitoba.opposition": "The official pages we read did not agree on who holds it.",
   "new-brunswick.opposition": "We could not confirm who holds it now.",
-  "nunavut.crown": "We could not confirm who holds it now.",
-  "quebec.crown": "The office’s own site did not load when we checked.",
+  "nunavut.crown": "We could not confirm who holds it now. The federal list may still show a former Commissioner.",
 };
 
 export interface Gap {

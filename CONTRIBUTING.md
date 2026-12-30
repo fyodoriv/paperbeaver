@@ -36,8 +36,7 @@ its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29:
 | Opposition leader of British Columbia and Prince Edward Island | Only one official page we could read names the holder. |
 | Opposition leader of Manitoba | The official pages we read did not agree. |
 | Opposition leader of New Brunswick | We could not confirm the holder. One official list looks out of date. |
-| Commissioner of Nunavut | We could not confirm the holder. |
-| Lieutenant Governor of Quebec | The office's own site did not load. No second page was checked. |
+| Commissioner of Nunavut | We could not confirm the holder. The federal list may still show a former one. |
 
 ## Report problems and ideas
 
