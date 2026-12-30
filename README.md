@@ -57,7 +57,7 @@ Docs map: [docs/README.md](docs/README.md).
 ## Features
 
 - **Exam trainer.** `bin/paperbeaver` opens one HTML file. No server. Views: Today, Practice, Test day, Paperwork.
-  It has 343 practice questions: 304 quote the official guide, and 39 about office holders quote an official page.
+  It has 341 practice questions: 304 quote the official guide, and 37 about office holders quote an official page.
   Mock tests, spaced review, a score estimate and a day plan.
   After a mock test or practice round, review why each answer is right, even if you guessed.
   Choose **Keep studying** there or after finishing **Today**. Each round gives you up to 20

@@ -30,7 +30,7 @@ AI agents write most of this project. The goal is to show, with numbers, how to 
 
 | What it shows | Metric | Now | Target | Command |
 |---|---|---|---|---|
-| Grounded facts: code checks that each AI-written question has its quote on an official page | questions with a quote found | 343 of 343 | all | `node scripts/check-guide.mjs` |
+| Grounded facts: code checks that each AI-written question has its quote on an official page | questions with a quote found | 338 of 341; 3 not checked, their one page can be late | all | `node scripts/check-guide.mjs` |
 | Evals: a real model is graded on the rules for agents | cases that pass every run (5 runs each) | Claude Sonnet 20 of 22, Haiku 18 of 22, local qwen3:14b 6 of 22, one of them on a one-step rule that code cannot check; 10 newer cases not run ([results](../evals/README.md#results)) | 90 % by 2027-01-31 | `evals/run.sh --model claude:sonnet` |
 | Guardrails: the tracker refuses to show or change private values for an agent | private tracker commands that an agent can run | 0 | 0 | `bash tests/e2e/us-03-agent-refused.sh` |
 | A write-up others can learn from | one page with the design, the numbers and what failed | [one page](how-agents-built-this.md), not yet tried on 3 readers | by 2027-02-28 | [issue](https://github.com/fyodoriv/paperbeaver/issues/24) |

@@ -63,9 +63,11 @@ table. Run them from the main folder of a copy of this project.
 
 ### Quotes
 
+This table was taken again on 2026-12-30, with the office checks of pull request 69.
+
 | Result | Does not prove |
 |---|---|
-| 343 of 343 questions have their quote found: 304 in the guide, 39 on an official page | that any answer is right, or that the page itself is up to date |
+| 338 of 341 questions have their quote found: 304 in the guide, 34 on an official page, 3 not checked | that any answer is right, or that the page itself is up to date |
 
 ```bash
 node scripts/check-guide.mjs   # needs Node and a network; read the last line
