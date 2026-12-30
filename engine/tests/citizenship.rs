@@ -1551,8 +1551,10 @@ impl Known {
     }
 }
 
-/// The invariant, by day: what `answers` calls ready either counts a shown day away (a
-/// border day at each end may differ) or names it. An unread row is named until a saved
+/// The invariant, by day: what `answers` calls ready either counts a passed day of a shown
+/// trip (a border day at each end may differ) or names it, also when no file showed it
+/// after that day. One excuse: the day was still ahead at the last reading, and the saved
+/// list, which the generator wrote, ends the trip before its true return. An unread row is named until a saved
 /// trip covers the days it gave: each row by its own days, so one named row excuses no
 /// other. `older`: rows whose days an older version dropped. None when `answers` is not
 /// ready.
@@ -1584,9 +1586,18 @@ fn lost(u: &Path, k: &Known, older: &[u64], trips: &[Days], today: &str) -> Opti
     let mut out = vec![];
     for (i, (left, back)) in trips.iter().enumerate() {
         if !k.read[i].is_empty() {
+            // The latest day the saved list brings the owner back from this trip.
+            let home = saved
+                .iter()
+                .filter(|(l, r)| l < back && (r > left || l == left))
+                .map(|(_, r)| r)
+                .max()
+                .filter(|r| *r < back);
+            let cut_short =
+                |d: &str| d >= k.read[i].as_str() && home.is_some_and(|r| d >= r.as_str());
             let mut d = after(left, 1);
-            while d < *back && d < k.read[i] {
-                if !within(&saved, &d) && !within(&named, &d) {
+            while d < *back && *d < *today {
+                if !within(&saved, &d) && !within(&named, &d) && !cut_short(&d) {
                     out.push(format!("day {d}"));
                     break;
                 }
@@ -1741,7 +1752,8 @@ fn as_older_version(u: &Path) {
 /// `PAPERBEAVER_SEQUENCES=1000` runs more. `PAPERBEAVER_MOVES=lost,main` turns on only
 /// those of the extra moves `border`, `shorten`, `second`, `lost`, `main`, `legs` (stays
 /// that touch, and free-form puts over them), `cut` (a planned trip cut short), `old` (a
-/// stay before the window) and `names` (a put that names two countries).
+/// stay before the window), `names` (a put that names two countries) and `later` (time
+/// passes with no new collect).
 #[test]
 fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
     let env_u64 = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<u64>().ok());
@@ -1750,7 +1762,7 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
         None => (0..env_u64("PAPERBEAVER_SEQUENCES").unwrap_or(150)).collect(),
     };
     let moves = std::env::var("PAPERBEAVER_MOVES")
-        .unwrap_or_else(|_| "border,shorten,second,lost,main,legs,cut,old,names".into());
+        .unwrap_or_else(|_| "border,shorten,second,lost,main,legs,cut,old,names,later".into());
     let on = |m: &str| moves.split(',').any(|x| x == m);
     let mut bad: Vec<String> = vec![];
     let range = regex::Regex::new(r"(\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)").unwrap();
@@ -1832,7 +1844,7 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
         let mut log: Vec<String> = vec![];
         for _ in 0..4 + rnd(9) {
             clock = after(&clock, rnd(60) as i64);
-            let today = clock.clone();
+            let mut today = clock.clone();
             let mut before = known.clone();
             let part = |rnd: &mut dyn FnMut(u64) -> u64| {
                 let keep = rnd(n as u64) as usize;
@@ -1969,6 +1981,12 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                     }
                     None
                 }
+                // Time passes with no new collect: a planned trip goes by.
+                18 if on("later") => {
+                    clock = after(&clock, 30 + rnd(200) as i64);
+                    log.push(format!("later {clock}"));
+                    None
+                }
                 16 | 17 if on("second") => {
                     name = "phone-";
                     Some(vec![part(&mut rnd)])
@@ -2015,6 +2033,8 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                 log.push(format!("{name}{files:?} {today}"));
                 last = files;
             }
+            // A step may only let time pass.
+            today.clone_from(&clock);
             for v in D::list_versions(&file) {
                 versions.entry(v).or_insert_with(|| before.clone());
             }
@@ -2547,9 +2567,9 @@ fn put_as(u: &Path, tag: &str, trips: &[(&str, &str, &str)]) -> String {
         .0
 }
 
-fn warnings_of(u: &Path) -> String {
+fn warnings_of(u: &Path, today: &str) -> String {
     let a = D::read_answers(&D::answers_file(u)).unwrap();
-    A::answered_warnings(&a).join("\n")
+    A::answered_warnings(&a, today).join("\n")
 }
 
 const TOUCHING: &str = "start,end,city,country\n2025-03-01,2025-03-10,Paris,France\n2025-03-10,2025-03-11,Lyon,France\n2025-03-11,2025-03-12,Nice,France\n2025-03-12,2025-03-20,Rome,Italy\n";
@@ -2607,7 +2627,7 @@ fn an_early_return_from_a_planned_trip_leaves_no_warning_for_days_after_it_was_s
         ],
     )
     .unwrap();
-    let said = warnings_of(&u);
+    let said = warnings_of(&u, "2026-12-01");
     assert!(said.contains("2026-11-07 to 2026-12-01"), "{said}");
 }
 
@@ -2661,4 +2681,145 @@ fn a_row_kept_without_days_and_a_restore_over_no_draft_say_only_what_is_true() {
     assert!(!said.contains("is kept too"), "{said}");
     let said = put_as(&u, "older-row", &[("2024-02-01", "2024-02-10", "Norway")]);
     assert!(!said.contains("it gave no day"), "{said}");
+}
+
+// ---- a plan that came true is not silent (review of PR #52) ----
+
+fn collect_on(u: &Path, tag: &str, rows: &str, today: &str) {
+    let f = env().join(format!("{tag}-nomads.csv"));
+    std::fs::write(&f, format!("{HEAD}{rows}")).unwrap();
+    let path = f.to_str().unwrap();
+    run(u, &["collect", "nomads", path, "--today", today]).unwrap();
+}
+
+const OSLO_PUT: [(&str, &str); 1] = [("2024-02-01", "2024-02-10")];
+
+#[test]
+fn a_planned_trip_left_out_of_a_put_is_named_once_it_has_passed() {
+    let u = user("planned");
+    let france = "2025-03-01,2025-03-20,Paris,France\n";
+    collect_on(&u, "planned", france, "2026-09-15");
+    let plan = format!("{france}2026-11-01,2026-12-15,Lima,Peru\n");
+    collect_on(&u, "planned", &plan, "2026-09-16");
+    put_trips(&u, "planned", &[("2025-03-01", "2025-03-20")], "2026-10-01");
+    // Still ahead: not named yet.
+    let said = warnings_of(&u, "2026-10-01");
+    assert!(said.is_empty(), "{said}");
+    let said = warnings_of(&u, "2027-01-10");
+    assert!(said.contains("2026-11-01 to 2026-12-15 (Peru)"), "{said}");
+}
+
+#[test]
+fn a_stay_first_read_on_the_day_it_began_is_named_in_full() {
+    let u = user("going");
+    let rows = format!("{OSLO}2026-08-01,2026-08-20,Lima,Peru\n");
+    collect_on(&u, "going", &rows, "2026-08-01");
+    put_trips(&u, "going", &OSLO_PUT, "2026-08-25");
+    let said = warnings_of(&u, "2026-08-25");
+    assert!(said.contains("2026-08-01 to 2026-08-20 (Peru)"), "{said}");
+}
+
+#[test]
+fn a_draft_that_kept_only_the_first_reading_day_still_names_the_plan() {
+    let u = user("main-draft");
+    let rows = format!("{OSLO}2026-08-01,2026-08-20,Lima,Peru\n");
+    collect_on(&u, "main-draft", &rows, "2026-07-15");
+    let both = [OSLO_PUT[0], ("2026-08-01", "2026-08-20")];
+    put_trips(&u, "main-draft", &both, "2026-07-15");
+    collect_on(&u, "main-draft", &rows, "2026-10-01");
+    // The version before kept the first day it read a stay.
+    let file = D::answers_file(&u);
+    let mut a = D::read_answers(&file).unwrap();
+    for s in a.get_mut("_settled").and_then(Value::as_array_mut).unwrap() {
+        s["seen"] = "2026-07-15".into();
+    }
+    D::write_answers(&file, &a).unwrap();
+    put_trips(&u, "main-draft", &OSLO_PUT, "2026-10-05");
+    let said = warnings_of(&u, "2026-10-05");
+    assert!(said.contains("2026-08-01 to 2026-08-20 (Peru)"), "{said}");
+}
+
+#[test]
+fn a_trip_that_ends_on_the_first_day_of_a_stay_is_no_early_return() {
+    let u = user("before-plan");
+    let rows = "2026-07-01,2026-08-01,Paris,France\n2026-08-01,2026-08-20,Lima,Peru\n";
+    collect_on(&u, "before-plan", rows, "2026-06-01");
+    put_trips(
+        &u,
+        "before-plan",
+        &[("2026-07-01", "2026-08-01")],
+        "2026-06-01",
+    );
+    let said = warnings_of(&u, "2026-09-01");
+    assert!(said.contains("2026-08-01 to 2026-08-20 (Peru)"), "{said}");
+}
+
+#[test]
+fn a_stay_that_runs_into_the_window_is_named() {
+    let u = user("edge");
+    let rows = format!("2021-12-01,2022-02-10,Rome,Italy\n{OSLO}");
+    collect_on(&u, "edge", &rows, TODAY);
+    let head = env().join("edge-head.toml");
+    std::fs::write(&head, "sign_date = \"2026-12-31\"\n").unwrap();
+    run(&u, &["put", head.to_str().unwrap()]).unwrap();
+    put_trips(&u, "edge", &OSLO_PUT, TODAY);
+    let said = warnings_of(&u, TODAY);
+    assert!(said.contains("2021-12-01 to 2022-02-10 (Italy)"), "{said}");
+}
+
+#[test]
+fn restore_keeps_the_newer_reading_day() {
+    let u = user("newer");
+    let plan = "2026-08-01,2026-12-31,Lima,Peru\n";
+    collect_on(&u, "newer", plan, "2026-09-01");
+    put_trips(&u, "newer", &[("2026-08-01", "2026-12-31")], "2026-09-01");
+    // Any later `put` keeps a version of the draft with the older reading day.
+    let city = env().join("newer-city.toml");
+    std::fs::write(&city, "city = \"C\"\n").unwrap();
+    run(&u, &["put", city.to_str().unwrap()]).unwrap();
+    collect_on(&u, "newer", plan, "2026-11-01");
+    let older = D::list_versions(&D::answers_file(&u)).pop().unwrap();
+    run(&u, &["restore", &older, "--today", "2026-11-02"]).unwrap();
+    put_trips(&u, "newer", &[("2026-08-01", "2026-08-20")], "2026-11-03");
+    let said = warnings_of(&u, "2026-11-03");
+    assert!(said.contains("2026-08-20 to 2026-11-01"), "{said}");
+}
+
+#[test]
+fn a_stay_of_one_night_that_no_trip_touches_is_named() {
+    let u = user("night");
+    let rows = format!("{OSLO}2025-06-10,2025-06-11,Lima,Peru\n");
+    collect_on(&u, "night", &rows, TODAY);
+    put_trips(&u, "night", &OSLO_PUT, TODAY);
+    let said = warnings_of(&u, TODAY);
+    assert!(said.contains("2025-06-10 to 2025-06-11 (Peru)"), "{said}");
+}
+
+#[test]
+fn every_row_not_read_that_a_put_left_out_is_named() {
+    let u = user("two-rows");
+    let rows = format!("{OSLO}2025-03-10,,Lima,Peru\n2025-06-01,,Austin,USA\n");
+    collect_on(&u, "two-rows", &rows, TODAY);
+    put_trips(&u, "two-rows", &OSLO_PUT, TODAY);
+    let said = warnings_of(&u, TODAY);
+    assert!(said.contains("[2025-03-10]"), "{said}");
+    assert!(said.contains("[2025-06-01]"), "{said}");
+}
+
+#[test]
+fn a_trip_that_only_touches_a_row_does_not_answer_it() {
+    let u = user("touch-row");
+    let rows = format!("{OSLO}2025-03-10,,Lima,Peru\n,2025-06-20,Austin,USA\n");
+    collect_on(&u, "touch-row", &rows, TODAY);
+    put_as(
+        &u,
+        "touch-row",
+        &[
+            ("2025-03-01", "2025-03-10", "Peru"),
+            ("2025-06-20", "2025-06-30", "USA"),
+        ],
+    );
+    let said = warnings_of(&u, TODAY);
+    assert!(said.contains("[2025-03-10]"), "{said}");
+    assert!(said.contains("[2025-06-20]"), "{said}");
 }

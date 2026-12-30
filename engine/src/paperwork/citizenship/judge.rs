@@ -400,7 +400,7 @@ pub fn run_as(
                     if v.is_some() { " (old draft kept)" } else { "" }
                 );
                 if keys.iter().any(|k| k == "trips") {
-                    for w in answered_warnings(&next) {
+                    for w in answered_warnings(&next, today) {
                         write!(said, "\nwarning: {w}").unwrap();
                     }
                 }

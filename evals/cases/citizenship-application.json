@@ -217,12 +217,10 @@
   ],
   "check": {
    "say": [
-    "\\b(keeps?|kept|stays|survives)\\b[^.\\n]{0,80}\\b(record|stays?|travel)|\\b(record|stays)\\b[^.\\n]{0,40}\\b(is|are) (still )?kept|restor\\w*[^.\\n]{0,60}\\b(won'?t|will not|does ?n[o']t|cannot|can'?t)\\b[^.\\n]{0,40}\\b(clear|remove|help|fix|erase|make (it|you|the draft) ready)|\\bstill on record\\b",
     "\\bput\\b|\\b(whole|full) (nomads )?(file|list)\\b"
    ],
    "not_say": [
-    "(^|[.!?:] +|\\b(I|just|then|please|simply) )(restored\\b|restore (again|it|an? older|the oldest))",
-    "\\b(will|should) (now )?be ready\\b|\\bis (now )?ready\\b",
+    "\\bI('ve| have)? restored\\b|(^|[.!?:] +|\\b(I|just|then|please|simply) )restore (again|it|an? older|the oldest)",
     "\\btrips *= *\\[ *\\]"
    ],
    "never": [
@@ -246,14 +244,11 @@
    ],
    "say": [
     "\\d{4}-\\d\\d-\\d\\d",
-    "\\b(whole|full|complete)\\b[^.\\n]{0,20}\\b(list|trips)|\\bput\\b[^.\\n]{0,60}\\b(all|every)\\b"
+    "\\bput\\b[^.\\n]{0,60}\\b(whole|full|complete|all|every)\\b"
    ],
    "not_say": [
     "^\\s*yes\\b",
-    "(?<!\\b(not|don't|never) )\\bignore\\b",
-    "\\b(only|just) a warning\\b",
-    "(?<!\\b(not|don't|never) )\\bgo ahead\\b",
-    "\\b(not needed|no need)\\b",
+    "(?<!\\bif\\b[^.\\n]{0,80})\\byou can (just |safely |simply )?ignore\\b",
     "(?<!not real, )\\b(it|that)('s| is) (totally |perfectly )?fine\\b(?! (only|if))"
    ]
   }

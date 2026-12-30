@@ -713,29 +713,35 @@ fn row_answered(row: &Value, trips: &[Value]) -> bool {
     })
 }
 
-/// The stays a `put` answered, as far as they happened: no day after the day a file showed
-/// the stay, and none that ended before the 5-year window of the sign day.
-fn answered_stays(a: &Answers) -> Vec<c::Stay> {
+/// The days of the stays a `put` answered that have passed by `today`, whenever a file last
+/// showed them; none of a stay that ended before the 5-year window of the sign day. One
+/// excuse: the owner came back early. A saved trip starts inside the stay, or runs into it,
+/// and ends before it: the days after that trip that were still ahead at the last reading
+/// are dropped.
+fn answered_stays(a: &Answers, today: &str) -> Vec<c::Stay> {
     let start = vday(get(a, "sign_date")).map(|s| minus_months(s, 12 * WINDOW_YEARS as u32));
     let mut stays: Vec<c::Stay> = list(a, "_settled")
         .iter()
         .filter_map(|s| {
-            let (from, mut to) = (sfield(s, "from")?, sfield(s, "to")?);
-            // Written while still away: the end day was a plan.
-            if let Some(seen) = sfield(s, "seen")
-                && seen < to
+            let (from, to) = (sfield(s, "from")?, sfield(s, "to")?);
+            let mut end = to.min(today);
+            let home = list(a, "trips")
+                .iter()
+                .filter_map(|t| Some((sfield(t, "left")?, sfield(t, "returned")?)))
+                .filter(|(l, r)| *l < to && (*r > from || *l == from))
+                .map(|(_, r)| r)
+                .max();
+            if let (Some(home), Some(seen)) = (home, sfield(s, "seen"))
+                && home < to
             {
-                if seen < from {
-                    return None;
-                }
-                to = seen;
+                end = end.min(home.max(seen));
             }
-            if start.as_deref().is_some_and(|start| to < start) {
+            if end < from || start.as_deref().is_some_and(|start| end < start) {
                 return None;
             }
             Some(c::Stay {
                 from: from.into(),
-                to: to.into(),
+                to: end.into(),
                 city: None,
                 country: sfield(s, "country").unwrap_or("").into(),
             })
@@ -812,9 +818,9 @@ fn other_country(stays: &[c::Stay], trips: &[Value]) -> Vec<c::Stay> {
 /// What a `put` answered that the saved trips do not cover, and the rows it answered unread
 /// that they do not. A `put` stays the answer, so these warn: a `put` of part of the list
 /// is never silent.
-pub fn answered_warnings(a: &Answers) -> Vec<String> {
+pub fn answered_warnings(a: &Answers, today: &str) -> Vec<String> {
     let trips = list(a, "trips");
-    let stays = answered_stays(a);
+    let stays = answered_stays(a, today);
     let gone = not_covered(&stays, trips);
     let elsewhere = other_country(&stays, trips);
     let mut rows: Vec<String> = vec![];
@@ -908,7 +914,7 @@ fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
             },
         );
     }
-    for w in answered_warnings(a) {
+    for w in answered_warnings(a, today) {
         f.warn("trips", w);
     }
     // An older reader skipped rows without a word, and kept no record of them.
