@@ -4,7 +4,7 @@
  * dates, a place from a list of three, and ticks: never a name, an ID number or a document.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { clean, EMPTY, merge, type Progress, pack } from "./exam/core";
+import { clean, EMPTY, markGuess, merge, type Progress, pack } from "./exam/core";
 
 const KEY = "paperbeaver-progress";
 
@@ -47,6 +47,13 @@ export function useProgress() {
   }, []);
   const change = useCallback((f: (p: Progress) => Progress) => put(f(latest.current)), [put]);
 
+  /** A different tab may have saved a later attempt before its storage event arrives. */
+  const mark = (id: string, on: boolean, now: number) => {
+    const current = merge(clean(read(KEY)), latest.current);
+    const attempt = progress.cards[id]?.attempt;
+    put(attempt !== undefined && current.cards[id]?.attempt === attempt ? markGuess(current, id, on, now) : current);
+  };
+
   /** Deletes the progress. Without this reset, the next save would write it all back. */
   const erase = useCallback(() => {
     write(KEY, null);
@@ -83,5 +90,5 @@ export function useProgress() {
     [put],
   );
 
-  return { progress, change, saved, load, erase, erased };
+  return { progress, change, mark, saved, load, erase, erased };
 }

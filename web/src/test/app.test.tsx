@@ -100,6 +100,11 @@ test("a full mock test: no hints during it, pass mark and review after it", () =
     const q = asked();
     seen.push(q);
     choose(q.answers[i < 15 ? 0 : 1]);
+    if (i === 0 || i === 15) {
+      click("I guessed");
+      expect(control("I guessed").getAttribute("aria-pressed")).toBe("true");
+      expect(localStorage.getItem("paperbeaver-progress")).toBeNull();
+    }
     expect(screen.queryByText("Right answer")).toBeNull();
     expect(screen.queryByText(q.why)).toBeNull();
     expect(headings()).toEqual([]);
@@ -112,10 +117,15 @@ test("a full mock test: no hints during it, pass mark and review after it", () =
   expect(screen.getAllByText(/^Your answer:/)).toHaveLength(5);
   expect(headings()).toEqual(["Review what you missed (5)", "Review what you got right (15)"]);
   const cards = screen.getAllByRole("article");
+  const flags = screen.getAllByRole("button", { name: "I guessed" });
+  expect(flags).toHaveLength(15);
+  expect(flags[0].getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(flags[1]);
   explains(cards.slice(0, 5), seen.slice(15), false);
   explains(cards.slice(5), seen.slice(0, 15));
   click("Back to today");
   expect(screen.getByText("15 of 20, pass")).toBeTruthy();
+  expect(page()).toContain("2 questions to review");
   expect(screen.getByRole("button", { name: "Repeat 5 missed questions" })).toBeTruthy();
 });
 
@@ -456,7 +466,7 @@ test("the place decides which office holders are asked", () => {
   fireEvent.click(screen.getByLabelText("Alberta"));
   expect(n()).toBe(canada + 3);
   fireEvent.click(screen.getByLabelText("Yukon"));
-  expect(n()).toBe(canada + 3);
+  expect(n()).toBe(canada + 2); // no Premier question: the gap line below says so
 });
 
 test("a blank mock answer is not studied: only answered questions change the plan", () => {
@@ -631,6 +641,23 @@ test("each of the 13 places says which main office its questions do not cover, w
   }
 });
 
+test("Prince Edward Island and Yukon show a Premier gap line with a link on both pages", () => {
+  for (const id of ["prince-edward-island", "yukon"] as const)
+    for (const hash of ["#today", "#test-day"]) {
+      history.replaceState(null, "", hash);
+      localStorage.setItem("paperbeaver-progress", pack({ ...EMPTY, place: { id, t: 1 } }));
+      render(<App now={now} />);
+      const line = document.querySelector('[data-gap="premier"]');
+      expect(line?.textContent, `${id} ${hash}`).toContain(
+        "Our check could not read an official page that names them as Premier.",
+      );
+      expect(line?.querySelector("a")?.href, `${id} ${hash}`).toBe(
+        "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
+      );
+      cleanup();
+    }
+});
+
 test("Nunavut warns on both pages that the federal list may be out of date", () => {
   for (const hash of ["#today", "#test-day"]) {
     history.replaceState(null, "", hash);
@@ -703,12 +730,18 @@ test("a right retry stays a miss: only first tries are listed as right", () => {
   click("Next");
   expect(asked().id).toBe(first.id);
   choose(first.answers[0]);
+  click("I guessed");
   click("Finish");
   expect(screen.getByText(`${total - 1} of ${total}`)).toBeTruthy();
   expect(headings()).toEqual(["Review what you missed (1)", `Review what you got right (${later.length})`]);
   const [missed, ...got] = screen.getAllByRole("article");
   explains([missed], [first], false);
   explains(got, later);
+  const retry = control("I guessed on the retry");
+  expect(retry.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(retry);
+  expect(retry.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByText(`${total - 1} of ${total}`)).toBeTruthy();
 });
 
 /** Today's work is done: all but `left` questions were answered today, so none is due. */
@@ -719,6 +752,72 @@ const studied = (left: number) => {
   localStorage.setItem("paperbeaver-progress", pack(seen));
 };
 const roundSize = () => Number(/Question 1 of (\d+)/.exec(page())?.[1]);
+
+test("a practice guess survives reload, can be undone on the result, and returns in Today", () => {
+  studied(1);
+  render(<App now={now} />);
+  click("Keep studying");
+  const q = asked();
+  choose(q.answers[0]);
+  click("I guessed");
+  cleanup();
+  render(<App now={now} />);
+  expect(control("I guessed").getAttribute("aria-pressed")).toBe("true");
+  click("Finish");
+  expect(screen.getByText("1 of 1")).toBeTruthy();
+  expect(control("I guessed").getAttribute("aria-pressed")).toBe("true");
+  click("I guessed");
+  expect(control("I guessed").getAttribute("aria-pressed")).toBe("false");
+  click("I guessed");
+  click("Back to today");
+  click("Start today’s questions");
+  expect(asked()).toBe(q);
+  choose(q.answers[0]);
+  expect(control("I guessed").getAttribute("aria-pressed")).toBe("false");
+  click("Finish");
+  click("Back to today");
+  expect(page()).toContain("Today’s questions are done");
+});
+
+test.each([
+  [0, true],
+  [1000, true],
+  [0, false],
+] as const)("a saved result cannot edit another tab’s answer (delay %i, notified %s)", (delay, notified) => {
+  studied(1);
+  render(<App now={now} />);
+  click("Keep studying");
+  const q = asked();
+  choose(q.answers[0]);
+  click("Finish");
+  expect(control("I guessed")).toBeTruthy();
+  const key = "paperbeaver-progress";
+  const other = answer(EMPTY, q.id, true, NOW + delay, { attempt: 0.25 });
+  other.cards[q.id].guess = { on: true, t: NOW + 2000 };
+  const newValue = pack(other);
+  localStorage.setItem(key, newValue);
+  if (notified) act(() => void window.dispatchEvent(new StorageEvent("storage", { key, newValue })));
+  else {
+    time += 3000;
+    click("I guessed");
+    expect(JSON.parse(localStorage.getItem(key) ?? "{}").cards[q.id]).toEqual(other.cards[q.id]);
+  }
+  expect(screen.queryByRole("button", { name: "I guessed" })).toBeNull();
+});
+
+test("changing a mock answer clears its guess and stopping discards it", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  choose(right()[1]);
+  click("I guessed");
+  choose(right()[0]);
+  expect(control("I guessed").getAttribute("aria-pressed")).toBe("false");
+  click("I guessed");
+  click("Stop the test");
+  beat();
+  click("Stop without a score");
+  expect(localStorage.getItem("paperbeaver-progress")).toBeNull();
+});
 
 test("new questions only skips due cards without clearing the daily review", () => {
   studied(2);
