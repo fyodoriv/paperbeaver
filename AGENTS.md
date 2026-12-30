@@ -75,6 +75,7 @@ Run from the repo root.
 | 2026-12-29 | `ERR_PNPM_BAD_PM_VERSION` in setup | Run pnpm from inside `web/`, not with `-C`; never `corepack enable` in setup |
 | 2026-12-29 | `citizenship show` prints names, dates and addresses | Only ID numbers are hidden. See `docs/privacy.md` |
 | 2026-12-30 | safaridriver touch actions on the iOS Simulator never lift the finger, so no click comes | End each tap with `DELETE /actions`, and give each wait a time limit |
+| 2026-12-30 | The engine tests pass the 20-minute limit of the hosted Linux job | A slow random test runs alone: add its name to the list in `scripts/engine-tests.sh` |
 
 ## Delivery
 
