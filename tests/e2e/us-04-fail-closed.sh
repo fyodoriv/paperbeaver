@@ -10,7 +10,7 @@ cp -R "$ROOT/engine/processes" "$COPY/engine/"
 echo 'globalThis.fetch = async () => { throw new Error("offline"); };' > "$E2E_TMP/offline.mjs"
 
 CODE=0
-OUT="$(NODE_OPTIONS="--import=file://$E2E_TMP/offline.mjs" bash "$COPY/tests/e2e/us-04-facts.sh" 2>&1)" || CODE=$?
+OUT="$(CHECK_GUIDE_WAIT_MS=0 NODE_OPTIONS="--import=file://$E2E_TMP/offline.mjs" bash "$COPY/tests/e2e/us-04-facts.sh" 2>&1)" || CODE=$?
 [ "$CODE" -ne 0 ] || fail "the facts story passed with nothing checked"
 has "Nothing was checked"
 lacks "ok US-04 facts"

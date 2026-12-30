@@ -100,7 +100,7 @@ engine() { (cd engine && "$@"); }
 web() { (cd web && "$@"); }
 if [ -d web/node_modules ]; then :; else step web-install web pnpm install --frozen-lockfile --silent; fi
 step processes node scripts/check-processes.mjs
-# Never cached and never skipped: official pages change, and an unchecked quote is not a pass.
+# Never cached and never skipped: official pages change. A site that refuses is listed as NOT CHECKED.
 key="" step guide node scripts/check-guide.mjs
 # Also never cached: canada.ca can move an audio file.
 key="" step audio node scripts/make-feed.mjs --check --live

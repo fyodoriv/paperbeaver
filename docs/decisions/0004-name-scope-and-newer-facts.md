@@ -23,6 +23,9 @@ it names no current office holder.
   holders and each "Changed since the guide" note. The learner sees the day it was checked.
 - `scripts/check-guide.mjs` reads those pages again after 7 days. An office holder checked more
   than 90 days ago fails. With no network and no saved page, the check fails.
+- A missing page (404 or 410) or a missing quote always fails. A site that refuses (403, 429, 5xx)
+  or does not answer is tried 3 times, then listed as `NOT CHECKED`. On a pull request this is a
+  warning. The weekly run fails. A refused page is never counted as checked.
 
 ## Consequences
 
