@@ -17,7 +17,9 @@
 //! print names, ID numbers or contact details: only dates, day counts and countries.
 //! Errors (usage included) come back as `Err`, exit 2.
 
-use super::answers::{Answers, judge_answers, judge_screen, police_countries, questions};
+use super::answers::{
+    Answers, judge_answers, judge_screen, police_countries, questions, uncovered_text,
+};
 use super::collect::{self as c, Partial};
 use super::draft::{
     self, add_proof, answers_file, citizenship_dir, coverage, keep_version, list_versions, masked,
@@ -302,11 +304,9 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
                     src.insert(k.clone(), Value::String("owner".into()));
                 }
                 next.insert("_sources".into(), Value::Object(src));
-                // The owner's own trips settle the rows a collector could not read.
+                // The owner's own trips answer what the nomads files showed before.
                 if keys.iter().any(|k| k == "trips") {
-                    for k in ["_unread", "_noted", "_dropped"] {
-                        next.remove(k);
-                    }
+                    settle_nomads(&before, &mut next, today);
                 }
                 let v = keep_version(&file, 100)?;
                 write_answers(&file, &next)?;
@@ -553,13 +553,20 @@ fn matches_kind(kind: &str, path: &str) -> bool {
     }
 }
 
+/// What the files of one nomads collect showed, also when the collect fails.
+#[derive(Default)]
+struct Shown {
+    stays: Vec<c::Stay>,
+    unread: Vec<c::Unread>,
+    noted: Vec<String>,
+}
+
 fn collect_part(
     kind: &str,
     files: &[String],
     cur: &Answers,
     today: &str,
-    unread: &mut Vec<String>,
-    noted: &mut Vec<String>,
+    shown: &mut Shown,
     out: &mut String,
 ) -> Result<(Partial, Option<bool>), String> {
     let texts: Vec<String> = files.iter().map(|f| read(f)).collect::<Result<_, _>>()?;
@@ -636,25 +643,37 @@ fn collect_part(
             let mut empty = None;
             for (f, t) in files.iter().zip(&texts) {
                 let read = c::parse_nomads(t)?;
-                let found = read.stays;
                 let name = Path::new(f)
                     .file_name()
                     .unwrap_or_default()
                     .to_string_lossy()
                     .to_string();
-                let named = |s: &String| format!("{name} {s}");
-                unread.extend(read.unread.iter().map(named));
-                noted.extend(read.noted.iter().map(named));
+                shown.unread.extend(read.unread.into_iter().map(|mut u| {
+                    u.note = format!("{name} {}", u.note);
+                    // With no day read, two rows can look alike: the place tells them apart.
+                    if u.from.is_none() && u.to.is_none() {
+                        u.id = format!("{} {}", u.note, u.id);
+                    }
+                    u
+                }));
+                shown
+                    .noted
+                    .extend(read.noted.iter().map(|s| format!("{name} {s}")));
+                shown.stays.extend(read.stays.iter().cloned());
                 // No readable stay is a file this reader does not know, never "no trips":
                 // saving the other files alone could drop trips.
-                if found.is_empty() {
+                if read.stays.is_empty() {
                     empty.get_or_insert(name);
                 }
-                stays.extend(found);
+                stays.extend(read.stays);
             }
-            let rows: Vec<&String> = unread.iter().chain(noted.iter()).collect();
+            let rows: Vec<&str> = shown
+                .unread
+                .iter()
+                .map(|u| u.note.as_str())
+                .chain(shown.noted.iter().map(String::as_str))
+                .collect();
             if !rows.is_empty() {
-                let rows: Vec<&str> = rows.iter().map(|s| s.as_str()).collect();
                 writeln!(out, "nomads: not read: {}", rows.join("; ")).unwrap();
             }
             if let Some(name) = empty {
@@ -676,8 +695,8 @@ fn collect_part(
     }
 }
 
-/// Reads the files of one kind into the draft. What a nomads collect could not read, or
-/// dropped, is saved with it, so `answers` cannot say ready without it.
+/// Reads the files of one kind into the draft. What the nomads files showed is saved with
+/// it, in the same write, so `answers` cannot say ready without it.
 fn collect_into(
     file: &Path,
     kind: &str,
@@ -686,76 +705,153 @@ fn collect_into(
     out: &mut String,
 ) -> Result<(), String> {
     let cur = read_answers(file)?;
-    let (mut unread, mut noted) = (vec![], vec![]);
-    let read = collect_part(kind, files, &cur, today, &mut unread, &mut noted, out);
-    let done = read.and_then(|(part, valid)| apply(file, kind, &part, valid, today, out));
-    if kind == "nomads" && (done.is_ok() || !unread.is_empty()) {
-        note_nomads(file, &cur, unread, noted, out)?;
+    let mut shown = Shown::default();
+    let read = collect_part(kind, files, &cur, today, &mut shown, out);
+    let nomads = (kind == "nomads").then_some(&shown);
+    match read {
+        Ok((part, valid)) => apply(file, kind, &part, valid, nomads, today, out),
+        Err(e) => {
+            if nomads.is_some_and(|s| !s.stays.is_empty() || !s.unread.is_empty()) {
+                let mut next = cur.clone();
+                note_nomads(&cur, &mut next, &shown, today, out);
+                write_answers(file, &next)?;
+            }
+            Err(e)
+        }
     }
-    done
 }
 
-/// Saves `_unread` and `_dropped` (both block) and `_noted` (warns). Trips the owner `put`
-/// are never replaced, so with them no row can change a trip: it warns only.
-fn note_nomads(
-    file: &Path,
-    before: &Answers,
-    mut unread: Vec<String>,
-    mut noted: Vec<String>,
-    out: &mut String,
-) -> Result<(), String> {
-    use serde_json::json;
-    let mut next = read_answers(file)?;
-    let from_nomads =
-        |a: &Answers| a.get("_sources").and_then(|s| s.get("trips")) == Some(&json!("nomads"));
-    let list = |a: &Answers, k: &str| {
-        a.get(k)
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default()
-    };
-    let owned = next.contains_key("trips") && !from_nomads(&next);
-    let mut dropped = vec![];
-    if owned {
-        noted.append(&mut unread);
+/// The nomads ledger. `_shown`: each stay abroad the files showed since the last `put` of
+/// trips (`answers` fails while the saved trips do not cover one). `_unread`: rows not read
+/// (fail). `_settled` and `_settled_rows`: what that `put` answered. `_noted`: warns.
+const LEDGER: &[&str] = &["_shown", "_unread", "_noted", "_settled", "_settled_rows"];
+
+fn entries(a: &Answers, k: &str) -> Vec<Value> {
+    a.get(k)
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn set_entries(a: &mut Answers, k: &str, v: Vec<Value>) {
+    if v.is_empty() {
+        a.remove(k);
     } else {
-        // A saved trip is kept only when one new trip covers all its days.
-        let new = list(&next, "trips");
-        let day = |t: &Value, k: &str| t.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-        let mut old = list(before, "_dropped");
-        if from_nomads(before) {
-            old.extend(list(before, "trips"));
-        }
-        for t in old {
-            let (left, back) = (day(&t, "left"), day(&t, "returned"));
-            let covered = new
-                .iter()
-                .any(|n| day(n, "left") <= left && day(n, "returned") >= back);
-            let gone = json!({"left": left, "returned": back, "country": day(&t, "country")});
-            if !covered && !dropped.contains(&gone) {
-                writeln!(out, "nomads: dropped the saved trip {left} to {back}").unwrap();
-                dropped.push(gone);
-            }
-        }
+        a.insert(k.into(), Value::Array(v));
     }
-    let mut changed = false;
-    for (key, value) in [
-        ("_unread", json!(unread)),
-        ("_noted", json!(noted)),
-        ("_dropped", Value::Array(dropped)),
-    ] {
-        let old = next.remove(key);
-        if value.as_array().is_some_and(|v| !v.is_empty()) {
-            changed |= old.as_ref() != Some(&value);
-            next.insert(key.into(), value);
-        } else {
-            changed |= old.is_some();
+}
+
+fn text<'a>(v: &'a Value, k: &str) -> &'a str {
+    v.get(k).and_then(Value::as_str).unwrap_or("")
+}
+
+/// The stays abroad shown so far. A draft from before the ledger has them in its trips.
+fn shown_stays(a: &Answers, today: &str) -> Vec<Value> {
+    use serde_json::json;
+    let from_nomads = a.get("_sources").map(|s| text(s, "trips")) == Some("nomads");
+    if a.contains_key("_shown") || a.contains_key("_settled") || !from_nomads {
+        return entries(a, "_shown");
+    }
+    let seen = a.get("_collected").map_or("", |c| text(c, "trips"));
+    let seen = if seen.is_empty() { today } else { seen };
+    let mut out = vec![];
+    for t in entries(a, "trips") {
+        let stays = match t.get("stays").and_then(Value::as_array) {
+            Some(s) if !s.is_empty() => s.clone(),
+            _ => vec![
+                json!({"from": text(&t, "left"), "to": text(&t, "returned"), "country": text(&t, "country")}),
+            ],
+        };
+        for s in stays {
+            out.push(json!({"from": text(&s, "from"), "to": text(&s, "to"), "country": text(&s, "country"), "seen": seen}));
         }
     }
-    if changed {
-        write_answers(file, &next)?;
+    out
+}
+
+/// Adds what one collect showed to the ledger. Nothing is forgotten, except a planned end
+/// (after the day it was shown) that now reads earlier, and a row not read whose day does.
+fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, out: &mut String) {
+    use serde_json::json;
+    let same = |v: &Value, s: &c::Stay| text(v, "from") == s.from && text(v, "to") == s.to;
+    let mut shown = shown_stays(before, today);
+    shown.retain(|old| {
+        now.stays.iter().any(|s| same(old, s))
+            || !now.stays.iter().any(|s| {
+                s.from == text(old, "from")
+                    && s.country.eq_ignore_ascii_case(text(old, "country"))
+                    && s.to.as_str() < text(old, "to")
+                    && text(old, "to") > text(old, "seen")
+            })
+    });
+    let settled = entries(before, "_settled");
+    for s in now.stays.iter().filter(|s| !c::canada(Some(&s.country))) {
+        if settled.iter().any(|v| same(v, s)) {
+            continue;
+        }
+        shown.retain(|v| !same(v, s));
+        shown.push(json!({"from": s.from, "to": s.to, "country": s.country, "seen": today}));
     }
-    Ok(())
+    shown.sort_by(|a, b| text(a, "from").cmp(text(b, "from")));
+
+    let mut unread: Vec<c::Unread> = entries(before, "_unread")
+        .into_iter()
+        .filter_map(|v| serde_json::from_value(v).ok())
+        .collect();
+    unread.retain(|u| {
+        !now.stays.iter().any(|s| {
+            let day = match (&u.from, &u.to) {
+                (Some(from), _) => *from == s.from,
+                (None, Some(to)) => *to == s.to,
+                _ => false,
+            };
+            day && (u.country.is_empty() || u.country.eq_ignore_ascii_case(&s.country))
+        })
+    });
+    let answered = entries(before, "_settled_rows");
+    let mut noted = now.noted.clone();
+    for u in &now.unread {
+        if answered.iter().any(|v| v.as_str() == Some(&u.id)) {
+            noted.push(u.note.clone());
+            continue;
+        }
+        unread.retain(|x| x.id != u.id);
+        unread.push(u.clone());
+    }
+
+    set_entries(next, "_shown", shown);
+    set_entries(next, "_unread", unread.iter().map(|u| json!(u)).collect());
+    set_entries(
+        next,
+        "_noted",
+        noted.into_iter().map(Value::String).collect(),
+    );
+    if let Some(gone) = uncovered_text(next) {
+        writeln!(out, "nomads: your saved trips do not cover: {gone}").unwrap();
+    }
+}
+
+/// A `put` of the trips answers everything shown before it.
+fn settle_nomads(before: &Answers, next: &mut Answers, today: &str) {
+    let mut settled = entries(before, "_settled");
+    for s in shown_stays(before, today) {
+        let v = serde_json::json!({"from": text(&s, "from"), "to": text(&s, "to")});
+        if !settled.contains(&v) {
+            settled.push(v);
+        }
+    }
+    let mut rows = entries(before, "_settled_rows");
+    for u in entries(before, "_unread") {
+        let v = Value::String(text(&u, "id").to_string());
+        if !rows.contains(&v) {
+            rows.push(v);
+        }
+    }
+    for k in ["_shown", "_unread", "_noted"] {
+        next.remove(k);
+    }
+    set_entries(next, "_settled", settled);
+    set_entries(next, "_settled_rows", rows);
 }
 
 fn apply(
@@ -763,6 +859,7 @@ fn apply(
     kind: &str,
     part: &Partial,
     valid: Option<bool>,
+    nomads: Option<&Shown>,
     today: &str,
     out: &mut String,
 ) -> Result<(), String> {
@@ -771,23 +868,29 @@ fn apply(
     }
     let before = read_answers(file)?;
     let (next, mut added, kept) = merge(&before, part, kind, Some(today));
-    let (next, der, _) = merge(&next, &c::derive(&next, &[], today), "derived", Some(today));
+    let (mut next, der, _) = merge(&next, &c::derive(&next, &[], today), "derived", Some(today));
     added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
+    if let Some(now) = nomads {
+        note_nomads(&before, &mut next, now, today, out);
+    }
+    let kept = if kept.is_empty() {
+        String::new()
+    } else {
+        format!("; kept yours: {}", kept.join(", "))
+    };
     if added.is_empty() {
-        writeln!(out, "{kind}: nothing new").unwrap();
+        if LEDGER.iter().any(|k| before.get(*k) != next.get(*k)) {
+            write_answers(file, &next)?;
+        }
+        writeln!(out, "{kind}: nothing new{kept}").unwrap();
         return Ok(());
     }
     let v = keep_version(file, 100)?;
     write_answers(file, &next)?;
     writeln!(
         out,
-        "{kind}: added {}{}{}",
+        "{kind}: added {}{kept}{}",
         added.join(", "),
-        if kept.is_empty() {
-            String::new()
-        } else {
-            format!("; kept yours: {}", kept.join(", "))
-        },
         if v.is_some() { " (old draft kept)" } else { "" }
     )
     .unwrap();

@@ -12,12 +12,13 @@ use super::answers::{
 use super::draft::mark;
 use chrono::{DateTime, Duration, Months, NaiveDate};
 use regex::Regex;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 pub type Partial = Map<String, Value>;
 pub type Row = Vec<(String, String)>;
 
-fn canada(c: Option<&str>) -> bool {
+pub(super) fn canada(c: Option<&str>) -> bool {
     matches!(
         c.map(|c| c.trim().to_lowercase()).as_deref(),
         Some("canada" | "ca" | "can")
@@ -152,19 +153,41 @@ fn full_day(v: Option<&Value>) -> Option<String> {
     (d.as_str() >= "1900").then_some(d)
 }
 
-/// What a nomads file gives: the stays, one note for each row that is not read (any of them
-/// could be an absence), and one for each stay in Canada read by its start day alone.
+/// A row that is not read, with the days that could be read from it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Unread {
+    /// Where the row is and why it is not read.
+    pub note: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    #[serde(default)]
+    pub country: String,
+    /// Fingerprint of the row's cells: the same row in another run or place.
+    pub id: String,
+}
+
+/// What a nomads file gives: the stays, each row that is not read (any of them could be an
+/// absence), and one note for each stay in Canada read by its start day alone.
 #[derive(Debug, Default)]
 pub struct Nomads {
     pub stays: Vec<Stay>,
-    pub unread: Vec<String>,
+    pub unread: Vec<Unread>,
     pub noted: Vec<String>,
 }
 
 /// nomads.com trips: the profile JSON (`{trips: [...]}` or a list) or a CSV export.
 pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
     let t = text.trim();
-    let mut unread: Vec<String> = vec![];
+    let mut unread: Vec<Unread> = vec![];
+    let broken = |note: String, row: &Map<String, Value>| Unread {
+        note,
+        id: mark(&Value::Object(row.clone())),
+        ..Unread::default()
+    };
+    // Rows with more cells than the header.
+    let mut shifted_rows: Vec<String> = vec![];
     // (where the row is in the file, its fields)
     let items: Vec<(String, Map<String, Value>)> = if t.starts_with('{') || t.starts_with('[') {
         let j: Value = serde_json::from_str(t).map_err(|e| format!("nomads: not JSON: {e}"))?;
@@ -181,7 +204,11 @@ pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
             let at = format!("entry {}", i + 1);
             match x.as_object() {
                 Some(o) => items.push((at, o.clone())),
-                None => unread.push(format!("{at} (not a trip)")),
+                None => unread.push(Unread {
+                    note: format!("{at} (not a trip)"),
+                    id: mark(x),
+                    ..Unread::default()
+                }),
             }
         }
         items
@@ -191,12 +218,18 @@ pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
         for (n, r) in csv_numbered(text) {
             let at = format!("row {n}");
             // A stray quote pulls the next rows into one cell; extra cells mean shifted ones.
-            if r.iter()
-                .any(|(k, v)| k.is_empty() || v.contains(['\n', '\r']))
-            {
-                unread.push(format!("{at} (the columns or quotes are broken)"));
+            // A cell that swallowed lines hides rows: no day of this one settles it.
+            let swallowed = r.iter().any(|(_, v)| v.contains(['\n', '\r']));
+            let shifted = r.iter().any(|(k, _)| k.is_empty());
+            let o: Map<String, Value> = r.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
+            if swallowed {
+                unread.push(broken(
+                    format!("{at} (the columns or quotes are broken)"),
+                    &o,
+                ));
+            } else if shifted {
+                shifted_rows.push(at.clone());
             }
-            let o = r.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
             items.push((at, o));
         }
         items
@@ -231,6 +264,19 @@ pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
         };
         let country = text(pick(o, "country(_name)?"));
         let city = Some(text(pick(o, "place|city|place_name|location"))).filter(|c| !c.is_empty());
+        let row = |note: String| Unread {
+            from: from.clone(),
+            to: to.clone(),
+            country: country.clone(),
+            ..broken(note, o)
+        };
+        if shifted_rows.contains(at) {
+            // Its country is in doubt too.
+            unread.push(Unread {
+                country: String::new(),
+                ..row(format!("{at} (the columns or quotes are broken)"))
+            });
+        }
         // Canada is never an absence. An open stay there keeps its known start day, so that
         // day stays counted; no end day is guessed.
         if let Some(from) = from.as_ref().filter(|_| canada(Some(&country)))
@@ -247,7 +293,7 @@ pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
             });
             continue;
         }
-        let why = match (from, to) {
+        let why = match (from.clone(), to.clone()) {
             (None, _) => "no full start date",
             (_, None) => "no full end date",
             _ if country.is_empty() => "no country",
@@ -262,7 +308,7 @@ pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
                 continue;
             }
         };
-        unread.push(format!("{at} ({why})"));
+        unread.push(row(format!("{at} ({why})")));
     }
     out.sort_by(|a, b| a.from.cmp(&b.from));
     Ok(Nomads {

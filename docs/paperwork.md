@@ -86,7 +86,7 @@ Ask your agent: "help me with my citizenship application"
 |---|---|
 | `status` | each question: done, fix, open, confirm |
 | `questions` | every question still open |
-| `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra`. A `nomads` row that is not read is named and `answers` fails until it is fixed. A `nomads` collect replaces the saved trips, so give it the whole list; a dropped trip also fails |
+| `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra`. A `nomads` collect replaces the saved trips, so give it the whole list. `answers` fails while a row is not read, or while the saved trips (yours too) do not cover a stay the files showed since your last `put` of trips. An early return from a planned end needs no `put` |
 | `collect-all <folder>` | the same for a folder |
 | `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file |
 | `answers` | ready or not (exit 0 = ready); warns when the document checklist is past its review date |

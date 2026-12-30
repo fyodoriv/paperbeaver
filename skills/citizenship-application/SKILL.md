@@ -125,11 +125,18 @@ since the PR date, because each wrong day moves the count by 1.
 - **A row that is not read blocks ready.** `collect` names it by row number. Ask the owner for
   the missing day, fix that row **in the whole file** and collect the whole file again. A collect
   replaces every saved nomads trip. A scratch file is deleted after its collect, so build the
-  whole list again. A collect that drops or shortens a saved trip names it and blocks ready.
+  whole list again. Deleting the row does not clear it: it stays until a stay with its start day
+  is read (with no start day, its end day), or the owner `put`s the trips. A row with no day, or
+  with broken quotes, clears only with `put`.
+- **Every stay a file showed stays counted or named.** `answers` fails while the saved trips do
+  not cover a stay shown since the last `put` of trips. That includes trips the owner `put`: a
+  collect never changes them, so check the named stay, add it if it is real, and `put` again.
+  The same file collected after that `put` does not block again.
 - **A trip still going on** has no return day yet. Write the sign day as its end day, and correct
-  it when the owner is back.
+  it when the owner is back. `answers` warns while a trip ends after today. An earlier end then
+  needs no `put`. An end that was already past when collected, and now is shorter, does.
 - **These rows only warn:** a stay in Canada with a full start day but no usable end (only the
-  start day is used), and any row once the owner has `put` the trips.
+  start day is used), and a row the owner already answered with `put`.
 - **A short gap between two stays abroad is read as travel.** With no listed stay in Canada,
   the collector joins stays up to 2 days apart into one trip (this can only lower the count).
   If the owner did come back to Canada then, split the trip with `put`.

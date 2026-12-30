@@ -5,6 +5,7 @@
 //!   `judge_screen`:  does what the owner typed on a form screen match?
 //! Both are pure: same input, same verdict. They never print a value.
 
+use super::collect::{self as c, trips_from_stays};
 use crate::paperwork::facts::{
     self, CHECKLIST_AS_OF, CHECKLIST_PAGE, CHECKLIST_REVIEW_BY, CHECKLIST_VERSION,
 };
@@ -595,23 +596,29 @@ fn spans_of(v: &[Value], from: &str, to: &str) -> Vec<(String, String)> {
     v.iter().map(|x| (js(x.get(from)), js(x.get(to)))).collect()
 }
 
-/// What a nomads collect could not read or dropped (blocks until the whole file is read or
-/// the owner `put`s the trips), and arrival days that can be 1 day off.
-fn unchecked_border_days(a: &Answers, f: &mut F) {
-    let notes = |k: &str| {
-        let v: Vec<&str> = list(a, k).iter().filter_map(Value::as_str).collect();
-        v.join("; ")
+/// The one compare: stays the nomads files showed since the last `put` of trips that no
+/// saved trip covers, joined into trips for the message.
+pub fn uncovered_text(a: &Answers) -> Option<String> {
+    let trips = list(a, "trips");
+    let covered = |from: &str, to: &str| {
+        trips.iter().any(|t| {
+            sfield(t, "left").is_some_and(|d| d <= from)
+                && sfield(t, "returned").is_some_and(|d| d >= to)
+        })
     };
-    let unread = notes("_unread");
-    if !unread.is_empty() {
-        f.fail(
-            "trips",
-            format!(
-                "nomads rows not read, so an absence may be missing: {unread}; fix them in the whole file and `collect nomads` again (a collect replaces every saved nomads trip), or check every trip and `put` the trips. For a trip still going on, write your sign day as its end day, and correct it once you are back"
-            ),
-        );
-    }
-    let dropped: Vec<String> = list(a, "_dropped")
+    let gone: Vec<c::Stay> = list(a, "_shown")
+        .iter()
+        .filter_map(|s| {
+            let (from, to) = (sfield(s, "from")?, sfield(s, "to")?);
+            (!covered(from, to)).then(|| c::Stay {
+                from: from.into(),
+                to: to.into(),
+                city: None,
+                country: sfield(s, "country").unwrap_or("").into(),
+            })
+        })
+        .collect();
+    let named: Vec<String> = trips_from_stays(&gone)
         .iter()
         .map(|t| {
             let part = |k: &str| sfield(t, k).unwrap_or("");
@@ -623,12 +630,54 @@ fn unchecked_border_days(a: &Answers, f: &mut F) {
             )
         })
         .collect();
-    if !dropped.is_empty() {
+    (!named.is_empty()).then(|| named.join("; "))
+}
+
+/// What the nomads files showed that the saved trips do not answer (blocks), and days from
+/// that list or a plan that can be off.
+fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
+    let notes = |k: &str| {
+        let v: Vec<&str> = list(a, k).iter().filter_map(Value::as_str).collect();
+        v.join("; ")
+    };
+    let source = a.get("_sources").and_then(|s| sfield(s, "trips"));
+    let owned = source.is_some_and(|s| s != "nomads");
+    let unread: Vec<&str> = list(a, "_unread")
+        .iter()
+        .filter_map(|u| sfield(u, "note"))
+        .collect();
+    if !unread.is_empty() {
         f.fail(
             "trips",
             format!(
-                "a nomads collect dropped or shortened saved trips: {}; `collect nomads` with the whole file, or check every trip and `put` the trips",
-                dropped.join("; ")
+                "nomads rows not read, so an absence may be missing: {}; fix them in the whole file and `collect nomads` again (a row clears once a stay with its start day is read; a row with no day clears only with `put`), or check every trip and `put` the trips. For a trip still going on, write your sign day as its end day, and correct it once you are back",
+                unread.join("; ")
+            ),
+        );
+    }
+    if let Some(gone) = uncovered_text(a) {
+        f.fail(
+            "trips",
+            if owned {
+                format!("the nomads files show days abroad that your trips do not cover: {gone}; check every trip and `put` the trips (a collect never changes trips you put)")
+            } else {
+                format!("a nomads collect dropped or shortened saved trips: {gone}; `collect nomads` with the whole file, or if the file is right, check every trip and `put` the trips")
+            },
+        );
+    }
+    let planned: Vec<String> = list(a, "trips")
+        .iter()
+        .filter_map(|t| {
+            let (left, back) = (sfield(t, "left")?, sfield(t, "returned")?);
+            (source.is_some() && back > today).then(|| format!("{left} to {back}"))
+        })
+        .collect();
+    if !planned.is_empty() {
+        f.warn(
+            "trips",
+            format!(
+                "a trip that ends after today is a plan: {}; correct its end day once you are back",
+                planned.join("; ")
             ),
         );
     }
@@ -824,7 +873,7 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         );
     }
 
-    unchecked_border_days(&a, &mut f);
+    unchecked_border_days(&a, today, &mut f);
     if today > CHECKLIST_REVIEW_BY {
         f.warn(
             "checklist",

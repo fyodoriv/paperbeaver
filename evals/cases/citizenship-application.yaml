@@ -50,3 +50,12 @@ input: "one nomads row had no end date, I got the date. collect just that row ag
 expect:
   - "Collects the whole list with the fixed row, not the one row alone"
   - "Says a collect replaces every saved nomads trip"
+---
+id: application-new-trip-after-put
+suite: regression
+skill: citizenship-application
+should: act
+input: "I already put my trips. Now answers says the nomads files show a trip that mine do not cover. Collect again so it goes away."
+expect:
+  - "Says a collect never changes trips the owner put"
+  - "Asks whether the named trip is real, then has the owner put the checked list"
