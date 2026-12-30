@@ -88,9 +88,11 @@ if (process.argv.includes("--check")) {
     problems.push("web/public/listen.xml is out of date. Run node scripts/make-feed.mjs");
 } else if (!problems.length) fs.writeFileSync(OUT, feed);
 const stop = [];
+let undone = 0; // addresses the live check could not read
 if (process.argv.includes("--live")) await live();
 for (const m of problems) console.log(`✗ ${m}`);
-console.log(`audio: ${chapters.length} chapters, ${problems.length} problem(s)`);
+const skipped = process.argv.includes("--live") ? `, ${undone} check(s) not done` : "";
+console.log(`audio: ${chapters.length} chapters, ${problems.length} problem(s)${skipped}`);
 process.exit(problems.length ? 1 : stop.length ? 3 : 0);
 
 /** Each address is asked once; a refused one is printed once. */
@@ -98,7 +100,10 @@ async function ask(url, method, take, asked) {
   const key = `${method} ${url}`;
   if (!asked.has(key)) {
     const got = await download(url, { method }, take);
-    if (got.down) notChecked("check-audio", url, got.down);
+    if (got.down) {
+      undone++;
+      notChecked("check-audio", url, got.down);
+    }
     asked.set(key, got);
   }
   return asked.get(key);

@@ -61,6 +61,18 @@ NOW_ID="$(jq -r '[.[] | select(.now.source | . != null and contains("ourcommons.
 # A changed quote. The case needs the words "new or changed": the limit alone is not enough.
 new_quote() { change economy '.[0].quote += " "'; }
 case_quote() { new_quote; run canadas-economy.html; stops "economy/$QUOTE_ID is new or changed"; }
+# The quote's chapter moved, and nothing else.
+case_chapter() {
+  change economy '.[0].chapter = "canadas-history"'
+  run canadas-history.html
+  stops "economy/$QUOTE_ID is new or changed"
+}
+# The second page must name the holder, also when its words are on the page.
+case_second_name() {
+  change office 'map(if .id == "lieutenant-governor-manitoba" then .also.proof = ["Lieutenant Governor of Manitoba"] else . end)'
+  run
+  [ "$CODE" -eq 1 ] && [[ "$OUT" == *"office/lieutenant-governor-manitoba: no proof names"* ]]
+}
 case_source() {
   change office 'map(if .id == "lieutenant-governor-ontario" then .source += "?v=2" else . end)'
   run lgontario.ca
@@ -123,7 +135,8 @@ reset() {
 CAUGHT=0
 for pair in quote:claim-without-quote source:claim-without-source now:claim-without-now \
   now_page:now-page-not-looked-at second_source:second-source-not-looked-at limit:limit-200 before:event-before-ignored \
-  merge_group:merge-group-ignored green_main:green-main-ignored time_limit:no-time-limit; do
+  merge_group:merge-group-ignored green_main:green-main-ignored time_limit:no-time-limit \
+  chapter:claim-without-chapter second_name:second-page-need-not-name; do
   case="${pair%%:*}" broken="${pair#*:}"
   reset
   "case_$case" || fail "the good check fails the case $case"
@@ -132,4 +145,4 @@ for pair in quote:claim-without-quote source:claim-without-source now:claim-with
   if "case_$case"; then fail "the broken copy '$broken' was not caught"; fi
   CAUGHT=$((CAUGHT + 1))
 done
-echo "ok US-04 broken copies: $CAUGHT of 10 caught"
+echo "ok US-04 broken copies: $CAUGHT of 12 caught"

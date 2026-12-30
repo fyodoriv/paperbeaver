@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bar, Button, Out } from "../ui/kit";
-import { EXAM, GUIDE, type Question, TOPICS, friendly, options, passed, question } from "./core";
+import { CROWN, EXAM, GUIDE, type Question, TOPICS, friendly, options, passed, question } from "./core";
 
 export interface Item {
   id: string;
@@ -65,6 +65,12 @@ export function Why({ q }: { q: Question }) {
         <p className="quote">
           Checked on {friendly(q.checked, "numeric")}. Check it again in the week of your test.{" "}
           <Out href={q.source}>Official page</Out>
+        </p>
+      )}
+      {q.source === CROWN[1] && !q.also && (
+        <p className="quote">
+          This answer rests on one list, the Governor General’s, which can be months late. Check it on the province’s
+          own website.
         </p>
       )}
     </>

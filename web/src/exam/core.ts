@@ -31,6 +31,8 @@ interface Raw {
   now?: { text: string; source: string; checked: string };
   source?: string;
   checked?: string;
+  /** A second page, for a list that can be late. */
+  also?: { source: string; proof: string[] };
   /** Only for people who live there. */
   place?: string;
 }
@@ -115,7 +117,7 @@ const OPPOSITIONS: [label: string, href: string] = [
   "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
 ];
 /** The federal list of Lieutenant Governors and territorial Commissioners. */
-const CROWN: [label: string, href: string] = ["Governor General’s list", "https://www.gg.ca/en/node/94"];
+export const CROWN: [label: string, href: string] = ["Governor General’s list", "https://www.gg.ca/en/node/94"];
 /** Why an office has no checked question, as found on 2026-12-29. */
 const WHY: Partial<Record<`${Place}.${Office}`, string>> = {
   "british-columbia.opposition": "Only one official page we could read names who holds it.",

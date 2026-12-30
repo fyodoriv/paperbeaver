@@ -28,4 +28,21 @@ lacks "gate passed"
 run pull_request
 has "step 'guide' failed"
 lacks "make-feed" "RAN e2e.sh" "gate passed"
+
+# The story files too: a failed one does not stop the later ones in the weekly run.
+STORIES="$E2E_TMP/stories"
+mkdir -p "$STORIES/scripts" "$STORIES/tests/e2e"
+cp "$ROOT/scripts/e2e.sh" "$STORIES/scripts/"
+stub "$STORIES/tests/e2e/us-1.sh" 'exit 1'
+stub "$STORIES/tests/e2e/us-2.sh"
+stories() {
+  CODE=0
+  OUT="$(GITHUB_EVENT_NAME="$1" bash "$STORIES/scripts/e2e.sh" 2>&1)" || CODE=$?
+  [ "$CODE" -eq 1 ] || fail "story files: exit $CODE, not 1"
+}
+stories schedule
+has "RAN us-2.sh" "e2e: failed: tests/e2e/us-1.sh"
+lacks "passed"
+stories pull_request
+lacks "RAN us-2.sh" "passed"
 echo "ok US-04 weekly run"

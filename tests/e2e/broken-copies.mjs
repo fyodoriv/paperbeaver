@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const GUIDE = "scripts/check-guide.mjs";
+const AUDIO = "scripts/make-feed.mjs";
 /** name: [file, the good text, the broken text] */
 export const COPIES = {
   "claim-without-quote": [GUIDE, "[q.quote, q.proof,", "[q.proof,"],
@@ -17,6 +18,16 @@ export const COPIES = {
   "merge-group-ignored": ["scripts/download.mjs", "?? event.merge_group?.base_sha ", ""],
   "green-main-ignored": ["scripts/download.mjs", "process.env.CHECK_BASE || ", ""],
   "no-time-limit": [GUIDE, "}, LIMIT_MS).unref();", "}, 1e9).unref();"],
+  "claim-without-chapter": [GUIDE, "q.source, q.chapter,", "q.source,"],
+  "second-page-need-not-name": [GUIDE, "[q, q.also].filter(Boolean))", "[q])"],
+  "audio-claim-without-now": [AUDIO, "c.bytes, c.now]", "c.bytes]"],
+  "audio-claim-without-read": [AUDIO, "c.read, c.bytes,", "c.bytes,"],
+  "audio-claim-without-addresses": [AUDIO, "[audio.read, audio.files, c.read,", "[c.read,"],
+  "audio-no-base-passes": [AUDIO, 'stop.push("cannot read the base', 'String("cannot read the base'],
+  "audio-size-not-compared": [AUDIO, "if (size !== c.bytes) problems.push(", "if (size !== c.bytes) String("],
+  "audio-link-not-checked": [AUDIO, "!chapter.value.includes(c.file)", "false"],
+  "audio-dead-page-passes": [AUDIO, "if (chapter.dead) problems.push(", "if (chapter.dead) String("],
+  "audio-ranges-not-checked": [AUDIO, 'file.value.get("accept-ranges") !== "bytes"', "false"],
   "two-practice-counts": [
     "web/src/count.ts",
     '(mode: "practice" | "mock") => send(mode);',

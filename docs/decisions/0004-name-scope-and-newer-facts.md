@@ -33,10 +33,12 @@ it names no current office holder.
   sites are asked before it says so), and in the weekly run.
   A newer `checked` date is a change too: it says that someone looked at the page.
 - The audio check (`scripts/make-feed.mjs --live`) follows the same rule for its chapters, with no
-  limit of 20. Both checks share `scripts/download.mjs`. The weekly run runs every step of the gate
-  and then fails; a pull request gate stops at the first failed step.
-- In CI the base is the last commit on `main` that passed, so a bad item that reached `main` does
-  not look old. The guide check stops after 8 minutes, and that is a failure.
+  limit of 20. Its last line says how many checks were not done. Both checks share
+  `scripts/download.mjs`. The weekly run runs every step of the gate and every story file, and then
+  fails; a pull request gate stops at the first failure.
+- In CI the base is the last commit of a push to this repository's `main` that passed
+  (`scripts/last-green-main.jq`; a fork's run does not count), so a bad item that reached `main`
+  does not look old. The guide check stops after 8 minutes, and that is a failure.
 - `tests/e2e/us-04-broken-copies.sh` breaks the check on purpose, one named mistake at a time
   (`tests/e2e/broken-copies.mjs`), and each mistake must be caught.
 
@@ -45,7 +47,7 @@ it names no current office holder.
 - The Governor General's list can be months late. A question that uses it names a second page
   (`also`), read in the same checks. Lieutenant Governors of Quebec, Prince Edward Island, and
   Newfoundland and Labrador have none yet; `scripts/check-guide.mjs` says why and prints it on each
-  run.
+  run. The page tells the learner too, and sends them to the province's own website.
 - Where no question covers an opposition leader, the page links to the Saskatchewan Legislative
   Library's list, which names one for every province with parties.
 
