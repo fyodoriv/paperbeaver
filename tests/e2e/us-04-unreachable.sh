@@ -71,6 +71,7 @@ PAGE="https://www.$SITE/all/marit-stiles"
 CANADA=https://www.canada.ca
 
 run pull_request; exits 0; lacks "NOT CHECKED" "not checked"; has "$ALL of $ALL questions"
+[ -z "$(grep "^ASKED" <<<"$OUT" | sort | uniq -d)" ] || fail "a page was asked twice"
 
 # 3 tries: 2 refusals are enough to pass, 3 are not.
 run pull_request "$SITE 403 2"; exits 0; lacks "NOT CHECKED"
@@ -115,6 +116,10 @@ for event in pull_request push "" schedule; do
   KEEP=1 run "$event" "$SITE silent"
   if [ "$event" = schedule ]; then exits 3; else exits 0; fi
   has "NOT CHECKED: $PAGE" "1 not checked"; lacks "no site answered"
+done
+# The same saved pages with no network: the other sites are asked, and none answers.
+for event in pull_request push ""; do
+  KEEP=1 FAKE=offline run "$event"; exits 3; has "NOT CHECKED: $PAGE" "no site answered"
 done
 
 # A dead page, a wrong quote, an empty or unreadable page: always a problem.
