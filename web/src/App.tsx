@@ -236,6 +236,8 @@ export function App({ now = realNow }: { now?: () => number }) {
                   ref={keep}
                   kind="main"
                   onClick={() => {
+                    // Not within a double tap on the topic, as below.
+                    if (performance.now() - asked.current <= 500) return;
                     setSwap(null);
                     tapped.current?.focus({ preventScroll: true });
                     tapped.current?.scrollIntoView?.({ block: "nearest" });

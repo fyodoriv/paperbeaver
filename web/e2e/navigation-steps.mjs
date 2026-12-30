@@ -95,6 +95,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
     while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
       await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
     await tap("Finish");
+    await beat();
     await tap("Finish and see the score");
     await settle();
   };
@@ -247,6 +248,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
         await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
       await tap("Finish");
+      await beat();
       const stop = p.getByRole("button", { name: "Stop without a score" });
       await stop.scrollIntoViewIfNeeded();
       const box = await stop.boundingBox();
@@ -267,6 +269,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await beat();
       await tap("Keep going");
       await tap("Finish");
+      await beat();
       await stop.click();
       await beat();
       await stop.click();
@@ -296,6 +299,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
         `the keyboard is on "${await focused()}", not on "Keep it open"`,
       );
       await check(await inView(), "the question about the open round is off the screen");
+      await beat();
       await tap("Keep it open");
       await settle();
       await check((await control("Start the new round").count()) === 0, "the question stays after the answer");

@@ -76,6 +76,7 @@ async function mock(p) {
   await p.locator(".option").first().click();
   for (let i = 1; i < 20; i++) await p.getByRole("button", { name: /^(Next|Skip)$/ }).click();
   await p.getByRole("button", { name: "Finish", exact: true }).click();
+  await p.waitForTimeout(600); // longer than a double tap
   await p.getByRole("button", { name: "Finish and see the score" }).click();
   await p.waitForTimeout(300);
   await p.getByRole("button", { name: "Back to today" }).click();

@@ -43,6 +43,7 @@ test("a full mock test: no hints during it, pass mark and review after it", () =
     expect(screen.queryByText("Right answer")).toBeNull();
     click(i === EXAM.questions - 1 ? "Finish" : "Next");
   }
+  beat();
   click("Finish and see the score");
   expect(screen.getByRole("heading", { name: "You passed this mock test" })).toBeTruthy();
   expect(screen.getByText("15 of 20")).toBeTruthy();
@@ -50,6 +51,38 @@ test("a full mock test: no hints during it, pass mark and review after it", () =
   click("Back to today");
   expect(screen.getByText("15 of 20, pass")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Repeat 5 missed questions" })).toBeTruthy();
+});
+
+test("a double tap on Finish only asks: the second tap presses nothing", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 1; i < EXAM.questions; i++) click("Skip");
+  click("Finish");
+  click("Finish and see the score");
+  click("Stop without a score");
+  expect(screen.getByRole("alertdialog").textContent).toContain("A blank answer is a wrong answer");
+  beat();
+  click("Finish and see the score");
+  expect(screen.getByText("0 of 20")).toBeTruthy();
+});
+
+test("a double tap on a new round only asks: the second tap does not close the question", () => {
+  const practice = () =>
+    act(() => {
+      history.replaceState(null, "", "#practice");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  render(<App now={now} />);
+  practice();
+  click(/Canada’s history/);
+  choose(right()[0]);
+  practice();
+  click(/Who holds office now/);
+  click("Keep it open");
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  beat();
+  click("Keep it open");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
 test("stopping a mock test asks first, and keeps the test when the answer is no", () => {
@@ -394,6 +427,7 @@ test("a test that another tab already closed is not scored again, even before th
   for (let i = 0; i < 19; i++) click("Skip");
   localStorage.removeItem("paperbeaver-run");
   click("Finish");
+  beat();
   click("Finish and see the score");
   expect(screen.queryByText("0 of 20")).toBeNull();
   expect(screen.getByRole("button", { name: "Take a mock test" })).toBeTruthy();

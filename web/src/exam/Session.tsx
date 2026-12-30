@@ -150,8 +150,10 @@ export function Session({
   const go = (at: number) => change({ ...run, at });
   const forward = () => {
     if (!lastOne) go(run.at + 1);
-    else if (mock) setAsking("finish");
-    else finish(run);
+    else if (mock) {
+      asked.current = performance.now();
+      setAsking("finish");
+    } else finish(run);
   };
   const keys = useRef((_: KeyboardEvent) => {});
   keys.current = (e) => {
@@ -239,7 +241,7 @@ export function Session({
               Keep going
             </Button>
             {asking === "finish" ? (
-              <Button kind="main" onClick={() => finish(run)}>
+              <Button kind="main" onClick={() => settled() && finish(run)}>
                 Finish and see the score
               </Button>
             ) : null}
@@ -247,7 +249,8 @@ export function Session({
             <Button
               kind="quiet"
               onClick={() => {
-                if (asking === "stop") return settled() && stop();
+                if (!settled()) return;
+                if (asking === "stop") return stop();
                 asked.current = performance.now();
                 setAsking("stop");
               }}
