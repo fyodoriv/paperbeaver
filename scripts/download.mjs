@@ -2,6 +2,7 @@
 // A page that refuses (403, 429, 5xx) or does not answer is tried 3 times, then it is NOT CHECKED
 // and its site is not asked again in this run. Any other bad answer (404, 410) is a problem.
 // An answer that the caller calls odd (a page without its fact) is asked again in the same 3 tries.
+// A site that answered with such a page is not silent: its other pages are still asked.
 // One run is one process: the silent sites and the counts below live as long as that process.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -59,7 +60,7 @@ export async function download(url, options, take, odd) {
       if (again) added += Date.now() - start;
     }
   }
-  if (why && tries === TRIES) silent.add(host);
+  if (!last) silent.add(host);
   return last ? { value: last.value, tries, later: why } : { down: why };
 }
 

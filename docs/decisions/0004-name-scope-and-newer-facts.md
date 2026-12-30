@@ -31,7 +31,8 @@ it names no current office holder.
 - A page that answers (HTTP 200) without a fact, or with no words, is asked 2 more times, after 5
   and 10 seconds. This adds 60 seconds a run at most, all such pages together. A fact that no try
   holds still fails, also when the later tries are refused or silent. The message gives the address,
-  the fact, the number of tries, and the size, title and final address of the last answer.
+  the fact, the number of tries, and the size, title and final address of the last answer, once for
+  each page. A site that answered with such a page is not treated as silent.
 - `NOT CHECKED` is a warning. It fails the run when a question there is new or changed against the
   base, when more than 20 questions were not checked, when no site answered (up to 3 other
   sites are asked before it says so), and in the weekly run.
