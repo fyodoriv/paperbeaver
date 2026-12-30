@@ -101,14 +101,16 @@ if (!b) {
   process.exit(1);
 }
 console.log("joined Chrome");
-const first = b
-  .contexts()[0]
-  .pages()
-  .find((p) => p.url().startsWith(web.url));
+// In a tab of its own: the tab that `am start` opened is not always listed yet.
 // A broken wait must not stop the steps: they are the check.
-if (first) await ready(first).catch((e) => console.log(`not ready: ${e.message.split("\n")[0]}`));
-else console.log("not ready: the first page is not open");
-const pressBack = async () => void shell("input keyevent KEYCODE_BACK");
+try {
+  const p = await b.contexts()[0].newPage();
+  await p.goto(web.url);
+  await ready(p);
+  await p.close();
+} catch (e) {
+  console.log(`not ready: ${e.message.split("\n")[0]}`);
+}
 const r = await checkNavigation(b.contexts()[0], web.url, {
   desktop: false,
   pressBack,
