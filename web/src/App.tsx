@@ -99,8 +99,14 @@ export function App({ now = realNow }: { now?: () => number }) {
     // "Take another": the new test takes the place of the old score.
     route === "result" ? replace("test") : go("test");
   };
-  /** An open practice round is never replaced without a yes. */
-  const offer = (title: string, make: () => Run) => (run ? setSwap({ title, make }) : begin(make()));
+  /** A practice round with answers is never replaced without a yes. */
+  const offer = (title: string, make: () => Run) => {
+    // The first tap moved the page under the finger: the rest of a double tap changes nothing.
+    if (swap && performance.now() - asked.current <= 500) return;
+    if (run?.title === title) return go("test");
+    if (!run?.items.some((x) => x.pick !== null)) return begin(make());
+    setSwap({ title, make });
+  };
   const start = (title: string, ids: string[]) => {
     // An open mock test has answers that are saved nowhere else: never replace it.
     if (run?.mode === "mock") return goOn.current?.focus();

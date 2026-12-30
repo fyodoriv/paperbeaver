@@ -100,7 +100,7 @@ export function Session({
   const heading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
-  // The second question moves the buttons: the rest of a double tap must not press one.
+  // A question moves the buttons: the rest of a double tap must not press one.
   const asked = useRef(Number.NEGATIVE_INFINITY);
   const settled = () => performance.now() - asked.current > 500;
 
@@ -249,7 +249,14 @@ export function Session({
         </div>
       ) : (
         <div className="row foot">
-          <Button kind="quiet" onClick={() => (mock ? setAsking("stop") : stop())}>
+          <Button
+            kind="quiet"
+            onClick={() => {
+              if (!mock) return stop();
+              asked.current = performance.now();
+              setAsking("stop");
+            }}
+          >
             {mock ? "Stop the test" : "Stop here"}
           </Button>
           <span className="grow" />

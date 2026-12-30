@@ -61,6 +61,16 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       .locator(".question")
       .innerText({ timeout: 1500 })
       .catch(() => null);
+  /** Two taps on one spot, 130 ms apart: the page can change between them. */
+  const tapTwice = async (target) => {
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    const spot = [box.x + box.width / 2, box.y + box.height / 2];
+    await p.mouse.click(...spot);
+    await p.waitForTimeout(130);
+    await p.mouse.click(...spot);
+    await settle();
+  };
   const finishTest = async () => {
     while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
       await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
@@ -182,6 +192,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await finishTest();
       await tap("Take another mock test");
       await tap("Stop the test");
+      await beat();
       await tap("Stop without a score");
       await settle();
       await at("today", VIEWS.Today[1], "stop the second test");
@@ -285,6 +296,66 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await at("test", /Canada’s history/, "Start the new round");
       check(/Canada’s history/.test(await topic()), "the new round did not start");
     },
+    "a double tap on Stop the test, small phone": async () => {
+      if (desktop || pressBack) return; // a real phone has one size
+      for (const height of [568, 454]) {
+        let dropped = 0;
+        // The questions are random: several rounds.
+        for (let i = 0; i < 3; i++) {
+          await fresh("today");
+          await p.setViewportSize({ width: 320, height });
+          await tap("Take a mock test");
+          await p.locator(".question").waitFor();
+          // The worst case: the second tap, 130 ms later, is on "Stop without a score". Where that
+          // button opens depends on the question's length, so the tap goes to the button itself.
+          await p.evaluate(async () => {
+            const press = (name) =>
+              [...document.querySelectorAll("button")].find((b) => b.textContent === name).click();
+            press("Stop the test");
+            await new Promise((r) => setTimeout(r, 130));
+            press("Stop without a score");
+          });
+          await settle();
+          if (!(await question())) dropped++;
+        }
+        check(dropped === 0, `320x${height}: a double tap dropped ${dropped} of 3 tests`);
+      }
+    },
+    "a double tap asks about the first round tapped": async () => {
+      if (desktop || pressBack) return;
+      for (const [id, button, title, height] of [
+        ["practice", "Canada’s history", "Canada’s history", 664],
+        ["today", "Take a mock test", "Mock test", 844],
+      ]) {
+        await fresh("practice");
+        await p.setViewportSize({ width: 390, height });
+        await tap("Who holds office now");
+        await p.locator(".option").first().click();
+        await back();
+        if (id === "today") await view("Today").click();
+        await settle();
+        await tapTwice(control(button));
+        const text = await p.locator("#swap-title").innerText({ timeout: 1500 });
+        check(text.includes(`start ${title}?`), `double tap on "${button}": the page asks "${text}"`);
+      }
+    },
+    "another round with no answer, or the same one": async () => {
+      await fresh("practice");
+      await tap("Who holds office now");
+      await back();
+      await tap("Canada’s history");
+      await settle();
+      check(hash() === "test", "a round with no answer: the page asks before it starts another");
+      if (hash() !== "test") await fresh("practice");
+      if (!(await question())) await tap("Canada’s history");
+      check((await h1()) === "Canada’s history", `the new round is "${await h1()}"`);
+      await p.locator(".option").first().click();
+      const q = await question();
+      await back();
+      await tap("Canada’s history");
+      await settle();
+      check(hash() === "test" && (await question()) === q, "the same topic does not continue the open round");
+    },
     "two tabs": async () => {
       await fresh();
       await tap("Take a mock test");
@@ -294,6 +365,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       const go = two.getByRole("button", { name: "Continue" });
       check((await go.count()) === 1, "the second tab does not offer the open test");
       await tap("Stop the test");
+      await beat();
       await tap("Stop without a score");
       await settle();
       check((await go.count()) === 0, "a test stopped in one tab is still open in the other");
