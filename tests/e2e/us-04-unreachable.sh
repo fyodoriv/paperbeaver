@@ -17,7 +17,7 @@ import fs from "node:fs";
 import http from "node:http";
 const dir = `${process.env.COPY}/web/src/exam/questions`;
 const all = fs.readdirSync(dir).flatMap((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")));
-const facts = [...all, ...all.map((q) => q.now).filter(Boolean)];
+const facts = [...all, ...all.map((q) => q.now), ...all.map((q) => q.also)].filter(Boolean);
 const [part, answer, tries] = (process.env.FAULT ?? "").split(" ");
 let left = Number(tries ?? Infinity);
 const server = http.createServer((req, res) => {
@@ -157,7 +157,7 @@ run pull_request; exits 0
 cp "$E2E_TMP/same.json" "$OFFICE"
 
 # A new or changed question whose page was not read must not pass.
-jq 'map(if .id == "party-official-opposition-ontario" then .proof = ["Leader of the Beaver Party since 1492"] else . end)' \
+jq 'map(if .id == "party-official-opposition-ontario" then .proof = ["Leader of the New Democratic Party since 1492"] else . end)' \
   "$OFFICE" > "$E2E_TMP/office.json"
 cp "$E2E_TMP/office.json" "$OFFICE"
 for event in pull_request push ""; do
