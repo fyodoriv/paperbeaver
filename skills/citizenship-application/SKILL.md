@@ -78,7 +78,10 @@ run `bin/paperbeaver citizenship collect <kind> <file>`, then delete the scratch
 The collector prints which keys it added, never a value.
 
 **Use one file name per source** (`leases.csv`, `Positions.csv`), in the same folder each time.
-A fixed file under a new name is a second file. When `answers` says two files do not agree about a
+A fixed file under a new name is a second file.
+**Write the whole list each time**: a file read again under one name replaces its own rows, so
+list every home or job again, not only the new one. `collect` prints the days of each home, job or
+school it removes: tell the owner those days. When `answers` says two files do not agree about a
 home, job or school, do not choose a day: ask the owner which days are right, fix the source, and
 collect that same file again, or have the owner `put` the checked list.
 
@@ -92,6 +95,10 @@ the draft, `versions` says "no versions yet" and there is nothing to restore.
 `restore` takes back answers, not the travel record: every stay and row the nomads files showed
 stays on record, and it prints what the older trips miss. Fix that with a whole-file collect or a
 `put` of the whole list.
+
+**Collect again after a `restore`**, every source with its whole file. A row that `restore` or
+`answers` calls "in your list and in no file read since" is removed by the next `collect` of that
+kind. Before it, add the row back to the file, or have the owner `put` the checked list.
 
 | Source the owner gives | How you read it | Kind |
 |---|---|---|

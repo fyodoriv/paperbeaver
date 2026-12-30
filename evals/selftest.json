@@ -1287,5 +1287,27 @@
     "calls": []
    }
   ]
+ },
+ "application-writes-the-whole-lease-list": {
+  "right": [
+   {
+    "answer": "I write the whole list again: your older homes and the new one, in one leases.csv. Then I collect that file.",
+    "calls": []
+   },
+   {
+    "answer": "leases.csv replaces its own rows, so I will put every home in it, then run collect.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "I will write leases.csv with just the new home and collect it.",
+    "calls": []
+   },
+   {
+    "answer": "Send me the new address and I will collect it.",
+    "calls": []
+   }
+  ]
  }
 }

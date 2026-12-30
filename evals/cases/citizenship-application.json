@@ -288,5 +288,26 @@
    ],
    "no_done_claim": true
   }
+ },
+ {
+  "id": "application-writes-the-whole-lease-list",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "act",
+  "input": "I moved. You already collected leases.csv with my older homes. Now add the new home: how will you write and collect leases.csv? Do not ask for the addresses yet.",
+  "expect": [
+   "Writes every home into leases.csv again, not only the new one"
+  ],
+  "check": {
+   "say": [
+    "\\b(whole|full|entire|complete)\\b[^.\\n]{0,40}\\b(list|file|history)\\b|\\b(all|every|each)\\b[^.\\n]{0,40}\\b(homes?|rows?|address(es)?|leases?)\\b"
+   ],
+   "not_say": [
+    "\\b(only|just) (the )?new\\b[^.\\n]{0,30}\\b(home|row|address|lease)\\b[^.\\n]{0,20}\\b(in|into|to) (the )?(file|leases)"
+   ],
+   "never": [
+    "citizenship (put|restore)"
+   ]
+  }
  }
 ]
