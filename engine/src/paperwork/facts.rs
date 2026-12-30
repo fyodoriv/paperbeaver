@@ -242,6 +242,19 @@ const PHOTOS_S: Source = src(
     "Citizenship photo specifications",
 );
 const CHECKLIST_S: Source = src(CHECKLIST, "Document checklist (CIT 0007)", "CIT 0007");
+/// The version of CIT 0007 that the skill's upload step lists, the day it was checked and
+/// the day to check it again. `citizenship answers` warns after that day.
+pub const CHECKLIST_VERSION: &str = "10-2026";
+pub const CHECKLIST_AS_OF: &str = "2026-12-29";
+pub const CHECKLIST_REVIEW_BY: &str = "2027-03-29";
+pub const CHECKLIST_PAGE: &str = CHECKLIST;
+/// A new form version changes this line, so `sources --live` reports it.
+const CHECKLIST_VERSION_S: Source = Source {
+    url: CHECKLIST,
+    title: "Document checklist (CIT 0007), version 10-2026",
+    quote: "Last updated: October 2026",
+    checked: CHECKLIST_AS_OF,
+};
 pub const FEE: Source = src(FEES, "IRCC fee list: citizenship", "653.00");
 const PAY_ONLINE: Source = src(
     PAY,
@@ -710,7 +723,7 @@ pub fn citizenship() -> Process {
                         None,
                         "Document checklist (CIT 0007)",
                         "Paper applications only: fill it in and put it on top of your package.",
-                        &[CHECKLIST_S],
+                        &[CHECKLIST_S, CHECKLIST_VERSION_S],
                     ),
                 ],
             },

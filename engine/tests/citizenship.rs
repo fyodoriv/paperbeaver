@@ -323,7 +323,7 @@ fn parsers_read_csv_months_mrz_and_pr_card() {
 
 #[test]
 fn stays_join_into_trips_and_cra_reads_years() {
-    let stays = C::parse_nomads(NOMADS).unwrap();
+    let stays = C::parse_nomads(NOMADS).unwrap().stays;
     let trips = C::trips_from_stays(&stays);
     assert_eq!(trips.len(), 2);
     assert_eq!(trips[1]["country"], json!("Mexico, United States"));
@@ -757,7 +757,7 @@ fn passport_reads_an_issue_date_written_with_dots() {
 #[test]
 fn nomads_reads_the_site_export_headers_and_refuses_an_empty_result() {
     let export = "\"Arrival date\",\"Departure date\",\"Duration in nights\",\"City\",\"Country\"\n\"2024-02-10\",\"2024-02-20\",\"10\",\"Cancun\",\"Mexico\"\n";
-    let stays = C::parse_nomads(export).unwrap();
+    let stays = C::parse_nomads(export).unwrap().stays;
     assert_eq!(stays.len(), 1);
     assert_eq!(
         (stays[0].from.as_str(), stays[0].country.as_str()),
@@ -776,5 +776,911 @@ fn nomads_reads_the_site_export_headers_and_refuses_an_empty_result() {
     assert_eq!(
         D::read_answers(&D::answers_file(&u)).unwrap()["trips"],
         trips
+    );
+}
+
+// ---- border days from nomads.com ----
+
+#[test]
+fn nomads_joins_a_short_gap_between_stays_abroad() {
+    let trips = |csv: &str| C::trips_from_stays(&C::parse_nomads(csv).unwrap().stays);
+    let head = "start,end,city,country\n";
+    // A long flight with a stop: no stay in Canada in the 2-day gap.
+    let flight =
+        format!("{head}2025-02-01,2025-02-10,Cancun,Mexico\n2025-02-12,2025-02-20,Tokyo,Japan\n");
+    let t = trips(&flight);
+    assert_eq!(t.len(), 1, "{t:?}");
+    assert_eq!(
+        (t[0]["left"].clone(), t[0]["returned"].clone()),
+        (json!("2025-02-01"), json!("2025-02-20"))
+    );
+    // A 3-day gap stays two trips, and so does a listed stay in Canada.
+    let long = flight.replace("2025-02-12", "2025-02-13");
+    assert_eq!(trips(&long).len(), 2);
+    let home = format!("{flight}2025-02-11,2025-02-11,Toronto,Canada\n");
+    assert_eq!(trips(&home).len(), 2);
+}
+
+#[test]
+fn unchecked_nomads_border_days_are_warned_until_put() {
+    let u = user("border");
+    let f = env().join("border-nomads.csv");
+    std::fs::write(
+        &f,
+        "start,end,city,country\n2025-02-01,2025-02-10,Cancun,Mexico\n2025-02-12,2025-02-20,Tokyo,Japan\n2025-06-01,2025-06-09,Austin,United States\n",
+    )
+    .unwrap();
+    run(&u, &["collect", "nomads", f.to_str().unwrap()]).unwrap();
+    let warns = || {
+        let a = D::read_answers(&D::answers_file(&u)).unwrap();
+        bad(&a)
+            .into_iter()
+            .filter(|m| m.starts_with("WARN trips"))
+            .collect::<Vec<_>>()
+    };
+    let w = warns();
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert!(w[0].contains("2 trips"), "{w:?}");
+    assert!(w[0].contains("the trip(s) that left 2025-02-01"), "{w:?}");
+    let scratch = env().join("border-put.toml");
+    std::fs::write(
+        &scratch,
+        "[[trips]]\nleft = 2025-01-31\nreturned = 2025-02-20\ncountry = \"Mexico, Japan\"\n",
+    )
+    .unwrap();
+    run(&u, &["put", scratch.to_str().unwrap()]).unwrap();
+    assert_eq!(warns(), Vec::<String>::new());
+}
+
+// ---- review nits (2026-11-22) ----
+
+#[test]
+fn pr_card_reads_a_french_only_month() {
+    let read = |line: &str| {
+        let card = PR_CARD.replace("PR since / RP depuis 2021 06 01", line);
+        C::parse_pr_card(&card, TODAY).0.get("pr_date").cloned()
+    };
+    for (line, want) in [
+        ("RP depuis 01 JANV 21", "2021-01-01"),
+        ("RP depuis 01 FÉVR 21", "2021-02-01"),
+        ("RP depuis 01 MARS 21", "2021-03-01"),
+        ("RP depuis 01 AVR 21", "2021-04-01"),
+        ("RP depuis 01 MAI 21", "2021-05-01"),
+        ("RP depuis 01 JUIN 21", "2021-06-01"),
+        ("RP depuis 01 JUIL 2021", "2021-07-01"),
+        ("RP depuis 01 AOÛT 21", "2021-08-01"),
+        ("RP depuis 01 DÉC 20", "2020-12-01"),
+    ] {
+        assert_eq!(read(line), Some(json!(want)), "{line}");
+    }
+    // "JUI" could be June or July: never guess.
+    assert_eq!(read("RP depuis 01 JUI 21"), None);
+}
+
+#[test]
+fn nomads_with_one_unreadable_file_keeps_the_saved_trips_and_says_so() {
+    let u = user("nomads-mixed");
+    let head = "start,end,city,country\n";
+    let good = env().join("mixed-good-nomads.csv");
+    std::fs::write(
+        &good,
+        format!("{head}2024-02-10,2024-02-20,Cancun,Mexico\n"),
+    )
+    .unwrap();
+    run(&u, &["collect", "nomads", good.to_str().unwrap()]).unwrap();
+    let trips = D::read_answers(&D::answers_file(&u)).unwrap()["trips"].clone();
+    std::fs::write(
+        &good,
+        format!("{head}2025-02-10,2025-02-20,Austin,United States\n"),
+    )
+    .unwrap();
+    let bad_file = env().join("mixed-bad-nomads.csv");
+    std::fs::write(&bad_file, "\"When\",\"Where\"\n\"2024-05-01\",\"Paris\"\n").unwrap();
+    let r = run(
+        &u,
+        &[
+            "collect",
+            "nomads",
+            good.to_str().unwrap(),
+            bad_file.to_str().unwrap(),
+        ],
+    );
+    let e = r.expect_err("a file was skipped with no note");
+    assert!(e.contains("mixed-bad-nomads.csv"), "{e}");
+    assert_eq!(
+        D::read_answers(&D::answers_file(&u)).unwrap()["trips"],
+        trips
+    );
+}
+
+// The section rule stays (issue #4): `restore` hands a section back to the collectors.
+#[test]
+fn restore_hands_a_section_back_to_the_collectors() {
+    let u = user("hand-back");
+    let f = env().join("hand-back-Email Addresses.csv");
+    let collect = |email: &str| {
+        std::fs::write(&f, format!("Email Address,Primary\n{email},Yes\n")).unwrap();
+        run(&u, &["collect", "linkedin", f.to_str().unwrap()]).unwrap();
+        D::read_answers(&D::answers_file(&u)).unwrap()["contact"]["email"].clone()
+    };
+    assert_eq!(collect("one@example.com"), json!("one@example.com"));
+    let scratch = env().join("hand-back.toml");
+    std::fs::write(&scratch, "[contact]\nphone = \"+1 555 010 0001\"\n").unwrap();
+    run(&u, &["put", scratch.to_str().unwrap()]).unwrap();
+    // The whole section is now the owner's.
+    assert_eq!(collect("two@example.com"), json!("one@example.com"));
+    let (v, _) = run(&u, &["versions"]).unwrap();
+    let before_put = v.lines().rfind(|l| l.ends_with(".sqv")).unwrap();
+    run(&u, &["restore", before_put]).unwrap();
+    assert_eq!(collect("two@example.com"), json!("two@example.com"));
+}
+
+#[test]
+fn a_checklist_past_its_review_date_is_warned() {
+    let warned = |day: &str| {
+        A::judge_answers(&base(), day)
+            .into_iter()
+            .find(|f| f.id == "checklist" && f.level == "WARN")
+    };
+    assert!(warned("2027-03-29").is_none());
+    let w = warned("2027-03-30").expect("no warning after the review date");
+    assert!(w.msg.contains("10-2026"), "{}", w.msg);
+    assert!(w.msg.contains("cit0007.html"), "{}", w.msg);
+    // It does not wait for a sign day.
+    assert!(
+        A::judge_answers(&Default::default(), "2027-03-30")
+            .iter()
+            .any(|f| f.id == "checklist")
+    );
+}
+
+/// `paperwork presence` and `citizenship answers` must count the same days and find the same
+/// sign day, for many made-up histories (leap days, temporary status, trips around PR).
+#[test]
+fn paperwork_and_citizenship_count_the_same_days() {
+    use paperbeaver::paperwork::facts;
+    use paperbeaver::paperwork::store::{self, Period, ProcessState, Trip};
+    let p = facts::citizenship();
+    let base = NaiveDate::from_ymd_opt(2019, 2, 26).unwrap();
+    let day = |n: u64| (base + chrono::Days::new(n)).format("%Y-%m-%d").to_string();
+    let mut seed = 7u64;
+    let mut rnd = |below: u64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 33) % below
+    };
+    let (mut met, mut short) = (0, 0);
+    for round in 0..300 {
+        let pr = day(rnd(1500));
+        let sign = day(1200 + rnd(2000));
+        let today = day(1200 + rnd(2000));
+        let trips: Vec<(String, String)> = (0..rnd(12))
+            .map(|_| {
+                let left = rnd(3200);
+                (day(left), day(left + rnd(120)))
+            })
+            .collect();
+        let temps: Vec<(String, String)> = (0..rnd(3))
+            .map(|_| {
+                let from = rnd(1500);
+                (day(from), day(from + rnd(900)))
+            })
+            .collect();
+        let mut ps = ProcessState::default();
+        ps.fields.insert("pr_date".into(), pr.clone());
+        ps.trips = trips
+            .iter()
+            .map(|(left, returned)| Trip {
+                left: left.clone(),
+                returned: returned.clone(),
+                where_: None,
+            })
+            .collect();
+        ps.temp_periods = temps
+            .iter()
+            .map(|(from, to)| Period {
+                from: from.clone(),
+                to: to.clone(),
+            })
+            .collect();
+        let now = NaiveDate::parse_from_str(&today, "%Y-%m-%d").unwrap();
+        let tracker = store::presence(&p, &ps, Some(&sign), now).unwrap().unwrap();
+        let guided = A::presence(&pr, &sign, &trips, &temps, &today).unwrap();
+        assert_eq!(
+            (
+                guided.total,
+                guided.needed,
+                guided.met,
+                guided.short_by,
+                guided.earliest
+            ),
+            (
+                tracker.total,
+                tracker.needed,
+                tracker.met,
+                tracker.short_by,
+                tracker.earliest
+            ),
+            "round {round}: pr {pr} sign {sign} today {today}"
+        );
+        if tracker.met {
+            met += 1;
+        } else {
+            short += 1;
+        }
+    }
+    assert!(
+        met > 20 && short > 20,
+        "the sweep is one-sided: {met}/{short}"
+    );
+}
+
+// ---- review of the nomads reader ----
+
+/// Collects a nomads CSV into a fresh draft with a PR date, then asks `answers`.
+fn collect_nomads(tag: &str, csv: &str) -> (PathBuf, String) {
+    let u = user(tag);
+    let toml = env().join(format!("{tag}.toml"));
+    std::fs::write(
+        &toml,
+        "pr_date = \"2021-06-01\"\nsign_date = \"2026-11-08\"\n",
+    )
+    .unwrap();
+    run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+    let f = env().join(format!("{tag}-nomads.csv"));
+    std::fs::write(&f, csv).unwrap();
+    let _ = run(&u, &["collect", "nomads", f.to_str().unwrap()]);
+    let (out, _) = run(&u, &["answers", D::answers_file(&u).to_str().unwrap()]).unwrap();
+    (u, out)
+}
+
+#[test]
+fn a_nomads_row_that_is_not_read_is_named_and_blocks_ready() {
+    let head = "Arrival date,Departure date,City,Country\n2022-01-01,2022-06-20,Paris,France\n";
+    for (tag, row) in [
+        ("open", "2026-05-15,,Cancun,Mexico"),
+        ("present", "2026-05-15,present,Cancun,Mexico"),
+        ("month", "2026-05-15,2026-11,Cancun,Mexico"),
+        ("nowhere", "2026-05-15,2026-06-15,Cancun,"),
+        ("backwards", "2026-05-15,2026-05-01,Cancun,Mexico"),
+        ("slashes", "01/03/2024,02/04/2024,Cancun,Mexico"),
+    ] {
+        let (u, out) = collect_nomads(tag, &format!("{head}{row}\n"));
+        let named = out
+            .lines()
+            .any(|l| l.starts_with("FAIL trips") && l.contains("row 3"));
+        assert!(named && out.contains("ready: no"), "{tag}: {out}");
+        // The owner checks and puts the trips: the row is resolved.
+        let toml = env().join(format!("{tag}-fix.toml"));
+        std::fs::write(&toml, "trips = []\n").unwrap();
+        run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+        let (out, _) = run(&u, &["answers", D::answers_file(&u).to_str().unwrap()]).unwrap();
+        assert!(!out.contains("row 3"), "{tag}: {out}");
+    }
+    // A later file that reads the row's start day clears it. One without the row does not.
+    let (u, _) = collect_nomads("later", &format!("{head}2026-05-15,,Cancun,Mexico\n"));
+    let out = recollect(&u, "later", head);
+    assert!(trip_fails(&out).contains("row 3"), "{out}");
+    let out = recollect(
+        &u,
+        "later",
+        &format!("{head}2026-05-15,2026-06-15,Cancun,Mexico\n"),
+    );
+    assert!(!out.contains("row 3"), "{out}");
+}
+
+fn stay(from: &str, to: &str, country: &str) -> C::Stay {
+    C::Stay {
+        from: from.into(),
+        to: to.into(),
+        city: None,
+        country: country.into(),
+    }
+}
+
+#[test]
+fn a_short_gap_does_not_break_a_police_stay() {
+    let trips = C::trips_from_stays(&[
+        stay("2025-01-01", "2025-04-10", "Mexico"),
+        stay("2025-04-12", "2025-07-20", "Mexico"),
+    ]);
+    let mut a = base();
+    a.insert("trips".into(), Value::Array(trips));
+    a.insert("sign_date".into(), json!("2026-11-08"));
+    let need = A::police_countries(&a);
+    assert!(need.iter().any(|(c, _)| c == "Mexico"), "{need:?}");
+}
+
+#[test]
+fn a_listed_day_in_canada_is_never_joined_away() {
+    for day in ["2025-02-10", "2025-02-11", "2025-02-12"] {
+        let t = C::trips_from_stays(&[
+            stay("2025-02-01", "2025-02-10", "Mexico"),
+            stay(day, day, "Canada"),
+            stay("2025-02-12", "2025-02-20", "Australia"),
+        ]);
+        assert_eq!(t.len(), 2, "{day}: {t:?}");
+    }
+}
+
+#[test]
+fn the_gap_warning_names_the_joins_that_were_made() {
+    let warning = |stays: &[C::Stay]| {
+        let mut a = base();
+        a.insert("trips".into(), Value::Array(C::trips_from_stays(stays)));
+        a.insert("_sources".into(), json!({"trips": "nomads"}));
+        A::judge_answers(&a, TODAY)
+            .into_iter()
+            .find(|f| f.id == "trips" && f.level == "WARN")
+            .unwrap()
+            .msg
+    };
+    // Madrid lies inside Lisbon; the join to Tokyo is across a 2-day gap.
+    let missed = warning(&[
+        stay("2025-01-01", "2025-01-20", "Portugal"),
+        stay("2025-01-05", "2025-01-10", "Spain"),
+        stay("2025-01-22", "2025-01-30", "Japan"),
+    ]);
+    assert!(
+        missed.contains("2-day gap") && missed.contains("2025-01-01"),
+        "{missed}"
+    );
+    // Both short stays lie inside Lisbon: no gap was joined.
+    let none = warning(&[
+        stay("2025-01-01", "2025-01-30", "Portugal"),
+        stay("2025-01-05", "2025-01-10", "Spain"),
+        stay("2025-01-12", "2025-01-14", "France"),
+    ]);
+    assert!(!none.contains("2-day gap"), "{none}");
+}
+
+#[test]
+fn nomads_temporary_days_are_warned_like_trips() {
+    let mut a = base();
+    a.insert(
+        "temp_periods".into(),
+        json!([{"from": "2020-01-01", "to": "2020-02-01", "status": "visitor"}]),
+    );
+    a.insert("_sources".into(), json!({"temp_periods": "nomads"}));
+    let f = A::judge_answers(&a, TODAY);
+    assert!(
+        f.iter()
+            .any(|f| f.id == "temp_periods" && f.level == "WARN"),
+        "{f:?}"
+    );
+}
+
+/// Hand-counted cases of the CIT 0407 rules, so the counter is not only compared with itself.
+#[test]
+fn the_counter_matches_hand_counted_cases() {
+    let pair = |a: &str, b: &str| vec![(a.to_string(), b.to_string())];
+    let total = |trips: &[(String, String)], temps: &[(String, String)]| {
+        A::presence("2021-01-01", "2024-01-01", trips, temps, "2024-01-01")
+            .unwrap()
+            .total
+    };
+    assert_eq!(total(&[], &[]), 1095); // three full years, the sign day not counted
+    // Left 1 March, back 11 March: the 9 days between are away.
+    assert_eq!(total(&pair("2022-03-01", "2022-03-11"), &[]), 1086);
+    // 100 days as a visitor before PR count half.
+    assert_eq!(total(&[], &pair("2020-01-01", "2020-04-09")), 1145);
+    // 731 days before PR are capped at 365.
+    assert_eq!(total(&[], &pair("2019-01-01", "2020-12-31")), 1460);
+}
+
+/// Random rows: every row that is not read is named, and no listed day in Canada falls
+/// inside a trip.
+#[test]
+fn random_rows_never_vanish_and_canada_days_stay_counted() {
+    let base_day = NaiveDate::from_ymd_opt(2022, 1, 1).unwrap();
+    let day = |n: u64| {
+        (base_day + chrono::Days::new(n))
+            .format("%Y-%m-%d")
+            .to_string()
+    };
+    let mut seed = 11u64;
+    let mut rnd = |below: u64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 33) % below
+    };
+    for round in 0..80 {
+        let dirty = round % 2 == 1;
+        let (mut csv, mut bad, mut canada) =
+            (String::from("start,end,city,country\n"), vec![], vec![]);
+        let mut at = 0;
+        for row in 2..(4 + rnd(10)) {
+            at += rnd(4);
+            let (from, len) = (at, if rnd(3) == 0 { 0 } else { rnd(20) });
+            at += len;
+            let country = ["Canada", "Mexico", "Japan"][rnd(3) as usize];
+            let good = (day(from), day(at), country.to_string());
+            let (a, b, c) = if dirty && rnd(5) == 0 {
+                let (a, b, c) = good;
+                let kind = rnd(5);
+                // A stay in Canada with a full start day warns; everything else blocks.
+                let soft = c == "Canada" && matches!(kind, 0 | 1 | 4);
+                bad.push((row, if soft { "WARN trips" } else { "FAIL trips" }));
+                if soft {
+                    let start = day(from + u64::from(kind == 4));
+                    canada.push((start.clone(), start));
+                }
+                match kind {
+                    0 => (a, String::new(), c),
+                    1 => (a, "present".into(), c),
+                    2 => (String::new(), b, c),
+                    3 => (a, b, String::new()),
+                    _ => (day(from + 1), day(from), c),
+                }
+            } else {
+                if country == "Canada" {
+                    canada.push((day(from), day(at)));
+                }
+                good
+            };
+            csv.push_str(&format!("{a},{b},City,{c}\n"));
+        }
+        let (u, out) = collect_nomads(&format!("random{round}"), &csv);
+        for (row, level) in &bad {
+            let named = out.lines().any(|l| {
+                l.starts_with(level)
+                    && (l.contains(&format!("row {row} ")) || l.contains(&format!("row {row};")))
+            });
+            assert!(named, "round {round}: row {row} vanished\n{csv}\n{out}");
+        }
+        if bad.iter().any(|(_, level)| *level == "FAIL trips") {
+            continue;
+        }
+        let a = D::read_answers(&D::answers_file(&u)).unwrap();
+        for t in a
+            .get("trips")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let (left, back) = (t["left"].as_str().unwrap(), t["returned"].as_str().unwrap());
+            for (from, to) in &canada {
+                // A trip's inner days are away: no Canada day may be one of them.
+                assert!(
+                    from.as_str() >= back || to.as_str() <= left,
+                    "round {round}: Canada {from}..{to} inside {left}..{back}\n{csv}"
+                );
+            }
+        }
+    }
+}
+
+// ---- second review of the nomads reader ----
+
+fn recollect(u: &Path, tag: &str, csv: &str) -> String {
+    let f = env().join(format!("{tag}-nomads.csv"));
+    std::fs::write(&f, csv).unwrap();
+    let _ = run(u, &["collect", "nomads", f.to_str().unwrap()]);
+    run(u, &["answers", D::answers_file(u).to_str().unwrap()])
+        .unwrap()
+        .0
+}
+
+fn lines<'a>(out: &'a str, start: &str) -> Vec<&'a str> {
+    out.lines().filter(|l| l.starts_with(start)).collect()
+}
+
+const FOUR: &str = "start,end,city,country\n2022-01-01,2022-06-20,Paris,France\n2022-06-20,2022-12-10,Madrid,Spain\n2022-12-10,2023-05-30,Porto,Portugal\n2023-05-30,2023-08-30,Rome,Italy\n";
+
+#[test]
+fn a_collect_that_drops_saved_trips_names_them_and_blocks() {
+    let open = format!("{FOUR}2026-05-15,,Cancun,Mexico\n");
+    let (u, out) = collect_nomads("dropped", &open);
+    let fail = lines(&out, "FAIL trips").join("\n");
+    assert!(
+        fail.contains("whole file") && fail.contains("sign day"),
+        "{out}"
+    );
+    let only = "start,end,city,country\n2026-05-15,2026-06-15,Cancun,Mexico\n";
+    // Twice: the second run must not forget what the first one dropped.
+    for _ in 0..2 {
+        let out = recollect(&u, "dropped", only);
+        let fail = lines(&out, "FAIL trips").join("\n");
+        assert!(fail.contains("2022-01-01 to 2023-08-30"), "{out}");
+    }
+    let whole = format!("{FOUR}2026-05-15,2026-06-15,Cancun,Mexico\n");
+    let out = recollect(&u, "dropped", &whole);
+    assert!(lines(&out, "FAIL trips").is_empty(), "{out}");
+    // A put confirms too.
+    recollect(&u, "dropped", only);
+    let toml = env().join("dropped-put.toml");
+    std::fs::write(&toml, "trips = []\n").unwrap();
+    run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+    let out = recollect(&u, "dropped", only);
+    assert!(lines(&out, "FAIL trips").is_empty(), "{out}");
+}
+
+#[test]
+fn harmless_unread_rows_warn_and_do_not_block() {
+    let head = "start,end,city,country\n2025-02-01,2025-02-10,Cancun,Mexico\n";
+    // A stay in Canada that is still open: its start day still splits the trips around it.
+    for (tag, end) in [("home", ""), ("home-now", "present")] {
+        let csv =
+            format!("{head}2025-02-11,{end},Toronto,Canada\n2025-02-12,2025-02-20,Tokyo,Japan\n");
+        let (u, out) = collect_nomads(tag, &csv);
+        assert!(lines(&out, "FAIL trips").is_empty(), "{out}");
+        assert!(
+            lines(&out, "WARN trips").join("\n").contains("row 3"),
+            "{out}"
+        );
+        let a = D::read_answers(&D::answers_file(&u)).unwrap();
+        assert_eq!(a["trips"].as_array().unwrap().len(), 2, "{tag}");
+    }
+    // Without a full start day it is unclear, so it blocks.
+    let (_, out) = collect_nomads("home-nostart", &format!("{head},,Toronto,Canada\n"));
+    assert!(!lines(&out, "FAIL trips").is_empty(), "{out}");
+    // The owner's trips are kept whatever the row says.
+    let open = format!("{head}2025-06-01,,Tokyo,Japan\n");
+    let (u, _) = collect_nomads("owned", &open);
+    let toml = env().join("owned-put.toml");
+    std::fs::write(&toml, "trips = []\n").unwrap();
+    run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+    let out = recollect(&u, "owned", &open);
+    assert!(lines(&out, "FAIL trips").is_empty(), "{out}");
+    assert!(
+        lines(&out, "WARN trips").join("\n").contains("row 3"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_stray_quote_that_swallows_rows_blocks() {
+    let csv = "start,end,city,country\n2025-02-01,2025-02-10,\"Cancun,Mexico\n2025-03-01,2025-09-20,\"Rome,Italy\n";
+    let (_, out) = collect_nomads("quote", csv);
+    let fail = lines(&out, "FAIL trips").join("\n");
+    assert!(fail.contains("quotes are broken"), "{out}");
+}
+
+// ---- third review: nothing shown is forgotten ----
+
+fn put_trips(u: &Path, tag: &str, trips: &[(&str, &str)]) {
+    let mut text = String::new();
+    for (left, back) in trips {
+        text.push_str(&format!(
+            "[[trips]]\nleft = \"{left}\"\nreturned = \"{back}\"\ncountry = \"France\"\n"
+        ));
+    }
+    if trips.is_empty() {
+        text = "trips = []\n".into();
+    }
+    let toml = env().join(format!("{tag}-put.toml"));
+    std::fs::write(&toml, text).unwrap();
+    run(u, &["put", toml.to_str().unwrap()]).unwrap();
+}
+
+fn trip_fails(out: &str) -> String {
+    lines(out, "FAIL trips").join("\n")
+}
+
+fn answers_of(u: &Path) -> String {
+    run(u, &["answers", D::answers_file(u).to_str().unwrap()])
+        .unwrap()
+        .0
+}
+
+#[test]
+fn a_row_not_read_stays_until_its_own_start_day_is_read() {
+    let head = "start,end,city,country\n";
+    let old = "2021-06-01,2026-02-01,Toronto,Canada\n";
+    let (u, _) = collect_nomads("keep", &format!("{head}{old}2026-02-01,,Cancun,Mexico\n"));
+    let named = |out: &str| {
+        assert!(trip_fails(out).contains("keep-nomads.csv row 3"), "{out}");
+        assert!(out.contains("ready: no"), "{out}");
+    };
+    // Another file, then the same file with the row deleted.
+    let f = env().join("keep-2024-nomads.csv");
+    std::fs::write(&f, format!("{head}2024-02-01,2024-02-10,Oslo,Norway\n")).unwrap();
+    run(&u, &["collect", "nomads", f.to_str().unwrap()]).unwrap();
+    named(&answers_of(&u));
+    named(&recollect(&u, "keep", &format!("{head}{old}")));
+    // A failed collect with another bad row keeps the older one.
+    let f = env().join("keep-fail-nomads.csv");
+    std::fs::write(&f, format!("{head}2025-03-01,,Lima,Peru\n")).unwrap();
+    run(&u, &["collect", "nomads", f.to_str().unwrap()]).unwrap_err();
+    let out = answers_of(&u);
+    named(&out);
+    assert!(
+        trip_fails(&out).contains("keep-fail-nomads.csv row 2"),
+        "{out}"
+    );
+    // The whole file with both end days clears both.
+    let whole = format!(
+        "{head}{old}2024-02-01,2024-02-10,Oslo,Norway\n2025-03-01,2025-03-09,Lima,Peru\n2026-02-01,2026-11-01,Cancun,Mexico\n"
+    );
+    let out = recollect(&u, "keep", &whole);
+    assert!(trip_fails(&out).is_empty(), "{out}");
+}
+
+#[test]
+fn a_trip_the_owners_trips_do_not_cover_blocks_until_the_next_put() {
+    let head = "start,end,city,country\n2022-01-01,2022-06-20,Paris,France\n";
+    let (u, _) = collect_nomads("own", head);
+    put_trips(&u, "own", &[("2022-01-01", "2022-06-20")]);
+    // No shared day.
+    let peru = format!("{head}2026-09-01,2026-10-20,Lima,Peru\n");
+    let out = recollect(&u, "own", &peru);
+    let fail = trip_fails(&out);
+    assert!(fail.contains("2026-09-01 to 2026-10-20 (Peru)"), "{out}");
+    assert!(out.contains("ready: no"), "{out}");
+    // The whole file cannot change trips the owner put: the advice must not say so.
+    assert!(
+        !fail.contains("`collect nomads` with the whole file"),
+        "{out}"
+    );
+    // A put after it was shown settles it, and a repeat does not block again.
+    put_trips(
+        &u,
+        "own",
+        &[("2022-01-01", "2022-06-20"), ("2026-09-01", "2026-10-02")],
+    );
+    let out = recollect(&u, "own", &peru);
+    assert!(trip_fails(&out).is_empty(), "{out}");
+    // Shared days, but longer than anything shown before the put.
+    let longer = format!("{head}2026-09-01,2026-10-30,Lima,Peru\n");
+    let out = recollect(&u, "own", &longer);
+    assert!(
+        trip_fails(&out).contains("2026-09-01 to 2026-10-30"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_new_row_that_looks_like_an_answered_one_blocks_again() {
+    let head = "start,end,city,country\n2022-01-01,2022-06-20,Paris,France\n";
+    let one = format!("{head},,Lima,Peru\n");
+    let (u, _) = collect_nomads("alike", &one);
+    put_trips(&u, "alike", &[("2022-01-01", "2022-06-20")]);
+    assert!(trip_fails(&recollect(&u, "alike", &one)).is_empty());
+    // A second trip with no day yet reads the same as the answered one.
+    let out = recollect(&u, "alike", &format!("{one},,Lima,Peru\n"));
+    assert!(trip_fails(&out).contains("row 4"), "{out}");
+}
+
+#[test]
+fn an_early_return_from_a_planned_end_needs_no_put() {
+    let head = "start,end,city,country\n2022-01-01,2022-06-20,Paris,France\n";
+    let plan = format!("{head}2026-08-01,2026-12-31,Cancun,Mexico\n");
+    let back = format!("{head}2026-08-01,2026-08-20,Cancun,Mexico\n");
+    let (u, out) = collect_nomads("early", &plan);
+    assert!(
+        lines(&out, "WARN trips")
+            .join("\n")
+            .contains("ends after today"),
+        "{out}"
+    );
+    let out = recollect(&u, "early", &back);
+    assert!(trip_fails(&out).is_empty(), "{out}");
+    let peru = format!("{back}2026-09-01,2026-10-20,Lima,Peru\n");
+    recollect(&u, "early", &peru);
+    let a = D::read_answers(&D::answers_file(&u)).unwrap();
+    assert_eq!(a["trips"].as_array().unwrap().len(), 3);
+    // An end that was already past when collected gets shorter: still a loss.
+    let shorter = format!("{back}2026-09-01,2026-10-10,Lima,Peru\n");
+    let out = recollect(&u, "early", &shorter);
+    assert!(
+        trip_fails(&out).contains("2026-09-01 to 2026-10-20"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_collect_over_the_owners_trips_says_they_were_kept() {
+    let csv = "start,end,city,country\n2022-01-01,2022-06-20,Paris,France\n";
+    let (u, _) = collect_nomads("kept", csv);
+    put_trips(&u, "kept", &[("2022-01-02", "2022-06-19")]);
+    let f = env().join("kept-nomads.csv");
+    let (out, _) = run(&u, &["collect", "nomads", f.to_str().unwrap()]).unwrap();
+    assert!(out.contains("kept yours: trips"), "{out}");
+}
+
+type Days = (String, String);
+
+/// Days in the 5 years before the 2026-12-31 sign day, less the full days away on the
+/// shown trips. It knows only the true history.
+fn true_count(shown: &[bool], trips: &[Days]) -> i64 {
+    day("2021-12-31")
+        .iter_days()
+        .take_while(|d| *d < day("2026-12-31"))
+        .map(|d| d.format("%Y-%m-%d").to_string())
+        .filter(|d| {
+            !trips
+                .iter()
+                .zip(shown)
+                .any(|((left, back), s)| *s && left < d && d < back)
+        })
+        .count() as i64
+}
+
+/// The days the program reads, when it lets the trips pass. It judges the saved draft as
+/// `answers` does, without the command around it, so the sweep stays fast.
+fn read_ready(u: &Path) -> Option<i64> {
+    let a = D::read_answers(&D::answers_file(u)).unwrap();
+    let found = A::judge_answers(&a, TODAY);
+    if found.iter().any(|f| f.id == "trips" && f.level == "FAIL") {
+        return None;
+    }
+    let line = found.iter().find(|f| f.id == "presence")?;
+    line.msg.split(' ').next()?.parse().ok()
+}
+
+// Row kinds: the true trip, no end day, no day at all, a planned end.
+const TRUE: u64 = 0;
+const OPEN: u64 = 1;
+const DAYLESS: u64 = 2;
+const PLANNED: u64 = 3;
+
+/// Collects one file, or several with `collect-all`.
+fn collect_files(u: &Path, dir: &Path, trips: &[Days], files: &[Vec<(usize, u64)>]) {
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir).unwrap();
+    for (k, rows) in files.iter().enumerate() {
+        let mut text = String::from("start,end,city,country\n");
+        for (i, kind) in rows {
+            let (left, back) = &trips[*i];
+            text.push_str(&match *kind {
+                OPEN => format!("{left},,City,Mexico\n"),
+                DAYLESS => format!(
+                    "{},{},City,Mexico\n",
+                    day(left).format("%d/%m/%Y"),
+                    day(back).format("%d/%m/%Y")
+                ),
+                PLANNED => format!("{left},2026-12-31,City,Mexico\n"),
+                _ => format!("{left},{back},City,Mexico\n"),
+            });
+        }
+        std::fs::write(dir.join(format!("{k}-nomads.csv")), text).unwrap();
+    }
+    let _ = match files.len() {
+        1 => run(
+            u,
+            &[
+                "collect",
+                "nomads",
+                dir.join("0-nomads.csv").to_str().unwrap(),
+            ],
+        ),
+        _ => run(u, &["collect-all", dir.to_str().unwrap()]),
+    };
+}
+
+/// Made-up true histories, then random orders of collect (whole file, part file, bad row,
+/// planned end, early return, failed file), collect-all, put and repeat. Never ready with
+/// more days than the truth of everything shown so far; and the whole correct file, or a
+/// correct put, is ready again, so blocking everything does not pass.
+#[test]
+fn no_order_of_collects_and_puts_reads_more_days_than_the_truth() {
+    const SEQUENCES: usize = 60;
+    let base_day = day("2022-01-01");
+    let date = |n: u64| {
+        (base_day + chrono::Days::new(n))
+            .format("%Y-%m-%d")
+            .to_string()
+    };
+    let mut seed = 5u64;
+    let mut rnd = move |below: u64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 33) % below
+    };
+    let mut bad: Vec<String> = vec![];
+    for round in 0..SEQUENCES {
+        let mut at = 0;
+        let trips: Vec<Days> = (0..2 + rnd(4))
+            .map(|_| {
+                let left = at + 5 + rnd(200);
+                at = left + 3 + rnd(90);
+                (date(left), date(at))
+            })
+            .collect();
+        let n = trips.len();
+        let tag = format!("orders{round}");
+        let (u, dir) = (user(&tag), env().join(&tag));
+        let head = env().join(format!("{tag}-head.toml"));
+        std::fs::write(
+            &head,
+            "pr_date = \"2021-06-01\"\nsign_date = \"2026-12-31\"\n",
+        )
+        .unwrap();
+        run(&u, &["put", head.to_str().unwrap()]).unwrap();
+        let put_shown = |shown: &[bool]| {
+            let mine: Vec<(&str, &str)> = trips
+                .iter()
+                .zip(shown)
+                .filter(|(_, s)| **s)
+                .map(|((l, r), _)| (l.as_str(), r.as_str()))
+                .collect();
+            put_trips(&u, &tag, &mine);
+        };
+        let whole: Vec<(usize, u64)> = (0..n).map(|i| (i, TRUE)).collect();
+        let mut shown = vec![false; n];
+        let (mut put, mut dayless) = (false, false);
+        let mut last: Vec<Vec<(usize, u64)>> = vec![];
+        let mut log: Vec<String> = vec![];
+        for _ in 0..3 + rnd(6) {
+            let part = |rnd: &mut dyn FnMut(u64) -> u64| {
+                let keep = rnd(n as u64) as usize;
+                whole
+                    .iter()
+                    .copied()
+                    .filter(|(i, _)| *i == keep || rnd(3) == 0)
+                    .collect::<Vec<_>>()
+            };
+            let files = match rnd(10) {
+                0 => vec![whole.clone()],
+                1 => vec![part(&mut rnd)],
+                2 => {
+                    let mut f = if rnd(2) == 0 {
+                        whole.clone()
+                    } else {
+                        part(&mut rnd)
+                    };
+                    let k = rnd(f.len() as u64) as usize;
+                    f[k].1 = if rnd(4) == 0 { DAYLESS } else { OPEN };
+                    vec![f]
+                }
+                // The last trip with a planned end day, as written while still away.
+                3 => {
+                    let mut f = whole.clone();
+                    f[n - 1].1 = PLANNED;
+                    vec![f]
+                }
+                // A file with nothing readable, then one with only a bad row.
+                4 => vec![vec![]],
+                5 => vec![vec![(rnd(n as u64) as usize, OPEN)]],
+                6 => vec![part(&mut rnd), part(&mut rnd)],
+                7 | 8 => {
+                    put_shown(&shown);
+                    put = true;
+                    log.push("put".into());
+                    if !last.is_empty() {
+                        // A repeat of the same file after a put must not block again.
+                        collect_files(&u, &dir, &trips, &last);
+                        log.push("repeat".into());
+                        if read_ready(&u).is_none_or(|got| got > true_count(&shown, &trips)) {
+                            bad.push(format!("round {round}: after put and repeat: {log:?}"));
+                            break;
+                        }
+                    }
+                    continue;
+                }
+                _ if !last.is_empty() => last.clone(),
+                _ => vec![whole.clone()],
+            };
+            collect_files(&u, &dir, &trips, &files);
+            for (i, kind) in files.iter().flatten() {
+                // A row with no day at all cannot be told apart: only a put settles it.
+                dayless |= *kind == DAYLESS;
+                shown[*i] = true;
+            }
+            log.push(format!("{files:?}"));
+            last = files;
+            let want = true_count(&shown, &trips);
+            if let Some(got) = read_ready(&u).filter(|got| *got > want) {
+                bad.push(format!(
+                    "round {round}: ready with {got} days, truth {want}: {log:?}"
+                ));
+                break;
+            }
+        }
+        // The other side: blocking everything does not pass.
+        let all = vec![true; n];
+        if put || dayless {
+            put_shown(&all);
+        }
+        collect_files(&u, &dir, &trips, std::slice::from_ref(&whole));
+        let (got, want) = (read_ready(&u), true_count(&all, &trips));
+        if got != Some(want) {
+            bad.push(format!(
+                "round {round}: not right at the end: {got:?}, truth {want}: {log:?}"
+            ));
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} of {SEQUENCES} sequences failed:\n{}",
+        bad.len(),
+        bad.join("\n")
     );
 }

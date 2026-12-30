@@ -86,10 +86,10 @@ Ask your agent: "help me with my citizenship application"
 |---|---|
 | `status` | each question: done, fix, open, confirm |
 | `questions` | every question still open |
-| `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra` |
+| `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra`. A `nomads` collect replaces the saved trips, so give it the whole list. `answers` fails while a row is not read, or while the saved trips (yours too) do not cover a stay the files showed since your last `put` of trips. An early return from a planned end needs no `put` |
 | `collect-all <folder>` | the same for a folder |
 | `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file. It refuses a field it does not know. If it fails, the file stays, mode 600 |
-| `answers` | ready or not (exit 0 = ready) |
+| `answers` | ready or not (exit 0 = ready); warns when the document checklist is past its review date |
 | `police` | which countries need a police certificate |
 | `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |
 | `show` | the answers, ID numbers and unknown fields hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |

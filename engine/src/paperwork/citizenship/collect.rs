@@ -12,12 +12,13 @@ use super::answers::{
 use super::draft::marked;
 use chrono::{DateTime, Duration, Months, NaiveDate};
 use regex::Regex;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 pub type Partial = Map<String, Value>;
 pub type Row = Vec<(String, String)>;
 
-fn canada(c: Option<&str>) -> bool {
+pub(super) fn canada(c: Option<&str>) -> bool {
     matches!(
         c.map(|c| c.trim().to_lowercase()).as_deref(),
         Some("canada" | "ca" | "can")
@@ -29,6 +30,12 @@ pub fn cell<'a>(r: &'a Row, k: &str) -> Option<&'a str> {
 
 /// RFC 4180 CSV to rows of (header, cell). A notes line above the header is skipped.
 pub fn csv(text: &str) -> Vec<Row> {
+    csv_numbered(text).into_iter().map(|(_, r)| r).collect()
+}
+
+/// The same rows with their row number in the file (the first line is row 1). A row with
+/// more filled cells than the header keeps the extra ones under an empty name.
+fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
     let t: Vec<char> = text.trim_start_matches('\u{feff}').chars().collect();
     let (mut rows, mut row, mut c, mut q) = (vec![], vec![], String::new(), false);
     let mut i = 0;
@@ -69,14 +76,23 @@ pub fn csv(text: &str) -> Vec<Row> {
         return vec![];
     };
     let head: Vec<String> = rows[start].iter().map(|h| h.trim().to_string()).collect();
-    rows[start + 1..]
-        .iter()
-        .filter(|r| r.iter().any(|x| !x.trim().is_empty()))
-        .map(|r| {
-            head.iter()
+    rows.iter()
+        .enumerate()
+        .skip(start + 1)
+        .filter(|(_, r)| r.iter().any(|x| !x.trim().is_empty()))
+        .map(|(n, r)| {
+            let mut row: Row = head
+                .iter()
                 .enumerate()
                 .map(|(i, h)| (h.clone(), r.get(i).map_or("", |x| x.trim()).to_string()))
-                .collect()
+                .collect();
+            let extra = r.iter().skip(head.len()).map(|x| x.trim());
+            row.extend(
+                extra
+                    .filter(|x| !x.is_empty())
+                    .map(|x| (String::new(), x.to_string())),
+            );
+            (n + 1, row)
         })
         .collect()
 }
@@ -125,10 +141,67 @@ pub struct Stay {
     pub country: String,
 }
 
+/// A whole day only. A month, a year or "present" would have to be guessed.
+fn full_day(v: Option<&Value>) -> Option<String> {
+    let d = match v? {
+        Value::String(s) => ["%Y-%m-%d", "%Y/%m/%d", "%B %d, %Y", "%d %B %Y"]
+            .iter()
+            .find_map(|f| NaiveDate::parse_from_str(s.trim(), f).ok())
+            .map(iso),
+        x => day_value(Some(x), false),
+    }?;
+    (d.as_str() >= "1900").then_some(d)
+}
+
+/// A row that is not read, with the days that could be read from it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Unread {
+    /// Where the row is and why it is not read.
+    pub note: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    #[serde(default)]
+    pub country: String,
+    /// Fingerprint of the row's cells: the same row in another run or place.
+    pub id: String,
+}
+
+/// The same row always gives the same id (FNV-1a), unlike `draft::mark`, which needs the
+/// vault key and differs on each call. Not secret: hash only nomads rows, never an ID number.
+/// The id is kept in the sealed draft and is never printed.
+fn row_id(v: &Value) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in serde_json::to_string(v).unwrap_or_default().bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")[..12].to_string()
+}
+
+/// What a nomads file gives: the stays, each row that is not read (any of them could be an
+/// absence), and one note for each stay in Canada read by its start day alone.
+#[derive(Debug, Default)]
+pub struct Nomads {
+    pub stays: Vec<Stay>,
+    pub unread: Vec<Unread>,
+    pub noted: Vec<String>,
+}
+
 /// nomads.com trips: the profile JSON (`{trips: [...]}` or a list) or a CSV export.
-pub fn parse_nomads(text: &str) -> Result<Vec<Stay>, String> {
+pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
     let t = text.trim();
-    let items: Vec<Map<String, Value>> = if t.starts_with('{') || t.starts_with('[') {
+    let mut unread: Vec<Unread> = vec![];
+    let broken = |note: String, row: &Map<String, Value>| Unread {
+        note,
+        id: row_id(&Value::Object(row.clone())),
+        ..Unread::default()
+    };
+    // Rows with more cells than the header.
+    let mut shifted_rows: Vec<String> = vec![];
+    // (where the row is in the file, its fields)
+    let items: Vec<(String, Map<String, Value>)> = if t.starts_with('{') || t.starts_with('[') {
         let j: Value = serde_json::from_str(t).map_err(|e| format!("nomads: not JSON: {e}"))?;
         let arr = if j.is_array() {
             j
@@ -138,16 +211,40 @@ pub fn parse_nomads(text: &str) -> Result<Vec<Stay>, String> {
                 .cloned()
                 .unwrap_or(json!([]))
         };
-        arr.as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|x| x.as_object().cloned())
-            .collect()
+        let mut items = vec![];
+        for (i, x) in arr.as_array().into_iter().flatten().enumerate() {
+            let at = format!("entry {}", i + 1);
+            match x.as_object() {
+                Some(o) => items.push((at, o.clone())),
+                None => unread.push(Unread {
+                    note: format!("{at} (not a trip)"),
+                    id: row_id(x),
+                    ..Unread::default()
+                }),
+            }
+        }
+        items
     } else {
-        csv(t)
-            .into_iter()
-            .map(|r| r.into_iter().map(|(k, v)| (k, Value::String(v))).collect())
-            .collect()
+        let mut items = vec![];
+        // Not `t`: the row numbers count every line of the file.
+        for (n, r) in csv_numbered(text) {
+            let at = format!("row {n}");
+            // A stray quote pulls the next rows into one cell; extra cells mean shifted ones.
+            // A cell that swallowed lines hides rows: no day of this one settles it.
+            let swallowed = r.iter().any(|(_, v)| v.contains(['\n', '\r']));
+            let shifted = r.iter().any(|(k, _)| k.is_empty());
+            let o: Map<String, Value> = r.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
+            if swallowed {
+                unread.push(broken(
+                    format!("{at} (the columns or quotes are broken)"),
+                    &o,
+                ));
+            } else if shifted {
+                shifted_rows.push(at.clone());
+            }
+            items.push((at, o));
+        }
+        items
     };
     let pick = |o: &Map<String, Value>, re: &str| {
         let re = Regex::new(&format!("(?i)^({re})$")).unwrap();
@@ -156,23 +253,21 @@ pub fn parse_nomads(text: &str) -> Result<Vec<Stay>, String> {
             .find(|(k, _)| re.is_match(&k.trim().replace(' ', "_")))
             .map(|(_, v)| v.clone())
     };
-    let mut out = vec![];
-    for o in &items {
-        let from = day_value(
+    let (mut out, mut noted) = (vec![], vec![]);
+    for (at, o) in &items {
+        let from = full_day(
             pick(
                 o,
                 r"date_?start|start(_?date)?|from|arrival(_?date)?|check_?in|epoch_?start",
             )
             .as_ref(),
-            false,
         );
-        let to = day_value(
+        let to = full_day(
             pick(
                 o,
                 r"date_?end|end(_?date)?|to|departure(_?date)?|check_?out|epoch_?end",
             )
             .as_ref(),
-            false,
         );
         let text = |v: Option<Value>| match v {
             Some(Value::String(s)) => s.trim().to_string(),
@@ -181,20 +276,58 @@ pub fn parse_nomads(text: &str) -> Result<Vec<Stay>, String> {
         };
         let country = text(pick(o, "country(_name)?"));
         let city = Some(text(pick(o, "place|city|place_name|location"))).filter(|c| !c.is_empty());
-        if let (Some(from), Some(to)) = (from, to)
-            && !country.is_empty()
-            && to >= from
+        let row = |note: String| Unread {
+            from: from.clone(),
+            to: to.clone(),
+            country: country.clone(),
+            ..broken(note, o)
+        };
+        if shifted_rows.contains(at) {
+            // Its country is in doubt too.
+            unread.push(Unread {
+                country: String::new(),
+                ..row(format!("{at} (the columns or quotes are broken)"))
+            });
+        }
+        // Canada is never an absence. An open stay there keeps its known start day, so that
+        // day stays counted; no end day is guessed.
+        if let Some(from) = from.as_ref().filter(|_| canada(Some(&country)))
+            && to.as_ref().is_none_or(|to| to < from)
         {
+            noted.push(format!(
+                "{at} (Canada, no usable end date: only its start day is used)"
+            ));
             out.push(Stay {
-                from,
-                to,
+                from: from.clone(),
+                to: from.clone(),
                 city,
                 country,
             });
+            continue;
         }
+        let why = match (from.clone(), to.clone()) {
+            (None, _) => "no full start date",
+            (_, None) => "no full end date",
+            _ if country.is_empty() => "no country",
+            (Some(from), Some(to)) if to < from => "ends before it starts",
+            (Some(from), Some(to)) => {
+                out.push(Stay {
+                    from,
+                    to,
+                    city,
+                    country,
+                });
+                continue;
+            }
+        };
+        unread.push(row(format!("{at} ({why})")));
     }
     out.sort_by(|a, b| a.from.cmp(&b.from));
-    Ok(out)
+    Ok(Nomads {
+        stays: out,
+        unread,
+        noted,
+    })
 }
 
 fn ndays(a: &str, b: &str) -> i64 {
@@ -209,17 +342,22 @@ pub fn trips_from_stays(stays: &[Stay]) -> Vec<Value> {
         left: String,
         returned: String,
         stays: Vec<(String, String, String)>,
+        gap_joined: bool,
     }
     let mut trips: Vec<T> = vec![];
     for s in stays.iter().filter(|s| !canada(Some(&s.country))) {
         if let Some(last) = trips.last_mut() {
             let gap = ndays(&last.returned, &s.from);
-            // A stay in Canada between splits them; with no record between, a gap of a day
-            // or less is travel between countries.
-            let in_canada = stays
-                .iter()
-                .any(|c| canada(Some(&c.country)) && c.from >= last.returned && c.to <= s.from);
-            if gap <= 1 && !in_canada {
+            // A stay in Canada between splits them; with no record between, a gap of up to
+            // 2 days is travel between countries (`answers` warns until the owner checks).
+            // A 2-day gap has a whole day in it: a Canada stay touching that day splits too.
+            let in_canada = stays.iter().any(|c| {
+                canada(Some(&c.country))
+                    && ((c.from >= last.returned && c.to <= s.from)
+                        || (gap > 1 && c.from < s.from && c.to > last.returned))
+            });
+            if gap <= 2 && !in_canada {
+                last.gap_joined |= gap == 2;
                 if s.to > last.returned {
                     last.returned = s.to.clone();
                 }
@@ -232,6 +370,7 @@ pub fn trips_from_stays(stays: &[Stay]) -> Vec<Value> {
             left: s.from.clone(),
             returned: s.to.clone(),
             stays: vec![(s.country.clone(), s.from.clone(), s.to.clone())],
+            gap_joined: false,
         });
     }
     trips
@@ -243,12 +382,17 @@ pub fn trips_from_stays(stays: &[Stay]) -> Vec<Value> {
                     names.push(c);
                 }
             }
-            json!({
+            let mut trip = json!({
                 "left": t.left,
                 "returned": t.returned,
                 "country": names.join(", "),
                 "stays": t.stays.iter().map(|(c, f, to)| json!({"country": c, "from": f, "to": to})).collect::<Vec<_>>(),
-            })
+            });
+            // `answers` names these trips: the gap was read as travel.
+            if t.gap_joined {
+                trip["gap_joined"] = Value::Bool(true);
+            }
+            trip
         })
         .collect()
 }
@@ -540,10 +684,31 @@ fn country(code: &str) -> String {
         .map_or(code.to_string(), |(_, n)| n.to_string())
 }
 
-/// A day the way the card prints it: "01 JUN / JUIN 21" (month in two languages, a
-/// 2-digit year). A 2-digit year after today's is read as the last century.
+/// An English month (or its first 3 letters) or a French one, as cards shorten it.
+fn card_month(m: &str) -> Option<u32> {
+    let m = m.to_uppercase().replace('É', "E").replace('Û', "U");
+    match m.as_str() {
+        "JANV" | "JANVIER" => Some(1),
+        "FEV" | "FEVR" | "FEVRIER" => Some(2),
+        "AVR" | "AVRIL" => Some(4),
+        "MAI" => Some(5),
+        "JUIN" => Some(6),
+        "JUIL" | "JUILLET" => Some(7),
+        "AOUT" => Some(8),
+        // "JUI" alone is June or July: no match, never a guess.
+        _ => [
+            "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+        ]
+        .iter()
+        .position(|e| m.starts_with(e))
+        .map(|i| i as u32 + 1),
+    }
+}
+
+/// A day the way the card prints it: "01 JUN / JUIN 21" (month in two languages or French
+/// only, a 2-digit year). A 2-digit year after today's is read as the last century.
 fn card_day(s: &str, today: &str) -> Option<String> {
-    let c = Regex::new(r"^(\d{1,2}) ([A-Za-z]{3})[A-Za-z]*(?: ?/ ?\p{L}+)? (\d{4}|\d{2})$")
+    let c = Regex::new(r"^(\d{1,2}) (\p{L}{3,})(?: ?/ ?\p{L}+)? (\d{4}|\d{2})$")
         .unwrap()
         .captures(s.trim())?;
     let mut year: i32 = c[3].parse().ok()?;
@@ -554,9 +719,7 @@ fn card_day(s: &str, today: &str) -> Option<String> {
             year -= 100;
         }
     }
-    NaiveDate::parse_from_str(&format!("{} {} {year}", &c[1], &c[2]), "%d %b %Y")
-        .ok()
-        .map(iso)
+    NaiveDate::from_ymd_opt(year, card_month(&c[2])?, c[1].parse().ok()?).map(iso)
 }
 
 /// The PR card: the back's TD1 zone (name, birth); the front's "PR since" and UCI, which
@@ -568,7 +731,7 @@ pub fn parse_pr_card(text: &str, today: &str) -> (Partial, Option<bool>) {
         out.insert("uci".into(), json!(c[1].replace([' ', '-'], "")));
     }
     let since = Regex::new(
-        r"(?i)(?:PR since|RP depuis|permanent resident since|date of landing)[^\d]{0,20}(\d{4}[-/ ]\d{2}[-/ ]\d{2}|\d{1,2} [A-Za-z]{3,9}(?: ?/ ?\p{L}{3,9})? (?:\d{4}|\d{2})\b|[A-Za-z]{3,9} \d{1,2},? \d{4})",
+        r"(?i)(?:PR since|RP depuis|permanent resident since|date of landing)[^\d]{0,20}(\d{4}[-/ ]\d{2}[-/ ]\d{2}|\d{1,2} \p{L}{3,9}(?: ?/ ?\p{L}{3,9})? (?:\d{4}|\d{2})\b|[A-Za-z]{3,9} \d{1,2},? \d{4})",
     )
     .unwrap();
     if let Some(c) = since.captures(text) {
