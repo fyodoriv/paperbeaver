@@ -24,6 +24,6 @@ developer tools. A private claude.ai page gave phone access, but only to one per
 ## Consequences
 
 - Progress does not sync by itself.
-- Each place needs its own office questions, each with an official page and a proof. A place whose sites
-  has no question for a main office says so, with the reason and an official link.
+- Each place needs its own office questions, each with an official page and a proof. Where a main office has no
+  question, the page says so, with the reason and an official link.
 - The website is deployed by `.github/workflows/ci.yml` after a green gate, only while the repo is public.

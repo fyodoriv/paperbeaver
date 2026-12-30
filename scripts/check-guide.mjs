@@ -31,7 +31,7 @@ const HOSTS = [
   "canada.ca", "gg.ca", "pm.gc.ca", "ourcommons.ca", "international.gc.ca", "elections.ca",
   "ontario.ca", "ola.org", "lgontario.ca", "toronto.ca", "manitobacourts.mb.ca",
   "alberta.ca", "assembly.ab.ca", "lieutenantgovernor.ab.ca", "www2.gov.bc.ca", "ltgov.bc.ca", "gov.mb.ca",
-  "manitobalg.ca", "gnb.ca", "gov.nl.ca", "govhouse.nl.ca", "assembly.nl.ca", "ntlegislativeassembly.ca",
+  "gnb.ca", "gov.nl.ca", "govhouse.nl.ca", "assembly.nl.ca",
   "premier.novascotia.ca", "lt.gov.ns.ca", "assembly.nu.ca", "assnat.qc.ca", "saskatchewan.ca", "ltgov.sk.ca",
   "legassembly.sk.ca", "commissionerofyukon.ca",
 ];

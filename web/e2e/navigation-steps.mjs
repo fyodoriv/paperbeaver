@@ -34,14 +34,15 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
   const hash = () => new URL(p.url()).hash.slice(1);
   const h1 = () => p.locator("h1").first().innerText();
   const settle = () => p.waitForTimeout(200);
-  const back = async () => {
-    await (pressBack ? pressBack() : p.evaluate(() => history.back()));
+  /** A slow phone handles Back after the press returns: gives the address up to 3 seconds to change. */
+  const moved = async (press) => {
+    const from = hash();
+    await press();
+    for (let i = 0; i < 30 && hash() === from; i++) await p.waitForTimeout(100);
     await settle();
   };
-  const forward = async () => {
-    await p.evaluate(() => history.forward());
-    await settle();
-  };
+  const back = () => moved(pressBack ?? (() => p.evaluate(() => history.back())));
+  const forward = () => moved(() => p.evaluate(() => history.forward()));
   /** An emulator is slow: gives the address up to 3 seconds to become the right one. */
   const reached = async (want) => {
     for (let i = 0; i < 30 && hash() !== want; i++) await p.waitForTimeout(100);
