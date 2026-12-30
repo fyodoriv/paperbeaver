@@ -124,8 +124,9 @@ row is open.
 - **`restore` does not turn a file back.** It takes back your answers, not what the files say.
   Each file keeps its newest reading. Only the `put`s of the restored draft answer rows. A row
   that a file gives and the restored list lacks is named. A row in the restored list that no file
-  gives now is named too: your next `collect` of that kind removes it. To keep it, add it back to
-  its file and collect that file again, or `put` the list. So collect again after a `restore`.
+  gives now is named too, by `restore` itself and then by `answers`: your next `collect` of that
+  kind removes it. To keep it, add it back to its file and collect that file again, or `put` the
+  list. So collect again after a `restore`.
   If the current draft has no record that can be read (it is damaged, or an older version wrote
   it), the record of the restored draft is used.
 - **File paths stay in the sealed draft.** Messages print the file name only.

@@ -999,6 +999,49 @@ fn days(entry: &Value) -> String {
     format!("{} to {}", day("from"), day("to"))
 }
 
+/// A `restore` can bring back a row that no file gives now. The next `collect` of that kind
+/// would remove it, so each view names it until then: (the answer, what to say).
+pub fn unfiled(a: &Answers) -> Vec<(&'static str, String)> {
+    let l = ledger(a);
+    let mut out = vec![];
+    for (answer, kind, _) in LISTS {
+        if !from_reader(a, answer, kind) || !has_records(&l, kind) {
+            continue;
+        }
+        let mut given: BTreeSet<String> = l
+            .read
+            .iter()
+            .filter(|f| f.kind == kind)
+            .flat_map(|f| f.rows.iter().map(|r| row_key(&r.entry)))
+            .collect();
+        // The older-version block names these rows.
+        let answered = l.put.get(answer);
+        given.extend(
+            l.older
+                .get(answer)
+                .into_iter()
+                .flatten()
+                .filter(|e| !answered.is_some_and(|s| s.contains(&older_key(e))))
+                .map(row_key),
+        );
+        let only: Vec<String> = list(a, answer)
+            .iter()
+            .filter(|e| !given.contains(&row_key(e)))
+            .map(|e| format!("{} is in your list and in no file read since", days(e)))
+            .collect();
+        if !only.is_empty() {
+            out.push((
+                answer,
+                format!(
+                    "{}; the next `collect {kind}` removes it: add the row back to its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} to keep it",
+                    only.join("; ")
+                ),
+            ));
+        }
+    }
+    out
+}
+
 /// Why each list is not ready: (the answer, what to say).
 pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
     let l = ledger(a);
@@ -1066,32 +1109,7 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
             .flatten()
             .filter(|e| !done(&older_key(e)))
             .collect();
-        // A `restore` can bring back a row that no file gives now. The next `collect` of
-        // this kind would remove it, so it is named until then. The older-version block
-        // below names its own rows.
-        if from_reader(a, answer, kind) && has_records(&l, kind) {
-            let mut named: BTreeSet<String> = older.iter().map(|e| row_key(e)).collect();
-            named.extend(
-                l.read
-                    .iter()
-                    .filter(|f| f.kind == kind)
-                    .flat_map(|f| f.rows.iter().map(|r| row_key(&r.entry))),
-            );
-            let only: Vec<String> = saved
-                .iter()
-                .filter(|e| !named.contains(&row_key(e)))
-                .map(|e| format!("{} is in your list and in no file read since", days(e)))
-                .collect();
-            if !only.is_empty() {
-                out.push((
-                    answer,
-                    format!(
-                        "{}; the next `collect {kind}` removes it: add the row back to its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} to keep it",
-                        only.join("; ")
-                    ),
-                ));
-            }
-        }
+        out.extend(unfiled(a).into_iter().filter(|u| u.0 == answer));
         if !older.is_empty() || (from_reader(a, answer, kind) && !has_records(&l, kind)) {
             let read: Vec<Value> = l
                 .read

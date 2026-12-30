@@ -2421,3 +2421,23 @@ fn a_job_that_restore_brought_back_is_named() {
         "{out}"
     );
 }
+
+#[test]
+fn restore_says_which_rows_only_the_list_has_and_what_keeps_them() {
+    let u = user("restore-says");
+    let v = read_twice(&u, &[CANADA, SHORT], &[CANADA]);
+    let (said, _) = run(&u, &["restore", &v]);
+    for words in [
+        "addresses: 2024-01-10 to 2024-02-10 is in your list and in no file read since",
+        "add the row back to its file and `collect leases` that same file",
+        "`put` addresses",
+    ] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
+    assert!(!said.contains("Sample Avenue"), "{said}");
+    // A restore that brings back no such row says nothing about rows.
+    let u = user("restore-says-nothing");
+    let v = read_twice(&u, &[CANADA], &[CANADA, OLD_HOME]);
+    let (said, _) = run(&u, &["restore", &v]);
+    assert!(!said.contains("in no file read since"), "{said}");
+}

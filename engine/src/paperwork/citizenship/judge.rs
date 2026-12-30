@@ -562,7 +562,11 @@ pub fn run_as(
                     at.display()
                 ),
             };
-            // The record stays, so say at once what the older trips miss.
+            // The record of the files stays, so say at once which rows only the list has,
+            // and what the older trips miss.
+            for (answer, msg) in c::unfiled(&old) {
+                write!(out, "\n{answer}: {msg}").unwrap();
+            }
             for f in judge_answers(&old, today) {
                 if f.id == "trips" && f.level == "FAIL" {
                     write!(out, "\ntrips: {}", f.msg).unwrap();
