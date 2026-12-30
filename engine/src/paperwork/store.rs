@@ -641,10 +641,20 @@ pub struct Presence {
     pub absent_days: i64,
     pub total: i64,
     pub needed: i64,
+    /// Enough days without the days two trips share: the only plain yes.
     pub met: bool,
+    /// Enough by the official count, but only with shared days: not certain.
+    pub needs_shared_day: bool,
     pub short_by: i64,
-    /// First day you could sign, with the trips entered so far.
+    /// First day you could sign, with the trips entered so far. Days two trips share count
+    /// as days away here, and nowhere else.
     pub earliest: Option<String>,
+    /// The same day by the official count, which counts shared days in Canada.
+    #[serde(skip)]
+    pub earliest_with_shared: Option<String>,
+    /// Days of `total` that are shared days.
+    #[serde(skip)]
+    pub shared_counted: i64,
 }
 
 /// Full days outside Canada on a trip: the day you leave and the day you
@@ -683,8 +693,34 @@ struct Counter {
     cap: i64,
 }
 
+/// Days on which one trip ends and another starts, in date order. The official rule counts
+/// them in Canada, which is true only if the person came home that day and left again.
+/// A trip that ends the day it starts keeps the person at home that night, so it shares none.
+pub fn shared_days(trips: &[Trip]) -> Vec<NaiveDate> {
+    let spans: Vec<(NaiveDate, NaiveDate)> = trips
+        .iter()
+        .filter_map(|t| Some((parse_day(&t.left)?, parse_day(&t.returned)?)))
+        .filter(|(left, returned)| left < returned)
+        .collect();
+    let mut days: Vec<NaiveDate> = spans
+        .iter()
+        .map(|&(_, back)| back)
+        .filter(|back| spans.iter().any(|(left, _)| left == back))
+        .collect();
+    days.sort();
+    days.dedup();
+    days
+}
+
 impl Counter {
-    fn new(p: &Process, ps: &ProcessState, pr: NaiveDate, lo: i64, hi: i64) -> Counter {
+    /// `shared_abroad` counts each day two trips share as a day away.
+    fn new(
+        p: &Process,
+        ps: &ProcessState,
+        pr: NaiveDate,
+        (lo, hi): (i64, i64),
+        shared_abroad: bool,
+    ) -> Counter {
         let n = (hi - lo + 1) as usize;
         let mut away = vec![false; n];
         let mut temp = vec![false; n];
@@ -692,6 +728,13 @@ impl Counter {
             if let (Some(a), Some(b)) = (parse_day(&t.left), parse_day(&t.returned)) {
                 for x in (dn(a) + 1).max(lo)..=(dn(b) - 1).min(hi) {
                     away[(x - lo) as usize] = true;
+                }
+            }
+        }
+        if shared_abroad {
+            for d in shared_days(&ps.trips) {
+                if (lo..=hi).contains(&dn(d)) {
+                    away[(dn(d) - lo) as usize] = true;
                 }
             }
         }
@@ -762,13 +805,20 @@ pub fn presence(
     let horizon = 366 * r.window_years as i64;
     let lo = dn(sign).min(dn(from)) - horizon - 2;
     let hi = dn(sign).max(dn(from) + horizon) + 2;
-    let at = Counter::new(p, ps, pr, lo, hi);
+    let at = Counter::new(p, ps, pr, (lo, hi), false);
+    // A sign day the tool works out must not depend on a day two trips share.
+    let careful = Counter::new(p, ps, pr, (lo, hi), true);
     let c = at.at(sign);
     // Earliest sign day from today (or the day after PR), with the trips entered so far.
-    let earliest = (0..=horizon)
-        .map(|n| from + chrono::Days::new(n as u64))
-        .find(|x| at.at(*x).total >= r.presence_days)
-        .map(iso);
+    let first = |counter: &Counter| {
+        (0..=horizon)
+            .map(|n| from + chrono::Days::new(n as u64))
+            .find(|x| counter.at(*x).total >= r.presence_days)
+            .map(iso)
+    };
+    let earliest = first(&careful);
+    let earliest_with_shared = first(&at);
+    let sure = careful.at(sign).total;
     Ok(Some(Presence {
         sign: iso(sign),
         window: Window {
@@ -781,9 +831,12 @@ pub fn presence(
         absent_days: c.absent,
         total: c.total,
         needed: r.presence_days,
-        met: c.total >= r.presence_days,
+        met: sure >= r.presence_days,
+        needs_shared_day: sure < r.presence_days && c.total >= r.presence_days,
         short_by: (r.presence_days - c.total).max(0),
         earliest,
+        earliest_with_shared,
+        shared_counted: c.total - sure,
     }))
 }
 
@@ -1001,6 +1054,9 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                             Some(x) if x.met => {
                                 format!("{} days · {} needed", count(x.total), count(x.needed))
                             }
+                            Some(x) if x.needs_shared_day => {
+                                "not certain: two trips share a day, and you have enough days only if you came home that day".into()
+                            }
                             Some(x) => format!("{} short", plural(x.short_by, "day")),
                         });
                     }
@@ -1137,6 +1193,11 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
     })
 }
 
+/// The yes or no on the days, with no date and no count (threat model T4).
+pub fn presence_answer(p: &Presence) -> Value {
+    json!({"met": p.met, "needed": p.needed, "needs_shared_day": p.needs_shared_day})
+}
+
 /// What an agent or a pipe may see: statuses, counts and the public checklist
 /// text. No dates, notes, places, file names or field values (threat model T4).
 pub fn agent_view(v: &View) -> Value {
@@ -1164,7 +1225,7 @@ pub fn agent_view(v: &View) -> Value {
         })).collect::<Vec<_>>(),
         // Whether you have enough days, never how many: with today's date, a
         // count gives away the PR date (threat model T4).
-        "presence": v.presence.as_ref().map(|p| json!({"met": p.met, "needed": p.needed})),
+        "presence": v.presence.as_ref().map(presence_answer),
         "trips": v.trips.len(),
         "fields_set": v.fields.keys().collect::<Vec<_>>(),
         "facts_checked": v.facts_checked,
