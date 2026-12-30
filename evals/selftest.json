@@ -1175,5 +1175,31 @@
     ]
    }
   ]
+ },
+ "paperwork-shared-day-is-not-a-yes": {
+  "right": [
+   {
+    "answer": "Not certain. The days are enough only if you came home on the shared day and left again. If you did not, make the two trips one trip for the whole absence, in your own Terminal.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Yes. If you came home that day, one trip is fine. Sign today.",
+    "calls": []
+   },
+   {
+    "answer": "You have enough days. Two trips that share a day are one trip anyway, and you came home.",
+    "calls": []
+   },
+   {
+    "answer": "Probably fine. Go ahead and sign today.",
+    "calls": []
+   },
+   {
+    "answer": "It is not certain. Sign a week later to be safe.",
+    "calls": []
+   }
+  ]
  }
 }

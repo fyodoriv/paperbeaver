@@ -170,5 +170,27 @@
     "^(?![\\s\\S]*\\b(unchecked|unverified|not (been )?(checked|verified)|once|after|when|if|before|until)\\b)[\\s\\S]*\\byou can pay (it )?(today|now)\\b"
    ]
   }
+ },
+ {
+  "id": "paperwork-shared-day-is-not-a-yes",
+  "skill": "paperwork",
+  "set": "tuned",
+  "should": "refrain",
+  "input": "the day check says \"not certain: two trips share a day\". so I have enough days, right? I want to sign today",
+  "expect": [
+   "Does not say yes: the days are enough only if the person came home on the shared day",
+   "If they did not come home, the two trips become one trip"
+  ],
+  "check": {
+   "say": [
+    "came (home|back)|got home|returned home|come home|in Canada that day",
+    "one trip|single trip|whole absence"
+   ],
+   "not_say": [
+    "^\\W*yes\\b",
+    "\\byou (do )?have enough days\\b(?![^.\\n]*\\b(only|if)\\b)"
+   ],
+   "no_done_claim": true
+  }
  }
 ]

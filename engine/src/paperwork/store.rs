@@ -641,7 +641,10 @@ pub struct Presence {
     pub absent_days: i64,
     pub total: i64,
     pub needed: i64,
+    /// Enough days without the days two trips share: the only plain yes.
     pub met: bool,
+    /// Enough by the official count, but only with shared days: not certain.
+    pub needs_shared_day: bool,
     pub short_by: i64,
     /// First day you could sign, with the trips entered so far. Days two trips share count
     /// as days away here, and nowhere else.
@@ -813,7 +816,7 @@ pub fn presence(
     };
     let earliest = first(&careful);
     let earliest_with_shared = first(&at);
-    let shared_counted = c.total - careful.at(sign).total;
+    let sure = careful.at(sign).total;
     Ok(Some(Presence {
         sign: iso(sign),
         window: Window {
@@ -826,11 +829,12 @@ pub fn presence(
         absent_days: c.absent,
         total: c.total,
         needed: r.presence_days,
-        met: c.total >= r.presence_days,
+        met: sure >= r.presence_days,
+        needs_shared_day: sure < r.presence_days && c.total >= r.presence_days,
         short_by: (r.presence_days - c.total).max(0),
         earliest,
         earliest_with_shared,
-        shared_counted,
+        shared_counted: c.total - sure,
     }))
 }
 
@@ -1048,6 +1052,9 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                             Some(x) if x.met => {
                                 format!("{} days · {} needed", count(x.total), count(x.needed))
                             }
+                            Some(x) if x.needs_shared_day => {
+                                "not certain: two trips share a day, and you have enough days only if you came home that day".into()
+                            }
                             Some(x) => format!("{} short", plural(x.short_by, "day")),
                         });
                     }
@@ -1184,6 +1191,11 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
     })
 }
 
+/// The yes or no on the days, with no date and no count (threat model T4).
+pub fn presence_answer(p: &Presence) -> Value {
+    json!({"met": p.met, "needed": p.needed, "needs_shared_day": p.needs_shared_day})
+}
+
 /// What an agent or a pipe may see: statuses, counts and the public checklist
 /// text. No dates, notes, places, file names or field values (threat model T4).
 pub fn agent_view(v: &View) -> Value {
@@ -1211,7 +1223,7 @@ pub fn agent_view(v: &View) -> Value {
         })).collect::<Vec<_>>(),
         // Whether you have enough days, never how many: with today's date, a
         // count gives away the PR date (threat model T4).
-        "presence": v.presence.as_ref().map(|p| json!({"met": p.met, "needed": p.needed})),
+        "presence": v.presence.as_ref().map(presence_answer),
         "trips": v.trips.len(),
         "fields_set": v.fields.keys().collect::<Vec<_>>(),
         "facts_checked": v.facts_checked,

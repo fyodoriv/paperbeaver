@@ -51,7 +51,10 @@ bin/paperbeaver presence citizenship --reveal
 ```
 
 It shows your days (1,095 needed in the 5 years before you sign) and the earliest sign day.
-Exit 0 means enough. `--sign` asks for another sign day. Without `--reveal` you get yes or no.
+Exit 0 means enough. `--sign` asks for another sign day. Without `--reveal` you get yes, no, or
+"not certain": the days are enough only if you came home on a day that two trips share. If you did
+not, `untrip` both and add one `trip` for the whole absence. `--json` then has `"met": false` and
+`"needs_shared_day": true`.
 
 ## 3. Work through the steps
 

@@ -358,7 +358,8 @@ pub fn presence(
     Some(Presence {
         total: p.total,
         needed: p.needed,
-        met: p.met,
+        // The judge goes by the official count: shared days warn and do not block.
+        met: p.total >= p.needed,
         short_by: p.short_by,
         earliest: p.earliest,
         earliest_with_shared: p.earliest_with_shared,

@@ -520,16 +520,18 @@ pub fn run_as(
             if !reveal {
                 let text = if r.met {
                     format!("presence: enough days ({} needed)", r.needed)
+                } else if r.needs_shared_day {
+                    format!(
+                        "presence: not certain ({} needed): two trips share a day, and you have enough days only if you came home that day and left again. If you did not, make the two trips one trip for the whole absence (`untrip` both, then `trip`, in a terminal)",
+                        r.needed
+                    )
                 } else {
                     format!(
                         "presence: not enough days yet ({} needed); the count and the earliest sign day show with --reveal in a terminal",
                         r.needed
                     )
                 };
-                return Ok((
-                    out(&f, json!({"met": r.met, "needed": r.needed}), text),
-                    code,
-                ));
+                return Ok((out(&f, store::presence_answer(&r), text), code));
             }
             let text = [
                 format!(
@@ -547,6 +549,8 @@ pub fn run_as(
                     r.needed,
                     if r.met {
                         "enough".to_string()
+                    } else if r.needs_shared_day {
+                        "not certain: enough only with shared days".to_string()
                     } else {
                         format!("{} short", r.short_by)
                     }
