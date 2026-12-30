@@ -109,17 +109,21 @@ const LEGISLATURES: Record<Place, [label: string, href: string]> = {
   yukon: ["Yukon Legislative Assembly", "https://yukonassembly.ca/"],
 };
 /**
- * Where a person looks up an opposition leader that no question covers. The legislature sites of
- * those provinces name none on their home pages; this list names one for every province.
+ * Where a person looks up an office that no question covers and a legislature's home page is not
+ * enough. This list names a premier and an opposition leader for every province.
  */
-const OPPOSITIONS: [label: string, href: string] = [
+const HOLDERS: [label: string, href: string] = [
   "Saskatchewan Legislative Library’s list",
   "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
 ];
 /** The federal list of Lieutenant Governors and territorial Commissioners. */
 export const CROWN: [label: string, href: string] = ["Governor General’s list", "https://www.gg.ca/en/node/94"];
-/** Why an office has no checked question, as found on 2026-12-29. */
+/** The only page that named these premiers by their title refuses the hosted check. */
+const UNREAD_PREMIERS: Place[] = ["prince-edward-island", "yukon"];
+/** Why an office has no checked question. */
 const WHY: Partial<Record<`${Place}.${Office}`, string>> = {
+  "prince-edward-island.premier": "Our check could not read an official page that names them as Premier.",
+  "yukon.premier": "Our check could not read an official page that names them as Premier.",
   "british-columbia.opposition": "Only one official page we could read names who holds it.",
   "prince-edward-island.opposition": "Only one official page we could read names who holds it.",
   "manitoba.opposition": "The official pages we read did not agree on who holds it.",
@@ -146,7 +150,8 @@ export function gaps(place: Place, questions: Question[] = QUESTIONS): Gap[] {
     .filter((office) => !(office === "opposition" && NO_PARTIES.includes(at)))
     .filter((office) => !questions.some((q) => q.place === at && OFFICES[office].some((x) => q.id.startsWith(x))))
     .map((office) => {
-      const [label, href] = { premier: LEGISLATURES[at], crown: CROWN, opposition: OPPOSITIONS }[office];
+      const premier = UNREAD_PREMIERS.includes(at) ? HOLDERS : LEGISLATURES[at];
+      const [label, href] = { premier, crown: CROWN, opposition: HOLDERS }[office];
       const why = WHY[`${at}.${office}`] ?? "This app has no checked question for it yet.";
       return { office, name: names[office], why, label, href };
     });

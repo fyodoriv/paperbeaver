@@ -46,6 +46,11 @@ its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29:
 | Opposition leader of Manitoba | The official pages we read did not agree. On 2026-12-30 the legislature's member list and the Saskatchewan library's list gave different parties. |
 | Opposition leader of New Brunswick | We could not confirm the holder. One official list looks out of date. |
 | Commissioner of Nunavut | We could not confirm the holder. The federal list may still show a former one. |
+| Premier of Prince Edward Island and of Yukon | Our check could not read an official page that names the holder as Premier. `canadaspremiers.ca` does, but answered the hosted check with 403. |
+
+To bring a Premier question back, find an official page that names the person as Premier and that the
+hosted `ci` check can read. A page that answers on your own machine can still refuse `ci`. A dated news
+release does not count: it never changes when the Premier does.
 
 ## Report problems and ideas
 

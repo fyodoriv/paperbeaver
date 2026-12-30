@@ -44,8 +44,6 @@ const HOSTS = [
   "premier.novascotia.ca", "lt.gov.ns.ca", "assembly.nu.ca", "assnat.qc.ca", "saskatchewan.ca",
   "legassembly.sk.ca", "commissionerofyukon.ca",
   "lieutenantgovernor.ab.ca", "manitobalg.ca", "ltgov.sk.ca", "commissioner.gov.nt.ca",
-  // The premiers' own council: it names every premier, also where a province's sites refuse scripts.
-  "canadaspremiers.ca",
 ];
 /**
  * The Governor General's list can be months late, and a page that nobody updated still passes.

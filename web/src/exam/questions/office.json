@@ -390,17 +390,6 @@
     "checked": "2026-12-30"
   },
   {
-    "id": "premier-prince-edward-island",
-    "place": "prince-edward-island",
-    "q": "Who is the Premier of Prince Edward Island?",
-    "answers": ["Rob Lantz", "Dennis King", "Wade MacLauchlan", "Robert Ghiz"],
-    "why": "The Premier heads the government of Prince Edward Island.",
-    "level": 1,
-    "source": "https://canadaspremiers.ca/about/",
-    "proof": ["Rob Lantz Premier of Prince Edward Island"],
-    "checked": "2026-12-30"
-  },
-  {
     "id": "lieutenant-governor-prince-edward-island",
     "place": "prince-edward-island",
     "q": "Who is the Lieutenant Governor of Prince Edward Island?",
@@ -410,17 +399,6 @@
     "source": "https://www.gg.ca/en/node/94",
     "proof": ["Dr. Wassim Salamoun, O.P.E.I. Lieutenant Governor of Prince Edward Island"],
     "checked": "2026-12-29"
-  },
-  {
-    "id": "premier-yukon",
-    "place": "yukon",
-    "q": "Who is the Premier of Yukon?",
-    "answers": ["Currie Dixon", "Ranj Pillai", "Sandy Silver", "Darrell Pasloski"],
-    "why": "The Premier heads the government of Yukon.",
-    "level": 1,
-    "source": "https://canadaspremiers.ca/about/",
-    "proof": ["Currie Dixon Premier of Yukon"],
-    "checked": "2026-12-30"
   },
   {
     "id": "commissioner-yukon",

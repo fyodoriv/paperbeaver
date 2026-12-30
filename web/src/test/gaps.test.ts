@@ -12,3 +12,18 @@ test("an opposition leader is looked up on a page that names them", () => {
     expect(gap?.label, place).toBe("Saskatchewan Legislative Library’s list");
   }
 });
+
+// The only page that named these two as Premier refuses the hosted check, so no question asks.
+test("Prince Edward Island and Yukon say the Premier is not covered, with a page that names them", () => {
+  for (const place of ["prince-edward-island", "yukon"] as Place[])
+    expect(
+      gaps(place).find((g) => g.office === "premier"),
+      place,
+    ).toEqual({
+      office: "premier",
+      name: "Premier",
+      why: "Our check could not read an official page that names them as Premier.",
+      label: "Saskatchewan Legislative Library’s list",
+      href: "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
+    });
+});

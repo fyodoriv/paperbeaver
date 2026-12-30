@@ -56,8 +56,11 @@ it names no current office holder.
   website.
 - Most other office questions have one page. The check proves that this page still says it, not that
   the page is right. The learner sees the page and the check date, with no other warning.
-- Where no question covers an opposition leader, the page links to the Saskatchewan Legislative
-  Library's list, which names one for every province with parties.
+- Prince Edward Island and Yukon have no Premier question. The one page we found that names each as
+  Premier, `canadaspremiers.ca`, answered the hosted check with 403. The province and territory pages
+  we tried answered with a bot check or 403, and we do not go around that.
+- Where no question covers an opposition leader, or one of those two premiers, the page links to the
+  Saskatchewan Legislative Library's list, which names them.
 
 ## Consequences
 
