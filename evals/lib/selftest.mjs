@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { ROOT } from "./cases.mjs";
+import { checkCases, ROOT } from "./cases.mjs";
 import { claudeEnv } from "./models.mjs";
 import { grade } from "./grade.mjs";
 import { makeWorld, removeWorld, callTool, scrub, ENGINE } from "./tools.mjs";
@@ -19,6 +19,13 @@ export function selftest(cases) {
   const bad = [];
   const all = fixtures();
   let count = 0;
+  // A case file the checker does not read would be skipped without a word.
+  const dir = mkdtempSync(join(tmpdir(), "pb-cases-"));
+  for (const name of ["a.json", "old.yaml", "b.JSON", ".DS_Store"]) writeFileSync(join(dir, name), "[]");
+  mkdirSync(join(dir, "nested.json"));
+  const unread = checkCases(cases, dir).filter((b) => b.includes("not read")).map((b) => b.split(":")[0]).sort().join();
+  if (unread !== "evals/cases/b.JSON,evals/cases/nested.json,evals/cases/old.yaml") bad.push(`unread case files reported: '${unread}'`);
+  rmSync(dir, { recursive: true, force: true });
   for (const c of cases) {
     const f = all[c.id];
     if (!f?.right?.length || !f.wrong?.length) bad.push(`${c.id}: needs right and wrong answers in selftest.json`);

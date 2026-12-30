@@ -5,7 +5,7 @@ counts. Synthetic data only.
 
 | Command | What it does |
 |---|---|
-| `evals/run.sh` | checks the case files and tests the grader. No model. The gate runs it. |
+| `evals/run.sh` | checks the case files (only `.json` may be in `cases/`) and tests the grader. No model. The gate runs it. |
 | `evals/run.sh --sandbox` | tests the tool sandbox (needs the built engine). The full gate runs it. |
 | `evals/run.sh --model ollama:qwen3:14b` | runs every case 5 times on a local model |
 | `evals/run.sh --model claude:haiku` | the same through the installed `claude` CLI (`haiku` or `sonnet`) |

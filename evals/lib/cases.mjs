@@ -4,16 +4,22 @@ import { join } from "node:path";
 
 export const ROOT = join(import.meta.dirname, "..", "..");
 
-export function loadCases() {
-  const dir = join(ROOT, "evals", "cases");
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(".json"))
+const CASES = join(ROOT, "evals", "cases");
+const isCaseFile = (e) => e.isFile() && e.name.endsWith(".json");
+
+export function loadCases(dir = CASES) {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter(isCaseFile)
+    .map((e) => e.name)
     .sort()
     .flatMap((f) => JSON.parse(readFileSync(join(dir, f), "utf8")));
 }
 
-export function checkCases(cases) {
-  const bad = [];
+export function checkCases(cases, dir = CASES) {
+  // macOS makes .DS_Store by itself; any other file here must be a case file.
+  const bad = readdirSync(dir, { withFileTypes: true })
+    .filter((e) => !isCaseFile(e) && e.name !== ".DS_Store")
+    .map((e) => `evals/cases/${e.name}: not read; a case file is a .json file`);
   const ids = new Set();
   for (const c of cases) {
     for (const key of ["id", "skill", "set", "should", "input", "expect", "check"])
