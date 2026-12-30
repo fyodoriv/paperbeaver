@@ -400,7 +400,7 @@ pub fn run_as(
                     if v.is_some() { " (old draft kept)" } else { "" }
                 );
                 if keys.iter().any(|k| k == "trips") {
-                    for w in answered_warnings(&next) {
+                    for w in answered_warnings(&next, today) {
                         write!(said, "\nwarning: {w}").unwrap();
                     }
                 }
@@ -528,6 +528,7 @@ pub fn run_as(
             let file = write_file()?;
             let name = arg.filter(|n| list_versions(&file).iter().any(|v| v == n)).ok_or("usage: restore <name from versions>")?;
             let mut old = read_answers(&versions_dir(&file).join(name))?;
+            let had_draft = file.exists();
             let damaged = match read_answers(&file) {
                 Ok(current) => {
                     keep_record(&current, &mut old, today);
@@ -542,7 +543,8 @@ pub fn run_as(
             };
             write_answers(&file, &old)?;
             out = match damaged {
-                None => format!("restored {name} (the draft before it is kept too)"),
+                None if had_draft => format!("restored {name} (the draft before it is kept too)"),
+                None => format!("restored {name}"),
                 Some(at) => format!(
                     "restored {name}\nthe draft before it is damaged and its travel record could not be read; it is kept as {}. `collect nomads` with the whole file again",
                     at.display()
@@ -1018,7 +1020,7 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
         // A row a `put` answered stays answered; `answered_warnings` says if trips cover it.
         if let Some(v) = answered.iter_mut().find(|v| answered_id(v) == u.id) {
             // An older version kept the id alone: the row is read again, so keep it whole.
-            if v.is_string() {
+            if v.is_string() || text(v, "note") == OLDER_ROW {
                 *v = json!(u);
             }
             continue;
@@ -1088,10 +1090,10 @@ fn union(mut a: Vec<Value>, b: Vec<Value>) -> Vec<Value> {
 fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
     let settled = entries(restored, "_settled");
     let mut shown = shown_stays(current, today);
+    // A reopened stay counts as read today: an old day would make a finished stay a plan
+    // again, which a later shorter row may remove.
     for mut s in entries(current, "_settled") {
-        if s.get("seen").is_none() {
-            s["seen"] = today.into();
-        }
+        s["seen"] = today.into();
         shown.push(s);
     }
     shown.retain(|s| !settled.iter().any(|v| same_days(v, s)));
