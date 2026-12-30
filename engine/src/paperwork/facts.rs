@@ -973,7 +973,7 @@ pub fn citizenship() -> Process {
                         None,
                         None,
                         "Get ready for the ceremony",
-                        "Your invitation lists what to bring, and it decides: get it ready before the day, in person or by video. IRCC collects your PR card at the ceremony. Lost or stolen card? Tell IRCC before the day. A 2014 staff guide says a forgotten card can mean another ceremony, or no certificate until IRCC has it. Keep your Confirmation of PR. Older official pages also asked for 2 pieces of ID, an expired card, and scissors for a video ceremony. Those pages are gone, so follow your invitation.",
+                        "Your invitation lists what to bring, and it decides: get it ready before the day, in person or by video. IRCC collects your PR card at the ceremony. Lost or stolen card? Tell IRCC before the day. A 2014 staff guide says a forgotten card can mean another ceremony, or no certificate until IRCC has it. Keep your Confirmation of PR. Older official pages also said to bring 2 pieces of ID, to bring your PR card even if it has expired, and to have scissors for a video ceremony. Those pages are gone and we could not confirm this, so follow your invitation.",
                         &[
                             BRING_LISTED,
                             PR_CARD_GONE,
@@ -1000,7 +1000,7 @@ pub fn citizenship() -> Process {
                         None,
                         None,
                         "Check your certificate, then apply for a passport",
-                        "Before you leave the ceremony, check the front and back of your citizenship certificate, and tell staff about any error. IRCC fixes its own mistake free within 90 days. Do not laminate the certificate. It is not a travel document, so get a Canadian passport before you travel. You can use the certificate to apply.",
+                        "Check the front and back of your citizenship certificate as soon as you get it. At an in-person ceremony, do it before you leave and tell staff about any error. If IRCC made a mistake, ask for a free replacement within 90 days of getting the certificate. Do not laminate the certificate. It is not a travel document, so get a Canadian passport before you travel. You can use the certificate to apply.",
                         &[
                             BEFORE_LEAVING,
                             CHECK_CERT,
