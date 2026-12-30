@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The privacy promise, in a real browser on the built page, served like the website:
 // what a learner does is only in localStorage, the page cannot send it, and Delete removes it.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -28,6 +29,39 @@ const site = await serve((req, res) => {
 const other = await serve((_, res) => res.writeHead(200, { "access-control-allow-origin": "*" }).end("ok"));
 
 const b = await browser();
+
+// The seal: the policy is exactly this, for the page's own one script and one style.
+const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+const inside = (tag) => [...html.matchAll(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "g"))].map((m) => m[1]);
+const hash = (tag) => `'sha256-${createHash("sha256").update(inside(tag)[0]).digest("base64")}'`;
+check(inside("script").length === 1 && inside("style").length === 1, "the page needs one script and one style");
+const policy = [
+  "default-src 'none'",
+  `script-src ${hash("script")}`,
+  `style-src ${hash("style")}`,
+  "img-src 'self'",
+  "manifest-src 'self'",
+  "connect-src https://eu.i.posthog.com/i/v0/e/",
+  "form-action 'none'",
+  "base-uri 'none'",
+].join("; ");
+const written = [...html.matchAll(/http-equiv="Content-Security-Policy" content="([^"]*)"/g)].map((m) => m[1]);
+check(written.length === 1 && written[0] === policy, `the policy is not the expected one: ${written}`);
+// One more byte in the script and the browser refuses to run it. The unchanged page is the control.
+const script = inside("script")[0];
+for (const [body, runs] of [
+  [html, true],
+  [html.replace(script, () => `${script} `), false],
+]) {
+  const copy = await serve((_, res) => res.writeHead(200, { "content-type": "text/html" }).end(body));
+  const page = await b.newPage();
+  await page.goto(copy.url);
+  await page.waitForTimeout(500);
+  const ran = !(await page.locator("#root").innerText()).startsWith("Loading");
+  check(ran === runs, runs ? "the built page does not start" : "a changed script still runs");
+  await page.close();
+  copy.close();
+}
 const ctx = await b.newContext();
 const p = await ctx.newPage();
 p.setDefaultTimeout(8000);
