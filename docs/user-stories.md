@@ -26,6 +26,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | moving around: every view by tap, Back, Forward, reload, direct link, wrong link, new tab and keyboard | `tests/e2e/us-02-navigation.sh` |
 | Windows and Android: the same steps in Edge, Chrome and Firefox, and with the Back button of an Android phone | `.github/workflows/devices.yml` |
 | an open mock test: no other round replaces it, and it counts once with two tabs | `web/src/test/app.test.tsx`: "an open mock test", "a test finished in another tab", "a test that another tab already closed", "a mock test whose time ran out" |
+| a reload keeps the score review; a mock test is dropped only after a second question; another round asks first when the open practice round has answers | `tests/e2e/us-02-navigation.sh` |
 | mock test: 20 questions, 45 minutes, 15 to pass, no hints until the end | `web/src/test/app.test.tsx`: "a full mock test" |
 | mock test: the timer ends the test on the last question | `web/src/test/app.test.tsx`: "the timer warns" |
 | spaced review: a right answer comes back later, a miss comes back tomorrow | `web/src/test/core.test.ts`: "a right answer comes back later" |
@@ -34,7 +35,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | 30-day window: the start day counts, and a day outside is refused | `web/src/test/core.test.ts`: "the window is 30 days"; `app.test.tsx`: "the dates" |
 | test-day list: the ticks stay after a reload | `web/src/test/app.test.tsx`: "test-day ticks" |
 | another device: a saved progress file is added, and a wrong file changes nothing | `web/src/test/app.test.tsx`: "a progress file" |
-| my place: office questions for Ontario and Toronto are only for people there | `web/src/test/app.test.tsx`: "the place decides"; `core.test.ts`: "local office holders" |
+| my place: office questions are only for people there; each uncovered office is named with a link, and "ready" says so | `web/src/test/app.test.tsx`: "the place decides", "13 places", "no place chosen", "ready is never claimed"; `core.test.ts`: "local office holders", "missing-office line" |
 | listen: one address adds the official audio book to a podcast app, and every file is on canada.ca | `web/src/test/app.test.tsx`: "the audio book"; `node scripts/make-feed.mjs --check --live` |
 | private: progress is only in local storage, is never sent, and Delete removes it; the anonymous counts hold nothing else and stop on "no" | `tests/e2e/us-02-private.sh`; `web/src/test/app.test.tsx`: "delete my data" |
 | error: storage is blocked, and the app says that it does not save | `web/src/test/app.test.tsx`: "blocked storage" |
@@ -76,3 +77,4 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | happy: quotes, processes, web copy and action list agree | `tests/e2e/us-04-facts.sh` |
 | error: a made-up quote, a wrong or old office holder, or a chapter with no question is reported | `tests/e2e/us-04-bad-quote.sh` |
 | error: with no network nothing passes, and a process with no source fails | `tests/e2e/us-04-fail-closed.sh` |
+| error: an old question on a refused page is a warning; a new or changed one, more than 20, no network, a dead page or a missing quote fails | `tests/e2e/us-04-unreachable.sh` |

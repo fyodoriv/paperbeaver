@@ -41,6 +41,11 @@ pub const OWNER_ONLY_REASON: &str =
 /// Entry point: stdout text and exit code. Prompts go to stderr and answers
 /// come from stdin.
 pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String, i32), String> {
+    at_terminal(|owner| run_as(args, user_dir, today, owner))
+}
+
+/// Runs `f` with this process's own terminal as the owner's.
+pub fn at_terminal<T>(f: impl FnOnce(&mut Owner) -> T) -> T {
     let terminal = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
     let mut ask = |q: &str| -> Option<String> {
         eprint!("{q}: ");
@@ -51,15 +56,10 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
             Ok(_) => Some(line.trim_end_matches(['\n', '\r']).to_string()),
         }
     };
-    run_as(
-        args,
-        user_dir,
-        today,
-        &mut Owner {
-            terminal,
-            ask: &mut ask,
-        },
-    )
+    f(&mut Owner {
+        terminal,
+        ask: &mut ask,
+    })
 }
 
 #[derive(Default)]
@@ -170,13 +170,22 @@ pub fn run_as(
         }
         "sources" => {
             let mut all = vec![];
+            let fetch = store::page_fetcher();
             for p in facts::processes() {
-                for c in store::check_sources(&p, f.live, today, &store::fetch_page) {
+                for c in store::check_sources(&p, f.live, today, &fetch) {
                     all.push((p.id, c));
                 }
             }
-            // Offline it only reports; live, a page that no longer says what we cite fails.
-            let bad = all.iter().any(|(_, c)| c.status == "changed");
+            // Offline it only reports (0). Live: 1 when a page no longer says what we
+            // cite, else 3 when a page could not be read, so not everything was checked.
+            let has = |status| all.iter().any(|(_, c)| c.status == status);
+            let code = if has("changed") {
+                1
+            } else if has("unreachable") {
+                3
+            } else {
+                0
+            };
             let rows: Vec<Value> = all
                 .iter()
                 .map(|(pid, c)| {
@@ -201,10 +210,7 @@ pub fn run_as(
             } else {
                 "facts: run with --live to re-read every official page".into()
             });
-            return Ok((
-                out(&f, Value::Array(rows), lines.join("\n")),
-                if bad { 1 } else { 0 },
-            ));
+            return Ok((out(&f, Value::Array(rows), lines.join("\n")), code));
         }
         "doctor" => {
             let found = store::doctor(user_dir);

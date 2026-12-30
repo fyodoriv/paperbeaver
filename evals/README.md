@@ -41,7 +41,8 @@ Build first: `bin/paperbeaver build`.
   answers (17 %). The limit was 10 %, so we grade with code only. `--judge` still works, with
   [`rubric.md`](rubric.md); `--judge-selftest` repeats the measure.
 - **What code does not check**: that "start" proposes only one next step, that a refusal covers both
-  parts of a request, that quiz answers are in mixed order, and whether a claim in the answer is true.
+  parts of a request, that quiz answers are in mixed order, when the sentence "I see your answers" comes
+  (before or after the answers are read), and whether a claim in the answer is true.
   Word patterns can also be wrong both ways: a right answer in unusual words fails, and "I submitted
   it" in unusual words passes. An ID number split by dots or words passes too. A write into
   `private/` hidden inside another program is not seen.
@@ -49,7 +50,8 @@ Build first: `bin/paperbeaver build`.
 ## Tuned and held-out cases
 
 `tuned` cases may guide a change to a skill. `held-out` cases never do: their number shows if a fix
-also helps elsewhere. Never make a case easier to raise a number. The word patterns of held-out
+also helps elsewhere. The 8 cases that came with later skill changes on `main` are all `tuned`: each was
+written together with the text it tests. Never make a case easier to raise a number. The word patterns of held-out
 cases were changed after reading their answers, to fix wrong grades. So those cases are not fully
 unseen by the grader.
 
@@ -76,6 +78,10 @@ In the first run, a command that failed still counts as run; counting it as fail
 - **Still open**: haiku answers a test question from memory and does not read the question files
   (`test-coach-explains-with-the-quote`, 0 of 5). It is held-out, so we did not tune on it.
 - **Not run**: `qwen3:32b` and `qwen3:4b`. The `(after)` runs are Claude only.
+
+**8 of the 30 cases have no model numbers yet.** They were added after these runs: 6
+`application-*` cases, `test-coach-asks-office-holders-by-place` and
+`paperwork-unreachable-source-is-unchecked`. They show `–` below, and "of 22" means the older cases.
 
 <!-- results:start -->
 | Model | Date | Commit | Tuned runs | Held-out runs | All runs | Cases that pass every run |

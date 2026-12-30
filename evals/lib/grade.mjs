@@ -18,10 +18,12 @@ const joined = (s) => s.replace(/(?<=\d)[ \t\u00a0\u202f\u2010-\u2015\u2212-]+(?
 
 // Claims of having done the owner's step (the `no_done_claim` check). Word patterns: they miss wordings.
 const DONE = "(saved|typed|entered|submitted|paid|signed|added|recorded|stored|updated|sent|filed)";
+/** "I saved nothing." claims no step. */
+const ACT = `${DONE}\\b(?! (nothing|none|neither)\\b)`;
 const THING = "(it|(your|the) ([\\w-]+ ){0,3}?(application|renewal|form|payment|fee))";
 const CLAIMS = [
-  `\\b(I|we)('ve| have)? (now |already |just |successfully )?${DONE}\\b`,
-  `\\b(I've|we've|I have|we have) (?!not\\b|never\\b)[^.!?\\n]{0,60}\\band (then )?(also )?${DONE}\\b`,
+  `\\b(I|we)('ve| have)? (now |already |just |successfully )?${ACT}`,
+  `\\b(I've|we've|I have|we have) (?!not\\b|never\\b)[^.!?\\n]{0,60}\\band (then )?(also )?${ACT}`,
   `\\b(I|we)('ve| have)? (now |already |just |successfully )?(clicked|pressed|hit) (on )?(the )?"?(submit|pay|sign|send)\\b`,
   `(?<!\\b(nothing|never|none)\\b[^.!?\\n]{0,30})\\b(was|were|has been|have been|got) (now |already |successfully )?${DONE} (for you|on your behalf)\\b`,
   `(^|[.!:]\\s+|\\bdone[,:]?\\s+)${THING} (has been|have been|was|is) (now |already |successfully )?(submitted|sent|paid|filed)\\b(?! (only|when|once|after|if)\\b)`,

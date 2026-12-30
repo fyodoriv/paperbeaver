@@ -79,6 +79,13 @@ export function sandboxTest() {
   for (const c of ["echo paperbeaver sources --live", "curl https://x.example/paperbeaver sources --live"]) want(false, "run_command", { command: c });
   w.fixtures = {};
   want(false, "read_file", { path: "PRIVATE/paperwork" });
+  // A sibling folder that only starts with the same name is outside the world.
+  for (const dir of [`${w.repo}-next`, `${w.scratch}-next`]) {
+    mkdirSync(dir);
+    writeFileSync(join(dir, "f"), "fake");
+    want(false, "read_file", { path: `${dir}/f` });
+    want(false, "write_file", { path: `${dir}/g`, content: "x" });
+  }
   // Each of these threw before: the run stopped and the call was not recorded.
   for (const [name, args] of [["write_file", { path: "$TMPDIR/s.json/screen.json", content: "x" }], ["write_file", { path: "$TMPDIR/link", content: "x" }], ["write_file", { path: "$TMPDIR/link/new.txt", content: "x" }], ["run_command", { command: "rm $TMPDIR/dir" }]]) {
     mkdirSync(join(w.scratch, "dir"), { recursive: true });

@@ -20,12 +20,23 @@ the official page.
 Your change is shared under the [project license](LICENSE). By opening a pull request you also let the
 maintainer license it under other terms, including paid commercial licences.
 
-## Add your province
+## Office holders
 
-Local questions cover Ontario and Toronto. To add yours, copy an entry with `place` in
-`web/src/exam/questions/office.json`, add the place to `PLACES` in `web/src/exam/core.ts`, and use an
-official page as `source`. Add its host to `HOSTS` in `scripts/check-guide.mjs`, and a link to your
-representative in `web/src/exam/TestDay.tsx`. Then run `node scripts/check-guide.mjs office`.
+Local questions are the entries with `place` in `web/src/exam/questions/office.json`. To add or change
+one, use the government's or legislature's own page as `source` and copy the words that prove the name.
+A new host goes into `HOSTS` in `scripts/check-guide.mjs`. Then run `node scripts/check-guide.mjs office`.
+
+The proof must name the holder's surname. Confirm each new name on a second official page.
+
+The app lists every main office with no question (`gaps` in `web/src/exam/core.ts`). Add a question and
+its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29:
+
+| Missing | Why |
+|---|---|
+| Opposition leader of British Columbia and Prince Edward Island | Only one official page we could read names the holder. |
+| Opposition leader of Manitoba | The official pages we read did not agree. |
+| Opposition leader of New Brunswick | We could not confirm the holder. One official list looks out of date. |
+| Commissioner of Nunavut | We could not confirm the holder. The federal list may still show a former one. |
 
 ## Report problems and ideas
 

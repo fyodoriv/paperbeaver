@@ -25,8 +25,9 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
 ## Progress on the web page
 
 - **What it is**: per question, how often you were right or wrong and when it returns; mock test
-  scores and times; test-day and paperwork ticks; your two plan dates; Toronto, Ontario or elsewhere.
+  scores and times; test-day and paperwork ticks; your two plan dates; the province or territory you chose (or Toronto).
 - **Where**: in this browser (`localStorage`). A running test is kept there too, so a refresh keeps it.
+  So is your last finished round, until you start another one, so a refresh keeps its review list.
 - **Sending is blocked**: the page carries a content security policy. The browser then refuses
   connections, forms, frames and files from every address except the counter below.
   `tests/e2e/us-02-private.sh` proves it.
@@ -79,7 +80,10 @@ private tracker progress.
 ## The guided application
 
 This is a trade-off you choose. To guide you, your agent reads your answers.
-`citizenship show` hides ID numbers, but prints names, dates, addresses, trips and jobs.
+`citizenship show` hides the ID number fields and anything it does not know, but prints names,
+dates, addresses, trips and jobs. A program can still test guesses with `screen`, one per call
+([threat-model.md](threat-model.md#not-protected)).
+`show --reveal` and `report` give out ID numbers only after Touch ID or your login password.
 Your agent's model provider receives what the agent reads, including screens and source files you share.
 If you do not want that, use only the tracker.
 

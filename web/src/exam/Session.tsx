@@ -57,13 +57,13 @@ export function Why({ q }: { q: Question }) {
       )}
       {q.now && (
         <p className="quote">
-          Changed since the guide: {q.now.text} Checked on {friendly(q.now.checked)}. Check it again in the week of your
-          test. <Out href={q.now.source}>Official page</Out>
+          Changed since the guide: {q.now.text} Checked on {friendly(q.now.checked, "numeric")}. Check it again in the
+          week of your test. <Out href={q.now.source}>Official page</Out>
         </p>
       )}
       {q.source && q.checked && (
         <p className="quote">
-          Checked on {friendly(q.checked)}. Check it again in the week of your test.{" "}
+          Checked on {friendly(q.checked, "numeric")}. Check it again in the week of your test.{" "}
           <Out href={q.source}>Official page</Out>
         </p>
       )}
@@ -100,6 +100,9 @@ export function Session({
   const heading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
+  // A question moves the buttons: the rest of a double tap must not press one.
+  const asked = useRef(Number.NEGATIVE_INFINITY);
+  const settled = () => performance.now() - asked.current > 500;
 
   useEffect(() => {
     if (!mock) return;
@@ -223,7 +226,7 @@ export function Session({
               : "Stop this test? Its answers are not saved."}
           </p>
           <div className="row">
-            <Button ref={stay} onClick={() => setAsking(null)}>
+            <Button ref={stay} onClick={() => settled() && setAsking(null)}>
               Keep going
             </Button>
             {asking === "finish" ? (
@@ -231,14 +234,29 @@ export function Session({
                 Finish and see the score
               </Button>
             ) : null}
-            <Button kind="quiet" onClick={stop}>
+            {/* From the Finish question, one more question before the test is dropped. */}
+            <Button
+              kind="quiet"
+              onClick={() => {
+                if (asking === "stop") return settled() && stop();
+                asked.current = performance.now();
+                setAsking("stop");
+              }}
+            >
               Stop without a score
             </Button>
           </div>
         </div>
       ) : (
         <div className="row foot">
-          <Button kind="quiet" onClick={() => (mock ? setAsking("stop") : stop())}>
+          <Button
+            kind="quiet"
+            onClick={() => {
+              if (!mock) return stop();
+              asked.current = performance.now();
+              setAsking("stop");
+            }}
+          >
             {mock ? "Stop the test" : "Stop here"}
           </Button>
           <span className="grow" />

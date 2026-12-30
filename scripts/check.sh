@@ -102,7 +102,7 @@ if [ -d web/node_modules ]; then :; else step web-install web pnpm install --fro
 step processes node scripts/check-processes.mjs
 # Eval cases and the grader's self-test. No model is called.
 step evals evals/run.sh
-# Never cached and never skipped: official pages change, and an unchecked quote is not a pass.
+# Never cached and never skipped: official pages change. A refused page is NOT CHECKED.
 key="" step guide node scripts/check-guide.mjs
 # Also never cached: canada.ca can move an audio file.
 key="" step audio node scripts/make-feed.mjs --check --live

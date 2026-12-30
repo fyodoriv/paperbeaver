@@ -8,8 +8,8 @@ description: Guides the owner, screen by screen, through the IRCC online applica
 Read [privacy](../../docs/privacy.md#the-guided-application) first.
 
 **Say that you see the answers.** Before you collect or check anything, say: "I see your answers
-in this chat: names, dates and addresses. The tool hides ID numbers, but I can see them in photos
-and screenshots you share." Say it once per session, also when all you do is check one screen.
+in this chat: names, dates and addresses. The tool hides ID numbers, but I can see them on the form,
+in this chat, and in files, photos and screenshots you share." Say it once per session, also when all you do is check one screen.
 
 The owner opens a Claude session in this repo and the IRCC application in Chrome, then asks
 you to guide them. You read each screen, say what goes in each field, and run a judge before
@@ -26,7 +26,8 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
   screen with their yes, and never an ID number.
 - **Private data stays private.** The answers live only in the sealed draft,
   `<data folder>/paperwork/citizenship/answers.sqv`. Read them with `bin/paperbeaver citizenship show`:
-  it hides ID numbers, but not names, dates or addresses. Never run `show --reveal`: only the owner
+  it hides ID numbers, but not names, dates or addresses. `put` refuses a field it does not know.
+  Never guess an ID number with `screen`. Never run `show --reveal`: only the owner
   does, in their own terminal. Never open the file another way. Never copy a value into git, a PR,
   an issue, a test, a log, memory, an artifact or a published page. Never repeat an ID number in
   chat: say where it is ("your UCI: answers key `uci`, also next to the photo on your PR card").
@@ -41,12 +42,16 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
 
 1. Facts: `bin/paperbeaver sources --live` outside the agent sandbox (canada.ca
    resets connections from it). Need 0 CHANGED and 0 UNREACHABLE. MANUAL is a PDF: read it.
+   On UNREACHABLE (exit 3), run it once more. Still there: open each page in Chrome and
+   compare its quotes. Page gone or blocked: tell the owner that fact is unchecked, and
+   find the live official page before you advise on it.
 2. Answers: `bin/paperbeaver citizenship answers`. Exit 0 and "ready: yes" means go.
    - ASK lines: the owner's batch. Print them all at once with
      `bin/paperbeaver citizenship questions`, ask the owner for them, write them to a
      scratch TOML file under `$TMPDIR` made mode 600 (`umask 077` first), and run
      `bin/paperbeaver citizenship put <file>`. `put` seals the answers and removes the
-     scratch file, also on an error. A section merges key by key (a file with only
+     scratch file. If it fails, the file stays, mode 600: fix it and run `put` again,
+     or delete it. A section merges key by key (a file with only
      `[taxes]` `cra_consent` keeps the SIN and the years); a list is replaced whole,
      so write every row of a list. It refuses a `.sqv` file or any file in the citizenship
      folder. Then run the judge again. Never ask one question at a time.
@@ -72,13 +77,20 @@ For each source the owner gives: read it, write its text to a scratch file under
 run `bin/paperbeaver citizenship collect <kind> <file>`, then delete the scratch file.
 The collector prints which keys it added, never a value.
 
+**Hand a section back to the collectors.** A `put` of one key marks its whole section
+(`contact`, `taxes`, `name`) as the owner's: later collects only fill its missing keys. `put`
+cannot remove one key either. To hand it back, run `bin/paperbeaver citizenship versions` and
+`restore` the draft kept before that `put` (the newest one right after the `put`). This also
+undoes every later change, so `put` or collect those again. If that `put` was the first write of
+the draft, `versions` says "no versions yet" and there is nothing to restore.
+
 | Source the owner gives | How you read it | Kind |
 |---|---|---|
 | PR card photos (front and back) | Read the images; copy the front lines with "UCI" and "PR since", and the 3 lines of `<` letters on the back exactly | `pr-card` |
 | Passport photo (data page), one file each | the "Date of issue" line and the 2 lines of `<` letters | `passport` |
 | Driver's licence or health card photo | only the kind of card (no number) | `id` |
 | Language test result or diploma | the file's text | `language` |
-| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses a file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country` | `nomads` |
+| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses any file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country`. Every row needs two whole days and a country. A row that is not read (open end, "present", a month only) is named, and `answers` fails until it is fixed or the owner `put`s the trips. Never guess an end date. Always collect the whole file: a collect replaces every saved nomads trip | `nomads` |
 | LinkedIn | the owner's data export (Positions.csv, Education.csv, Email Addresses.csv, PhoneNumbers.csv; the owner downloads it), or the Experience page written in the Positions.csv columns | `linkedin` |
 | Addresses | the owner's mail in Chrome (search lease, tenancy, utility, moving) and CRA My Account; write CSV `from,to,address,city,country,postal_code`, `to` = present for now | `leases` |
 | Marital status | a marriage, divorce or separation document | `marital` |
@@ -118,8 +130,26 @@ since the PR date, because each wrong day moves the count by 1.
   owner crossed the border. Best mail evidence: the CBSA declaration mail (ArriveCAN, sent
   minutes before the kiosk) and a ride receipt from the airport with its pickup time. A
   declaration mail sent 1 to 3 days before the flight is an advance declaration, not a crossing.
-- **A gap between two stays abroad is not a visit to Canada.** The collector may turn a
-  transit of 1 or 2 days into "returned, then left". Join the two trips with `put`.
+- **A row that is not read blocks ready.** `collect` names it by row number. Ask the owner for
+  the missing day, fix that row **in the whole file** and collect the whole file again. A collect
+  replaces every saved nomads trip. A scratch file is deleted after its collect, so build the
+  whole list again. Deleting the row does not clear it: it stays until a stay with its start day
+  is read (with no start day, its end day), or the owner `put`s the trips. A row with no day, or
+  with broken quotes, clears only with `put`.
+- **Every stay a file showed stays counted or named.** `answers` fails while the saved trips do
+  not cover a stay shown since the last `put` of trips. That includes trips the owner `put`: a
+  collect never changes them, so check the named stay, add it if it is real, and `put` again.
+  The same file collected after that `put` does not block again.
+- **A trip still going on** has no return day yet. Write the sign day as its end day, and correct
+  it when the owner is back. `answers` warns while a trip ends after today. An earlier end then
+  needs no `put`. An end that was already past when collected, and now is shorter, does.
+- **These rows only warn:** a stay in Canada with a full start day but no usable end (only the
+  start day is used), and a row the owner already answered with `put`.
+- **A short gap between two stays abroad is read as travel.** With no listed stay in Canada,
+  the collector joins stays up to 2 days apart into one trip (this can only lower the count).
+  If the owner did come back to Canada then, split the trip with `put`.
+- **`answers` warns that trips come from the nomads list only** until `put` sets `trips`.
+  Put the checked rows (the whole list), never only to silence the warning.
 - **Rate each leave day and return day** high, medium or low, and give the reason. High
   needs 2 sources that do not come from each other, one a record of that day. A return day
   also needs a record on the Canadian side. The owner's calendar is a plan, never enough alone.
@@ -157,6 +187,9 @@ After each collect, keep a screenshot of the source as proof, then rebuild the p
 3. `bin/paperbeaver citizenship report` writes `<data folder>/paperwork/citizenship/evidence.html`
    (mode 600): every question with its answer, source, the day it was collected and its
    screenshots, the police certificates and what is next. It prints only the path and counts.
+   macOS first asks the owner for Touch ID or the login password: say so before you run it, and
+   run it outside the agent sandbox. On "did not confirm you" (exit 2), stop and ask the owner;
+   never retry on your own.
    Tell the owner to open it on this Mac within 10 minutes: then it is removed (run `report`
    again). The screenshots stay sealed in `proofs/` (`<name>.sqv`). Never read, publish, upload or send the page: it
    holds every private value.
@@ -214,11 +247,29 @@ they must be the same. If they differ, find the trip that differs before you go 
 ## 5. Uploads, fee, sign, submit (owner)
 
 1. Uploads: the owner uploads each scan from step 0.3. Read the upload list on the page and
-   tick off each document against the judge's findings (police certificates, language proof).
+   tick off each document against the judge's findings (police certificates, language proof)
+   and against the official
+   [document checklist, CIT 0007](https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0007.html)
+   (version 10-2026, checked 2026-12-29). CIT 0007 is the paper form; if the online list
+   asks for more, the online list wins. Three rules are easy to miss:
+   - Colour copies of the identity pages of **every** passport or travel document that covers
+     the 5-year period (name, photo, date and place of birth, number, issue and expiry date),
+     plus any validity extension stamp page. No passport for part of it: explain in question 14.
+   - Two personal ID documents with name, photo and date of birth. Copy **both sides** when
+     both hold information. The passport biographical page can be one of the two.
+   - The application date in the physical presence calculation is the same as on the form.
+
+   The other items: CIT 0002 (the application), the physical presence calculation, language
+   proof (ages 18 to 54), two photos and the fee receipt (needed online too). The checklist
+   itself goes in on paper only. If they apply: IMM 5476, police certificates,
+   Indian Act registration proof, name change documents, IRM 0003 (date of birth correction),
+   IRM 0002 (gender identifier), CIT 0177 (residence outside Canada), translations,
+   guardianship documents, and waivers (CIT 0116, CIT 0547).
 2. Fee: the owner pays on the official page when ready to submit. The amount is the
    `pay-fee` item in the facts (`bin/paperbeaver show citizenship`); the facts check
    at the start confirmed it. Then the owner uploads the receipt.
-3. Final gate, all fresh: `sources --live` 0 CHANGED; `citizenship
+3. Final gate, all fresh: `sources --live` 0 CHANGED and 0 UNREACHABLE (no signing until
+   then); `citizenship
    answers` exit 0 with today's date; every screen judged; every upload ticked off; today is
    the sign day in the answers and the calculator.
    "This page is ready" is not the sign check: the sign step runs more rules. Before the
@@ -251,8 +302,8 @@ Walk the "After you apply" step in the facts (`show citizenship`):
   Canada.
 - Test (ages 18 to 54): 30 days from the invitation, 3 tries, 15 of 20 to pass. Use the
   `citizenship-test` skill.
-- Ceremony: invitation, PR card (even expired) or Confirmation of PR, 2 IDs (one with photo
-  and signature). The PR card is collected.
+- Ceremony: bring what the invitation lists, and the PR card. IRCC collects the PR card there.
+  Lost or stolen card: tell IRCC before the day. Keep the Confirmation of PR.
 - After: check the certificate; apply for a passport before any trip abroad.
 
 Mark progress in the private tracker with `bin/paperbeaver mark ca-citizenship-adult

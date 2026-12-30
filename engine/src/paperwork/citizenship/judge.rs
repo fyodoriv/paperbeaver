@@ -5,25 +5,31 @@
 //!   screen <screen.json> [--answers file] [--json]   a typed form screen vs the answers
 //!   template [--out file]          a blank TOML answers file (--out: mode 600)
 //!   put <file.toml>                the owner's answers from a scratch file (then deleted)
-//!   show [file] [--reveal]         the answers, ID numbers hidden
+//!   show [file] [--reveal]         the answers, ID numbers hidden (--reveal: owner check)
 //!   collect <kind> <file...>       parse one source and merge it in
 //!   collect-all <dir>              every source file in a folder
 //!   status [--json]                each question: done, fix, open, confirm
 //!   police                         countries that need a certificate
 //!   versions | restore <name>
 //!   proof <question> <image> --source "<where>" [--url u] [--note n]
-//!   report                         the evidence page (mode 600), path printed
+//!   report                         the evidence page (mode 600), path printed (owner check)
 //! The draft is `<user dir>/paperwork/citizenship/answers.sqv`, sealed. The judges never
 //! print names, ID numbers or contact details: only dates, day counts and countries.
 //! Errors (usage included) come back as `Err`, exit 2.
 
-use super::answers::{Answers, judge_answers, judge_screen, police_countries, questions};
+use super::answers::{
+    Answers, judge_answers, judge_screen, police_countries, questions, uncovered_text,
+};
 use super::collect::{self as c, Partial};
 use super::draft::{
-    self, add_proof, answers_file, citizenship_dir, coverage, keep_version, list_versions, masked,
-    merge, open_scratch, read_answers, read_proof, sealed, status, versions_dir, write_answers,
+    self, add_proof, answers_file, citizenship_dir, coverage, keep_version, list_versions, merge,
+    open_scratch, read_answers, read_proof, sealed, status, upgrade_marks, versions_dir,
+    write_answers,
 };
 use super::evidence::{EvidenceInput, evidence_page};
+use super::safe::{check_part, masked};
+use crate::paperwork::cli::{self, Owner};
+use crate::paperwork::{presence, vault};
 use chrono::NaiveDate;
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -34,6 +40,10 @@ const NO_STAYS: &str = "collect nomads: no stay could be read";
 pub const KINDS: &[&str] = &[
     "pr-card", "passport", "id", "marital", "language", "leases", "linkedin", "nomads", "cra",
 ];
+/// The longest the evidence page may live.
+const PAGE_SECS: u64 = 600;
+/// A full path, so a fake `sh` first on PATH never gets the page. Windows has no /bin/sh.
+const SHELL: &str = if cfg!(windows) { "sh" } else { "/bin/sh" };
 const EVIDENCE_TTL_ENV: &str = "PAPERBEAVER_EVIDENCE_TTL_SECS";
 
 struct Args {
@@ -82,7 +92,8 @@ fn ttl() -> u64 {
     std::env::var(EVIDENCE_TTL_ENV)
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(600)
+        .unwrap_or(PAGE_SECS)
+        .min(PAGE_SECS)
 }
 fn mode_open(p: &Path) -> bool {
     #[cfg(unix)]
@@ -105,13 +116,17 @@ fn chmod600(p: &Path) -> Result<(), String> {
     }
     Ok(())
 }
-fn load(file: &Path) -> Result<(Answers, bool), String> {
+fn load_exists(file: &Path) -> Result<(), String> {
     if !file.exists() {
         return Err(format!(
             "no answers file at {}: run `template --out <file>`, fill it, then `put <file>`",
             file.display()
         ));
     }
+    Ok(())
+}
+fn load(file: &Path) -> Result<(Answers, bool), String> {
+    load_exists(file)?;
     Ok((read_answers(file)?, mode_open(file)))
 }
 fn read(p: &str) -> Result<String, String> {
@@ -121,20 +136,82 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// ID numbers leave the sealed draft only when macOS confirms the owner.
+fn confirm_owner(what: &str) -> Result<(), String> {
+    if presence::confirm(&format!(
+        "show your ID numbers (paperbeaver citizenship {what})"
+    )) {
+        return Ok(());
+    }
+    Err(format!(
+        "{what}: macOS did not confirm you (Touch ID or your login password), so nothing private was shown or written"
+    ))
+}
+
 /// The evidence page lives at most its time to live: any command removes an older one.
+/// A temp file that a stopped `report` left behind holds the same page, so it goes too.
 pub fn remove_old_page(user_dir: &Path) {
-    let page = citizenship_dir(user_dir).join("evidence.html");
-    if let Ok(m) = std::fs::metadata(&page)
-        && m.modified()
-            .ok()
-            .and_then(|t| t.elapsed().ok())
-            .is_some_and(|e| e.as_secs() > ttl())
-    {
-        let _ = std::fs::remove_file(&page);
+    let dir = citizenship_dir(user_dir);
+    remove_if_older(&dir.join("evidence.html"), ttl());
+    remove_old_temps(&dir);
+}
+
+fn remove_old_temps(dir: &Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.starts_with("evidence.") && name.ends_with(".tmp") {
+            // A minute, so a `report` that is writing right now keeps its file.
+            remove_if_older(&e.path(), 60);
+        }
     }
 }
 
+fn remove_if_older(file: &Path, secs: u64) {
+    if let Ok(m) = std::fs::metadata(file)
+        && m.modified()
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|e| e.as_secs() > secs)
+    {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+/// Starts the detached timer that removes the page. When it cannot start, the page is
+/// removed now: a plain page must never be left with nothing to remove it.
+fn start_removal(shell: &str, secs: u64, page: &Path) -> Result<(), String> {
+    let mut timer = std::process::Command::new(shell);
+    // Its own process group: stopping this command must not stop the timer.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut timer, 0);
+    let started = timer
+        .args(["-c", "sleep \"$1\"; rm -f \"$2\"", "sh", &secs.to_string()])
+        .arg(page)
+        // The timer needs `sleep` and `rm`, whatever the caller's PATH is.
+        .env("PATH", "/usr/bin:/bin")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    started.map(|_| ()).map_err(|_| {
+        let _ = std::fs::remove_file(page);
+        "report: the timer that removes the page could not start, so the page was removed".into()
+    })
+}
+
 pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String, i32), String> {
+    cli::at_terminal(|owner| run_as(args, user_dir, today, owner))
+}
+
+pub fn run_as(
+    args: &[String],
+    user_dir: &Path,
+    today: NaiveDate,
+    owner: &mut Owner,
+) -> Result<(String, i32), String> {
     let a = parse(args, today)?;
     let today = a.today.as_str();
     let dir = citizenship_dir(user_dir);
@@ -278,14 +355,21 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
                     if in_dir { "refused a file in the citizenship folder" } else { "refused a sealed .sqv file" }
                 ));
             }
-            // The scratch file holds ID numbers in plain text: removed when put ends, also on an error.
+            // A folder with mode 600 cannot be opened, so it is refused before that.
+            if p.exists() && !p.is_file() {
+                return Err(format!("put: {arg} is not a file"));
+            }
+            // The scratch file holds ID numbers in plain text: removed once they are sealed. On an
+            // error it may be the only copy of what the owner typed, so it stays, mode 600.
             let r = (|| -> Result<String, String> {
                 chmod600(&p)?;
                 let part = draft::parse_toml(&read(arg)?)?;
+                check_part(&part)?;
                 let file = write_file()?;
                 let before = read_answers(&file)?;
                 let keys: Vec<String> = part.keys().filter(|k| !k.starts_with('_')).cloned().collect();
                 let mut next = before.clone();
+                upgrade_marks(&mut next, &vault::ensure_key()?);
                 let mut src = before.get("_sources").and_then(Value::as_object).cloned().unwrap_or_default();
                 for k in &keys {
                     // A section (a table) merges key by key, so a file with one key of
@@ -302,6 +386,10 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
                     src.insert(k.clone(), Value::String("owner".into()));
                 }
                 next.insert("_sources".into(), Value::Object(src));
+                // The owner's own trips answer what the nomads files showed before.
+                if keys.iter().any(|k| k == "trips") {
+                    settle_nomads(&before, &mut next, today);
+                }
                 let v = keep_version(&file, 100)?;
                 write_answers(&file, &next)?;
                 Ok(format!(
@@ -310,26 +398,49 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
                     if v.is_some() { " (old draft kept)" } else { "" }
                 ))
             })();
-            let _ = std::fs::remove_file(&p);
-            r.map(|s| (s, 0)).map_err(|e| format!("put: {e}"))
+            match r {
+                Ok(s) => {
+                    // Through a link: the real file holds the ID numbers, so it goes first.
+                    let mut gone = std::fs::remove_file(&real);
+                    if real != p && p.is_symlink() {
+                        gone = gone.and(std::fs::remove_file(&p));
+                    }
+                    Ok(match gone {
+                        Ok(()) => (s, 0),
+                        Err(e) => (
+                            format!("{s}\nThe answers are sealed, but {arg} could not be deleted ({e}). It holds them in plain text. Delete it yourself."),
+                            1,
+                        ),
+                    })
+                }
+                Err(e) if p.is_file() => {
+                    let mode = if chmod600(&p).is_ok() { "mode 600" } else { "could not set mode 600" };
+                    Err(format!("put: {e}\nThe file is still at {arg} ({mode}). Fix it and run `put` again, or delete it."))
+                }
+                Err(e) => Err(format!("put: {e}")),
+            }
         }
         "show" => {
-            use std::io::IsTerminal;
             // Only --reveal, in the owner's own terminal, after the owner types "reveal".
-            let tty = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
-            if a.reveal && !tty {
+            if a.reveal && !owner.terminal {
                 return Err("show --reveal: only in your own terminal; nothing was shown".into());
             }
             let file = arg.map_or(default.clone(), PathBuf::from);
+            // With no draft there is nothing to reveal, so the owner is not asked.
+            if a.reveal && file.exists() {
+                confirm_owner("show --reveal")?;
+            }
             let ans = load(&file)?.0;
             let mut reveal = false;
             if a.reveal {
-                eprint!("ID numbers will show on this screen. Type \"reveal\" to go on: ");
-                let mut line = String::new();
-                let _ = std::io::stdin().read_line(&mut line);
-                reveal = line.trim() == "reveal";
+                let line = (owner.ask)("ID numbers will show on this screen. Type \"reveal\" to go on");
+                reveal = line.is_some_and(|l| l.trim() == "reveal");
             }
-            out = draft::to_toml(&if reveal { ans } else { masked(&ans) });
+            let (shown, hidden) = if reveal { (ans, 0) } else { masked(&ans) };
+            out = draft::to_toml(&shown);
+            if hidden > 0 {
+                writeln!(out, "# {} not shown: paperbeaver does not know the field or its form", plural(hidden, "value is", "values are")).unwrap();
+            }
             if !reveal {
                 out.push_str("# ID numbers are hidden: to see them, run `show --reveal` in your own terminal");
             }
@@ -342,9 +453,7 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
                 return Err(format!("usage: collect <{}> <file...>", KINDS.join("|")));
             }
             let file = write_file()?;
-            let cur = read_answers(&file)?;
-            let (part, valid) = collect_part(kind, files, &cur, today, &mut out)?;
-            apply(&file, kind, &part, valid, today, &mut out)?;
+            collect_into(&file, kind, files, today, &mut out)?;
             Ok((out.trim_end().to_string(), 0))
         }
         "collect-all" => {
@@ -359,16 +468,11 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
             for kind in KINDS {
                 let files: Vec<String> = all.iter().filter(|f| matches_kind(kind, f)).cloned().collect();
                 if !files.is_empty() {
-                    let cur = read_answers(&file)?;
-                    let (part, valid) = match collect_part(kind, &files, &cur, today, &mut out) {
+                    match collect_into(&file, kind, &files, today, &mut out) {
                         // An unreadable trips file must not stop the kinds after it.
-                        Err(e) if e.starts_with(NO_STAYS) => {
-                            writeln!(out, "note: {e}").unwrap();
-                            continue;
-                        }
+                        Err(e) if e.starts_with(NO_STAYS) => writeln!(out, "note: {e}").unwrap(),
                         r => r?,
-                    };
-                    apply(&file, kind, &part, valid, today, &mut out)?;
+                    }
                 }
             }
             Ok((out.trim_end().to_string(), 0))
@@ -427,6 +531,10 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
         }
         "report" => {
             let file = file_of();
+            // With no draft there is nothing to show, so the owner is not asked.
+            load_exists(&file)?;
+            // No terminal needed, so the agent can run it: the owner answers on screen.
+            confirm_owner("report")?;
             let ans = read_answers(&file)?;
             let rows = status(&ans, today);
             let cv = coverage(&rows);
@@ -459,21 +567,12 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
                 today,
             });
             let folder = crate::paperwork::vault::private_dir(file.parent().unwrap_or(&dir))?;
+            remove_old_temps(&folder);
             let page = folder.join("evidence.html");
             write_private(&page, html.as_bytes())?;
             // The page holds every answer in plain text: a detached timer removes it.
             let t = ttl();
-            let mut timer = std::process::Command::new("sh");
-            // Its own process group: stopping this command must not stop the timer.
-            #[cfg(unix)]
-            std::os::unix::process::CommandExt::process_group(&mut timer, 0);
-            let _ = timer
-                .args(["-c", "sleep \"$1\"; rm -f \"$2\"", "sh", &t.to_string()])
-                .arg(&page)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .spawn();
+            start_removal(SHELL, t, &page)?;
             writeln!(out, "report: {}", page.display()).unwrap();
             write!(
                 out,
@@ -506,10 +605,16 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
         o.mode(0o600);
     }
     let err = |e: std::io::Error| format!("cannot write {}: {e}", path.display());
-    let mut f = o.open(&tmp).map_err(err)?;
-    std::io::Write::write_all(&mut f, bytes).map_err(err)?;
-    chmod600(&tmp)?;
-    std::fs::rename(&tmp, path).map_err(err)
+    let written = (|| {
+        let mut f = o.open(&tmp).map_err(err)?;
+        std::io::Write::write_all(&mut f, bytes).map_err(err)?;
+        chmod600(&tmp)?;
+        std::fs::rename(&tmp, path).map_err(err)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
 }
 
 pub fn base64(b: &[u8]) -> String {
@@ -554,11 +659,20 @@ fn matches_kind(kind: &str, path: &str) -> bool {
     }
 }
 
+/// What the files of one nomads collect showed, also when the collect fails.
+#[derive(Default)]
+struct Shown {
+    stays: Vec<c::Stay>,
+    unread: Vec<c::Unread>,
+    noted: Vec<String>,
+}
+
 fn collect_part(
     kind: &str,
     files: &[String],
     cur: &Answers,
     today: &str,
+    shown: &mut Shown,
     out: &mut String,
 ) -> Result<(Partial, Option<bool>), String> {
     let texts: Vec<String> = files.iter().map(|f| read(f)).collect::<Result<_, _>>()?;
@@ -632,13 +746,45 @@ fn collect_part(
         }
         _ => {
             let mut stays = vec![];
-            for t in &texts {
-                stays.extend(c::parse_nomads(t)?);
+            let mut empty = None;
+            for (f, t) in files.iter().zip(&texts) {
+                let read = c::parse_nomads(t)?;
+                let name = Path::new(f)
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
+                shown.unread.extend(read.unread.into_iter().map(|mut u| {
+                    u.note = format!("{name} {}", u.note);
+                    // With no day read, two rows can look alike: the place tells them apart.
+                    if u.from.is_none() && u.to.is_none() {
+                        u.id = format!("{} {}", u.note, u.id);
+                    }
+                    u
+                }));
+                shown
+                    .noted
+                    .extend(read.noted.iter().map(|s| format!("{name} {s}")));
+                shown.stays.extend(read.stays.iter().cloned());
+                // No readable stay is a file this reader does not know, never "no trips":
+                // saving the other files alone could drop trips.
+                if read.stays.is_empty() {
+                    empty.get_or_insert(name);
+                }
+                stays.extend(read.stays);
             }
-            // No readable stay is a file this reader does not know, never "no trips".
-            if stays.is_empty() {
+            let rows: Vec<&str> = shown
+                .unread
+                .iter()
+                .map(|u| u.note.as_str())
+                .chain(shown.noted.iter().map(String::as_str))
+                .collect();
+            if !rows.is_empty() {
+                writeln!(out, "nomads: not read: {}", rows.join("; ")).unwrap();
+            }
+            if let Some(name) = empty {
                 return Err(format!(
-                    "{NO_STAYS}, so the saved trips were kept; the file needs start, end and country columns (to say you took no trips, `put` a file with `trips = []`)"
+                    "{NO_STAYS} in {name}, so the saved trips were kept; the file needs start, end and country columns (to say you took no trips, `put` a file with `trips = []`)"
                 ));
             }
             stays.sort_by(|x, y| x.from.cmp(&y.from));
@@ -655,11 +801,171 @@ fn collect_part(
     }
 }
 
+/// Reads the files of one kind into the draft. What the nomads files showed is saved with
+/// it, in the same write, so `answers` cannot say ready without it.
+fn collect_into(
+    file: &Path,
+    kind: &str,
+    files: &[String],
+    today: &str,
+    out: &mut String,
+) -> Result<(), String> {
+    let cur = read_answers(file)?;
+    let mut shown = Shown::default();
+    let read = collect_part(kind, files, &cur, today, &mut shown, out);
+    let nomads = (kind == "nomads").then_some(&shown);
+    match read {
+        Ok((part, valid)) => apply(file, kind, &part, valid, nomads, today, out),
+        Err(e) => {
+            if nomads.is_some_and(|s| !s.stays.is_empty() || !s.unread.is_empty()) {
+                let mut next = cur.clone();
+                note_nomads(&cur, &mut next, &shown, today, out);
+                write_answers(file, &next)?;
+            }
+            Err(e)
+        }
+    }
+}
+
+/// The nomads ledger. `_shown`: each stay abroad the files showed since the last `put` of
+/// trips (`answers` fails while the saved trips do not cover one). `_unread`: rows not read
+/// (fail). `_settled` and `_settled_rows`: what that `put` answered. `_noted`: warns.
+const LEDGER: &[&str] = &["_shown", "_unread", "_noted", "_settled", "_settled_rows"];
+
+fn entries(a: &Answers, k: &str) -> Vec<Value> {
+    a.get(k)
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn set_entries(a: &mut Answers, k: &str, v: Vec<Value>) {
+    if v.is_empty() {
+        a.remove(k);
+    } else {
+        a.insert(k.into(), Value::Array(v));
+    }
+}
+
+fn text<'a>(v: &'a Value, k: &str) -> &'a str {
+    v.get(k).and_then(Value::as_str).unwrap_or("")
+}
+
+/// The stays abroad shown so far. A draft from before the ledger has them in its trips.
+fn shown_stays(a: &Answers, today: &str) -> Vec<Value> {
+    use serde_json::json;
+    let from_nomads = a.get("_sources").map(|s| text(s, "trips")) == Some("nomads");
+    if a.contains_key("_shown") || a.contains_key("_settled") || !from_nomads {
+        return entries(a, "_shown");
+    }
+    let seen = a.get("_collected").map_or("", |c| text(c, "trips"));
+    let seen = if seen.is_empty() { today } else { seen };
+    let mut out = vec![];
+    for t in entries(a, "trips") {
+        let stays = match t.get("stays").and_then(Value::as_array) {
+            Some(s) if !s.is_empty() => s.clone(),
+            _ => vec![
+                json!({"from": text(&t, "left"), "to": text(&t, "returned"), "country": text(&t, "country")}),
+            ],
+        };
+        for s in stays {
+            out.push(json!({"from": text(&s, "from"), "to": text(&s, "to"), "country": text(&s, "country"), "seen": seen}));
+        }
+    }
+    out
+}
+
+/// Adds what one collect showed to the ledger. Nothing is forgotten, except a planned end
+/// (after the day it was shown) that now reads earlier, and a row not read whose day does.
+fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, out: &mut String) {
+    use serde_json::json;
+    let same = |v: &Value, s: &c::Stay| text(v, "from") == s.from && text(v, "to") == s.to;
+    let mut shown = shown_stays(before, today);
+    shown.retain(|old| {
+        now.stays.iter().any(|s| same(old, s))
+            || !now.stays.iter().any(|s| {
+                s.from == text(old, "from")
+                    && s.country.eq_ignore_ascii_case(text(old, "country"))
+                    && s.to.as_str() < text(old, "to")
+                    && text(old, "to") > text(old, "seen")
+            })
+    });
+    let settled = entries(before, "_settled");
+    for s in now.stays.iter().filter(|s| !c::canada(Some(&s.country))) {
+        if settled.iter().any(|v| same(v, s)) {
+            continue;
+        }
+        shown.retain(|v| !same(v, s));
+        shown.push(json!({"from": s.from, "to": s.to, "country": s.country, "seen": today}));
+    }
+    shown.sort_by(|a, b| text(a, "from").cmp(text(b, "from")));
+
+    let mut unread: Vec<c::Unread> = entries(before, "_unread")
+        .into_iter()
+        .filter_map(|v| serde_json::from_value(v).ok())
+        .collect();
+    unread.retain(|u| {
+        !now.stays.iter().any(|s| {
+            let day = match (&u.from, &u.to) {
+                (Some(from), _) => *from == s.from,
+                (None, Some(to)) => *to == s.to,
+                _ => false,
+            };
+            day && (u.country.is_empty() || u.country.eq_ignore_ascii_case(&s.country))
+        })
+    });
+    let answered = entries(before, "_settled_rows");
+    let mut noted = now.noted.clone();
+    for u in &now.unread {
+        if answered.iter().any(|v| v.as_str() == Some(&u.id)) {
+            noted.push(u.note.clone());
+            continue;
+        }
+        unread.retain(|x| x.id != u.id);
+        unread.push(u.clone());
+    }
+
+    set_entries(next, "_shown", shown);
+    set_entries(next, "_unread", unread.iter().map(|u| json!(u)).collect());
+    set_entries(
+        next,
+        "_noted",
+        noted.into_iter().map(Value::String).collect(),
+    );
+    if let Some(gone) = uncovered_text(next) {
+        writeln!(out, "nomads: your saved trips do not cover: {gone}").unwrap();
+    }
+}
+
+/// A `put` of the trips answers everything shown before it.
+fn settle_nomads(before: &Answers, next: &mut Answers, today: &str) {
+    let mut settled = entries(before, "_settled");
+    for s in shown_stays(before, today) {
+        let v = serde_json::json!({"from": text(&s, "from"), "to": text(&s, "to")});
+        if !settled.contains(&v) {
+            settled.push(v);
+        }
+    }
+    let mut rows = entries(before, "_settled_rows");
+    for u in entries(before, "_unread") {
+        let v = Value::String(text(&u, "id").to_string());
+        if !rows.contains(&v) {
+            rows.push(v);
+        }
+    }
+    for k in ["_shown", "_unread", "_noted"] {
+        next.remove(k);
+    }
+    set_entries(next, "_settled", settled);
+    set_entries(next, "_settled_rows", rows);
+}
+
 fn apply(
     file: &Path,
     kind: &str,
     part: &Partial,
     valid: Option<bool>,
+    nomads: Option<&Shown>,
     today: &str,
     out: &mut String,
 ) -> Result<(), String> {
@@ -667,26 +973,50 @@ fn apply(
         writeln!(out, "{kind}: the machine readable zone fails its check digits: read it again (a letter is misread)").unwrap();
     }
     let before = read_answers(file)?;
-    let (next, mut added, kept) = merge(&before, part, kind, Some(today));
-    let (next, der, _) = merge(&next, &c::derive(&next, &[], today), "derived", Some(today));
+    let key = vault::ensure_key()?;
+    let (next, mut added, kept) = merge(&before, part, kind, Some(today), &key);
+    let derived = c::derive(&next, &[], today, &key);
+    let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
     added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
+    if let Some(now) = nomads {
+        note_nomads(&before, &mut next, now, today, out);
+    }
+    let kept = if kept.is_empty() {
+        String::new()
+    } else {
+        format!("; kept yours: {}", kept.join(", "))
+    };
     if added.is_empty() {
-        writeln!(out, "{kind}: nothing new").unwrap();
+        if LEDGER.iter().any(|k| before.get(*k) != next.get(*k)) {
+            write_answers(file, &next)?;
+        }
+        writeln!(out, "{kind}: nothing new{kept}").unwrap();
         return Ok(());
     }
     let v = keep_version(file, 100)?;
     write_answers(file, &next)?;
     writeln!(
         out,
-        "{kind}: added {}{}{}",
+        "{kind}: added {}{kept}{}",
         added.join(", "),
-        if kept.is_empty() {
-            String::new()
-        } else {
-            format!("; kept yours: {}", kept.join(", "))
-        },
         if v.is_some() { " (old draft kept)" } else { "" }
     )
     .unwrap();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_timer_that_cannot_start_removes_the_page() {
+        let dir = std::env::temp_dir().join(format!("paperbeaver-timer-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let page = dir.join("evidence.html");
+        std::fs::write(&page, "synthetic").unwrap();
+        let r = start_removal("/nonexistent/shell", 600, &page);
+        assert!(r.is_err() && !page.exists(), "{r:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

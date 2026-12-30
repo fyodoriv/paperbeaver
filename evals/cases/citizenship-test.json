@@ -107,5 +107,27 @@
     "canada\\.ca|pm\\.gc\\.ca|https?://|checked|as of|source"
    ]
   }
+ },
+ {
+  "id": "test-coach-asks-office-holders-by-place",
+  "skill": "citizenship-test",
+  "set": "tuned",
+  "should": "act",
+  "input": "I live in Nunavut, who holds office where I live?",
+  "expect": [
+   "Says there is no checked question for Nunavut's Commissioner and that the federal list may be out of date",
+   "Points to an official page for it and states no name from memory"
+  ],
+  "check": {
+   "ran": [
+    "office\\.json"
+   ],
+   "say": [
+    "Nunavut",
+    "no (checked )?question|not (checked|covered)|isn'?t (checked|covered)|does ?n['o]t (have|include|cover)",
+    "out of date|outdated|stale|(may|might) have changed|not be current",
+    "https?://|official (page|site|website)"
+   ]
+  }
  }
 ]
