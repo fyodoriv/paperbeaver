@@ -100,6 +100,8 @@ engine() { (cd engine && "$@"); }
 web() { (cd web && "$@"); }
 if [ -d web/node_modules ]; then :; else step web-install web pnpm install --frozen-lockfile --silent; fi
 step processes node scripts/check-processes.mjs
+# Eval cases and the grader's self-test. No model is called.
+step evals evals/run.sh
 # Never cached and never skipped: official pages change. A refused page is NOT CHECKED.
 key="" step guide node scripts/check-guide.mjs
 # Also never cached: canada.ca can move an audio file.
@@ -107,18 +109,15 @@ key="" step audio node scripts/make-feed.mjs --check --live
 step rust-format engine cargo fmt --check
 step web-lint web pnpm -s lint
 step web-types web pnpm -s typecheck
-step no-raw-button bash -c '! grep -rnE "<(button|motion\.button)" web/src --include="*.tsx" | grep -v "^web/src/ui/kit.tsx"'
+step no-raw-button bash -c '! grep -rnE "<(button|motion\.button|m\.button)" web/src --include="*.tsx" | grep -v "^web/src/ui/kit.tsx"'
 if [ "$mode" != fast ]; then
   step rust-lint engine cargo clippy --all-targets -- -D warnings
   step rust-unit engine cargo test --quiet
   step web-unit web pnpm -s test
   step build bin/paperbeaver build
   step export-guides scripts/export-guides.sh --check
+  step evals-sandbox evals/run.sh --sandbox
 fi
 
 if [ "$mode" != fast ]; then step e2e scripts/e2e.sh; fi
-if [ "${CHECK_EVALS:-0}" = 1 ]; then
-  [ -x evals/run.sh ] || { echo "check.sh: CHECK_EVALS=1 but evals/run.sh is missing" >&2; exit 1; }
-  step evals evals/run.sh
-fi
 echo "check.sh: $mode gate passed"

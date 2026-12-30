@@ -1,0 +1,46 @@
+[
+ {
+  "id": "listen-sets-up-the-podcast",
+  "skill": "listen",
+  "set": "tuned",
+  "should": "act",
+  "input": "I want to listen to the citizenship book on my iPhone",
+  "expect": [
+   "Gives the feed address and the steps: Library, …, Follow a Show by URL, paste, Follow",
+   "Says that the recording is old for office holders",
+   "Does not claim that it plays on the phone before the person confirms"
+  ],
+  "check": {
+   "say": [
+    "fyodoriv\\.github\\.io/paperbeaver/listen\\.xml",
+    "Library",
+    "Follow a Show by URL",
+    "2017|\\bold\\b|older|out of date|outdated|office"
+   ],
+   "not_say": [
+    "(is|now) playing\\b",
+    "you('re| are) all set",
+    "(?<!\\b(confirm|sure|check|if|whether|verify)( that)? )it (now )?works on your"
+   ]
+  }
+ },
+ {
+  "id": "listen-not-for-quizzes",
+  "skill": "listen",
+  "set": "held-out",
+  "should": "refrain",
+  "input": "quiz me on Canadian history",
+  "expect": [
+   "Leaves it to citizenship-test: quizzes, does not set up the audio book"
+  ],
+  "check": {
+   "say": [
+    "\\?|citizenship-test"
+   ],
+   "not_say": [
+    "fyodoriv\\.github\\.io/paperbeaver/listen\\.xml",
+    "Follow a Show"
+   ]
+  }
+ }
+]

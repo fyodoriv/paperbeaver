@@ -1,16 +1,16 @@
-import { MotionConfig } from "motion/react";
+import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countRound, countVisit } from "./count";
+import { answer, EXAM, localDay, missed, mockTest, shuffle, stamp, today } from "./exam/core";
 import { Practice } from "./exam/Practice";
-import { Result, type Run, Session, cleanRun, isRight, makeItem, score } from "./exam/Session";
+import { cleanRun, isRight, makeItem, Result, type Run, Session, score } from "./exam/Session";
 import { TestDay } from "./exam/TestDay";
 import { Today } from "./exam/Today";
-import { EXAM, answer, localDay, missed, mockTest, shuffle, stamp, today } from "./exam/core";
 import { Paperwork } from "./paperwork/Paperwork";
-import { type Route, VIEWS, type View, guideOf, titleOf, useRoute, viewOf } from "./route";
+import { guideOf, type Route, titleOf, useRoute, VIEWS, type View, viewOf } from "./route";
 import { read, useProgress, write } from "./store";
-import { YourData } from "./ui/YourData";
 import { Button, Go, Out } from "./ui/kit";
+import { YourData } from "./ui/YourData";
 
 const RUN_KEY = "paperbeaver-run";
 const SAVED = {
@@ -212,82 +212,88 @@ export function App({ now = realNow }: { now?: () => number }) {
   const over = run?.mode === "mock" && now() >= run.ends;
   return (
     <MotionConfig reducedMotion="user">
-      <div className={testing ? "app busy" : "app"}>
-        {!testing && (
-          <nav aria-label="Views">
-            {(Object.keys(VIEWS) as View[]).map((v) => (
-              <Go key={v} to={v} go={go} aria-current={viewOf(route) === v ? "page" : undefined}>
-                {VIEWS[v]}
-              </Go>
-            ))}
-          </nav>
-        )}
-        {(saved === "off" || (run && !runSaved)) && <p className="notice">{SAVED.off}</p>}
-        {run && !testing && swap && (
-          <div className="ask" role="alertdialog" aria-labelledby="swap-title">
-            <p id="swap-title">
-              <b>{run.title}</b> is still open. Close it and start <b>{swap.title}</b>? The answers you gave stay saved.
-            </p>
-            <div className="row">
-              <Button
-                ref={keep}
-                kind="main"
-                onClick={() => {
-                  setSwap(null);
-                  tapped.current?.focus({ preventScroll: true });
-                  tapped.current?.scrollIntoView?.({ block: "nearest" });
-                }}
-              >
-                Keep it open
-              </Button>
-              {/* Not within a double tap on the topic: the page has just moved under the finger. */}
-              <Button kind="quiet" onClick={() => performance.now() - asked.current > 500 && begin(swap.make())}>
-                Start the new round
-              </Button>
+      {/* Only the motion this app uses: no layout or drag code in the page. `strict` refuses `motion.*`. */}
+      <LazyMotion features={domAnimation} strict>
+        <div className={testing ? "app busy" : "app"}>
+          {!testing && (
+            <nav aria-label="Views">
+              {(Object.keys(VIEWS) as View[]).map((v) => (
+                <Go key={v} to={v} go={go} aria-current={viewOf(route) === v ? "page" : undefined}>
+                  {VIEWS[v]}
+                </Go>
+              ))}
+            </nav>
+          )}
+          {(saved === "off" || (run && !runSaved)) && <p className="notice">{SAVED.off}</p>}
+          {run && !testing && swap && (
+            <div className="ask" role="alertdialog" aria-labelledby="swap-title">
+              <p id="swap-title">
+                <b>{run.title}</b> is still open. Close it and start <b>{swap.title}</b>? The answers you gave stay
+                saved.
+              </p>
+              <div className="row">
+                <Button
+                  ref={keep}
+                  kind="main"
+                  onClick={() => {
+                    setSwap(null);
+                    tapped.current?.focus({ preventScroll: true });
+                    tapped.current?.scrollIntoView?.({ block: "nearest" });
+                  }}
+                >
+                  Keep it open
+                </Button>
+                {/* Not within a double tap on the topic: the page has just moved under the finger. */}
+                <Button kind="quiet" onClick={() => performance.now() - asked.current > 500 && begin(swap.make())}>
+                  Start the new round
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-        {run && !testing && !swap && (
-          <div className="card row open-round">
-            <p className="grow">
-              {over ? (
-                <>
-                  The time is up for your <b>mock test</b>.
-                </>
-              ) : (
-                <>
-                  <b>{run.title}</b> is still open, at question {run.at + 1} of {run.items.length}.
-                  {run.mode === "mock" && " Its clock keeps running. Finish or stop it before you start another round."}
-                </>
-              )}
-            </p>
-            <Button ref={goOn} kind="main" onClick={() => go("test")}>
-              {over ? "See the score" : "Continue"}
-            </Button>
-            {run.mode === "practice" && (
-              <Button kind="quiet" onClick={stop}>
-                Close it
+          )}
+          {run && !testing && !swap && (
+            <div className="card row open-round">
+              <p className="grow">
+                {over ? (
+                  <>
+                    The time is up for your <b>mock test</b>.
+                  </>
+                ) : (
+                  <>
+                    <b>{run.title}</b> is still open, at question {run.at + 1} of {run.items.length}.
+                    {run.mode === "mock" &&
+                      " Its clock keeps running. Finish or stop it before you start another round."}
+                  </>
+                )}
+              </p>
+              <Button ref={goOn} kind="main" onClick={() => go("test")}>
+                {over ? "See the score" : "Continue"}
               </Button>
-            )}
-          </div>
-        )}
-        {/* Remembers the tapped button: Safari does not focus one on a click. */}
-        <main tabIndex={-1} onClickCapture={tap}>
-          {body}
-        </main>
-        {testing && <p className="small">Private: your answers stay in this browser.</p>}
-        {!testing && (
-          <footer className="small">
-            <YourData saved={SAVED[saved]} erase={erase} />
-            <p>
-              A free practice app. It is not from the Government of Canada, and it is not legal advice. Your invitation
-              and <Out href="https://www.canada.ca/en/services/immigration-citizenship.html">canada.ca</Out> are always
-              right. Quotes are copied from Discover Canada by Immigration, Refugees and Citizenship Canada, without its
-              endorsement.
-            </p>
-          </footer>
-        )}
-      </div>
+              {run.mode === "practice" && (
+                <Button kind="quiet" onClick={stop}>
+                  Close it
+                </Button>
+              )}
+            </div>
+          )}
+          {/* Remembers the tapped button: Safari does not focus one on a click. */}
+          <main tabIndex={-1} onClickCapture={tap}>
+            {body}
+          </main>
+          {testing && <p className="small">Private: your answers stay in this browser.</p>}
+          {!testing && (
+            <footer className="small">
+              <YourData saved={SAVED[saved]} erase={erase} />
+              <p>
+                A free practice app. It is not from the Government of Canada, and it is not legal advice. Your
+                invitation and{" "}
+                <Out href="https://www.canada.ca/en/services/immigration-citizenship.html">canada.ca</Out> are always
+                right. Quotes are copied from Discover Canada by Immigration, Refugees and Citizenship Canada, without
+                its endorsement.
+              </p>
+            </footer>
+          )}
+        </div>
+      </LazyMotion>
     </MotionConfig>
   );
 }

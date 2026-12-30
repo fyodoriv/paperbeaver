@@ -1,0 +1,57 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "formatter": { "indentStyle": "space", "lineWidth": 120 },
+  // Every rule that failed the gate with Biome 1 fails it now too. Biome 2 dropped some from its recommended set
+  // or only informs about them, and "--error-on-warnings" reaches neither, so each is named here.
+  // noDescendingSpecificity is off, as it was in Biome 1: reordering styles.css to suit it could change the page.
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        "noExcessiveNestedTestSuites": "error",
+        "noExtraBooleanCast": "error",
+        "noFlatMapIdentity": "error",
+        "noForEach": "error",
+        "noUselessCatch": "error",
+        "noUselessConstructor": "error",
+        "noUselessContinue": "error",
+        "noUselessEmptyExport": "error",
+        "noUselessFragments": "error",
+        "noUselessLabel": "error",
+        "noUselessLoneBlockStatements": "error",
+        "noUselessRename": "error",
+        "noUselessSwitchCase": "error",
+        "noUselessTernary": "error",
+        "noUselessThisAlias": "error",
+        "noUselessTypeConstraint": "error",
+        "useFlatMap": "error",
+        "useLiteralKeys": "error",
+        "useWhile": "error"
+      },
+      "performance": {
+        "noDelete": "error"
+      },
+      "suspicious": {
+        "noVar": "error"
+      },
+      "style": {
+        "noDescendingSpecificity": "off",
+        "useTemplate": "error",
+        "useExponentiationOperator": "error",
+        "noInferrableTypes": "error",
+        "noParameterAssign": "error",
+        "noUnusedTemplateLiteral": "error",
+        "noUselessElse": "error",
+        "useAsConstAssertion": "error",
+        "useDefaultParameterLast": "error",
+        "useEnumInitializers": "error",
+        "useNodejsImportProtocol": "error",
+        "useNumberNamespace": "error",
+        "useSelfClosingElements": "error",
+        "useShorthandFunctionType": "error",
+        "useSingleVarDeclarator": "error"
+      }
+    }
+  },
+  "files": { "includes": ["**", "!**/dist", "!**/node_modules", "!**/src/test/fixture.json"] }
+}

@@ -43,7 +43,7 @@ Run from the repo root.
 | Change the podcast | `web/src/exam/audio.json`, then `node scripts/make-feed.mjs --live`; pictures: `web/art/make-art.mjs` | `skills/listen/SKILL.md` |
 | Add an action | `engine/src/app.rs`, then `scripts/export-guides.sh` | `docs/paperwork.md` |
 | Change what is private or sealed | `engine/src/paperwork/` | `docs/threat-model.md`, `docs/privacy.md` |
-| Change agent behavior | `skills/`, `prompts/`, `commands/` | a case in `evals/cases/` |
+| Change agent behavior | `skills/`, `prompts/`, `commands/` | a case in `evals/cases/`, answers in `evals/selftest.json` |
 | Record a hard-to-undo decision | `docs/decisions/NNNN-*.md` | none |
 | Track work | [GitHub issues](https://github.com/fyodoriv/paperbeaver/issues) | none |
 | Report a problem or idea | [`CONTRIBUTING.md`](CONTRIBUTING.md#report-problems-and-ideas): ask before posting | none |
@@ -65,6 +65,7 @@ Run from the repo root.
 10. Each change updates its docs in the same commit.
 11. A new skill or behavior gets a case in `evals/cases/`.
 12. paperbeaver calls no model ([`config/models.yaml`](config/models.yaml)). A new call needs a decision doc.
+    Only the evals call one, by hand ([decision 0007](docs/decisions/0007-evals-call-a-model.md)).
 
 ## Gotchas
 

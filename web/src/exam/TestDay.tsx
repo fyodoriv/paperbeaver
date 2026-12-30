@@ -1,6 +1,6 @@
 import { Out } from "../ui/kit";
-import { OfficeGaps } from "./OfficeGaps";
 import { EXAM, GUIDE, type Progress } from "./core";
+import { OfficeGaps } from "./OfficeGaps";
 
 const IRCC = "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test";
 export const PAGES = {

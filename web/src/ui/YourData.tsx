@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KEY, askedNotTo, canChoose, countingIsOn, forgetVisits, setCounting } from "../count";
+import { askedNotTo, canChoose, countingIsOn, forgetVisits, KEY, setCounting } from "../count";
 import { Button } from "./kit";
 
 /** The privacy promise, on every view, and the button that deletes what is saved. */

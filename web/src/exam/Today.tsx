@@ -1,15 +1,9 @@
 import { useState } from "react";
 import { Bar, Beaver, Button } from "../ui/kit";
-import { Listen } from "./Listen";
-import { OfficeGaps } from "./OfficeGaps";
 import {
-  EXAM,
-  PLACES,
-  type Place,
-  type Progress,
-  type Today as Work,
   addDays,
   daysBetween,
+  EXAM,
   estimate,
   friendly,
   gaps,
@@ -17,10 +11,16 @@ import {
   lastDay,
   localDay,
   missed,
+  PLACES,
+  type Place,
+  type Progress,
   pack,
   passed,
   ready,
+  type Today as Work,
 } from "./core";
+import { Listen } from "./Listen";
+import { OfficeGaps } from "./OfficeGaps";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const chanceText = (x: number) =>
@@ -250,7 +250,11 @@ function PlanForm({
   progress: p,
   day,
   save,
-}: { progress: Progress; day: string; save: (start: string, test: string) => void }) {
+}: {
+  progress: Progress;
+  day: string;
+  save: (start: string, test: string) => void;
+}) {
   const [start, setStart] = useState(p.plan?.start ?? day);
   const [test, setTest] = useState(p.plan?.test ?? addDays(day, FIRST_TRY));
   const [open, setOpen] = useState(!p.plan || p.plan.test < day);

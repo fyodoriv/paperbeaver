@@ -30,7 +30,12 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 17px / 1.5 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  font:
+    17px / 1.5 "Avenir Next",
+    Avenir,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
   overflow-x: clip;
 }
 .app {
@@ -125,8 +130,12 @@ main .btn.quiet {
   color: var(--ink);
   cursor: pointer;
   text-align: center;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, filter
-    0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease,
+    filter 0.15s ease;
 }
 a.btn {
   display: flex;
