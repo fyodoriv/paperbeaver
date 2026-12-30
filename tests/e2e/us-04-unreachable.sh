@@ -18,7 +18,10 @@ import http from "node:http";
 const dir = `${process.env.COPY}/web/src/exam/questions`;
 const all = fs.readdirSync(dir).flatMap((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")));
 const facts = [...all, ...all.map((q) => q.now), ...all.map((q) => q.also)].filter(Boolean);
-const [part, answer, tries] = (process.env.FAULT ?? "").split(" ");
+const words = (url) => facts.flatMap((q) =>
+  q.source === url ? (q.proof ?? []) : q.chapter && url.endsWith(`/${q.chapter}.html`) ? [q.quote] : [],
+).join("\n");
+let [part, answer, tries] = (process.env.FAULT ?? "").split(" ");
 let left = Number(tries ?? Infinity);
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://fake").searchParams.get("u");
@@ -26,13 +29,15 @@ const server = http.createServer((req, res) => {
     if (answer === "silent") return req.socket.destroy();
     if (answer === "empty") return res.end("<main></main>");
     if (answer === "unreadable") return res.end("<main>&#99999999999;</main>");
+    if (answer === "odd-then-silent") {
+      answer = "silent"; // Every later try.
+      return res.end("<title>Busy</title><main>other words</main>");
+    }
+    if (answer === "changed") return res.end(`<title>Members</title><main>${words(url).replaceAll("New Democratic", "Liberal")}</main>`);
     if (answer !== "wrong-words") return res.writeHead(Number(answer)).end();
-    return res.end("<main>other words</main>");
+    return res.end("<title>Please wait</title><main>other words</main>");
   }
-  const words = facts.flatMap((q) =>
-    q.source === url ? (q.proof ?? []) : q.chapter && url.endsWith(`/${q.chapter}.html`) ? [q.quote] : [],
-  );
-  res.end(`<main>${words.join("\n")}</main>`);
+  res.end(`<main>${words(url)}</main>`);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 server.unref();
@@ -59,7 +64,7 @@ run() {
   [ "${KEEP:-}" = 1 ] || rm -rf "$COPY/.cache"
   CODE=0
   OUT="$(COPY="$COPY" FAULT="${2:-}" GITHUB_EVENT_NAME="$1" GITHUB_EVENT_PATH="${EVENT_PATH:-}" \
-    GITHUB_ACTIONS="${ACTIONS:-}" CHECK_GUIDE_WAIT_MS=0 \
+    GITHUB_ACTIONS="${ACTIONS:-}" CHECK_GUIDE_WAIT_MS=0 CHECK_GUIDE_AGAIN_MS="${AGAIN:-60000}" \
     node --import="file://$E2E_TMP/${FAKE:-fake}.mjs" "$COPY/scripts/check-guide.mjs" 2>&1)" || CODE=$?
 }
 exits() { [ "$CODE" -eq "$1" ] || fail "exit $CODE, not $1"; }
@@ -131,8 +136,30 @@ KEEP=1 run pull_request; exits 0; lacks "NOT CHECKED" "is not on"; has "$ALL of 
 # when the site is silent: never "not checked".
 run pull_request "$SITE wrong-words"; exits 1
 KEEP=1 run pull_request "$SITE wrong-words"; exits 1; has "is not on $PAGE"
-[ "$(asked "$PAGE")" -eq 1 ] || fail "asked $(asked "$PAGE") times, not 1"
+[ "$(asked "$PAGE")" -eq 3 ] || fail "asked $(asked "$PAGE") times, not 3"
 KEEP=1 run pull_request "$SITE silent"; exits 1; has "is not on $PAGE"; lacks "NOT CHECKED"
+
+# One odd answer (HTTP 200 without the fact) is asked again. Only that page, and it then passes.
+run pull_request "$SITE wrong-words 1"; exits 0; lacks "NOT CHECKED" "is not on"; has "$ALL of $ALL questions"
+[ "$(asked "$PAGE")" -eq 2 ] || fail "asked $(asked "$PAGE") times, not 2"
+[ "$(grep "^ASKED" <<<"$OUT" | sort | uniq -d)" = "ASKED $PAGE" ] || fail "another page was asked twice"
+run pull_request "canadas-history.html wrong-words 1"; exits 0; has "$ALL of $ALL questions"
+run pull_request "$SITE empty 1"; exits 0; has "$ALL of $ALL questions"
+# A fact that is missing on every try fails, and says what was read. So does a changed fact.
+for fault in wrong-words changed; do
+  title="Please wait"
+  [ "$fault" = wrong-words ] || title=Members
+  run pull_request "$SITE $fault"; exits 1; lacks "NOT CHECKED"
+  has "is not on $PAGE (3 tries; last answer: " " bytes, title \"$title\", from "
+  [ "$(asked "$PAGE")" -eq 3 ] || fail "asked $(asked "$PAGE") times, not 3"
+done
+run pull_request "canadas-history.html wrong-words"; exits 1
+has "quote not in canadas-history" "canadas-history.html; 3 tries; last answer: " "title \"Please wait\""
+# An odd answer and then silence is still a missing fact: never "not checked".
+run pull_request "$SITE odd-then-silent"; exits 1; lacks "NOT CHECKED"
+has "is not on $PAGE (3 tries; last answer: " "title \"Busy\"" "; later tries failed: "
+# The time for asking again is one limit for the whole run. With none left, one try fails.
+AGAIN=0 run pull_request "$SITE wrong-words 1"; exits 1; has "is not on $PAGE (1 try; "
 
 # A dead page, a wrong quote, an empty or unreadable page: always a problem.
 for event in pull_request schedule; do

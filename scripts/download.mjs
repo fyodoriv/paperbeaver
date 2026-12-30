@@ -1,6 +1,7 @@
 // How the guide check and the audio check ask a website, and when a refused page may pass.
 // A page that refuses (403, 429, 5xx) or does not answer is tried 3 times, then it is NOT CHECKED
 // and its site is not asked again in this run. Any other bad answer (404, 410) is a problem.
+// An answer that the caller calls odd (a page without its fact) is asked again in the same 3 tries.
 // One run is one process: the silent sites and the counts below live as long as that process.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -11,32 +12,55 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TRIES = 3;
 /** The wait before the second try; twice this before the third. Tests set 0. */
 const WAIT_MS = Number(process.env.CHECK_GUIDE_WAIT_MS ?? 5000);
+/** The most time that one run adds by asking again after odd answers, waits included. */
+const AGAIN_MS = Number(process.env.CHECK_GUIDE_AGAIN_MS ?? 60_000);
+let added = 0;
 
 /** Sites that did not answer in this run: they are not asked again. */
 const silent = new Set();
 /** Whether any request was made, and whether any got an answer: none at all means no network. */
 export const net = { asked: false, answered: false };
 
-/** `take(response)`, or `dead` (the page is gone or wrong) or `down` (the site refuses or is silent). */
-export async function download(url, options, take) {
+/**
+ * `take(response)`, or `dead` (the page is gone or wrong) or `down` (the site refuses or is silent).
+ * `odd(value)` says that an answer must be asked again. The last odd `value` is returned when no
+ * better one comes, never `down`: `tries` counts the requests, `later` says why the last ones failed.
+ */
+export async function download(url, options, take, odd) {
   const { host } = new URL(url);
   if (silent.has(host)) return { down: `not asked again: ${host} did not answer` };
   let why;
-  for (let i = 0; i < TRIES; i++) {
-    if (i) await new Promise((r) => setTimeout(r, i * WAIT_MS));
+  let last;
+  let tries = 0;
+  while (tries < TRIES) {
+    const wait = tries * WAIT_MS;
+    const again = last !== undefined;
+    const left = again ? AGAIN_MS - added - wait : Infinity;
+    if (left <= 0) break;
+    const start = Date.now();
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    tries++;
     try {
       net.asked = true;
-      const r = await fetch(url, { ...options, signal: AbortSignal.timeout(40_000) });
+      const r = await fetch(url, { ...options, signal: AbortSignal.timeout(Math.min(40_000, left)) });
       net.answered = true;
-      if (r.ok) return { value: await take(r) };
-      why = `HTTP ${r.status}`;
-      if (![403, 429].includes(r.status) && r.status < 500) return { dead: why };
+      if (r.ok) {
+        const value = await take(r);
+        if (!odd?.(value)) return { value, tries };
+        last = { value };
+        why = undefined;
+      } else {
+        why = `HTTP ${r.status}`;
+        if (![403, 429].includes(r.status) && r.status < 500) return { dead: why };
+      }
     } catch (e) {
       why = e.cause?.code ?? e.message;
+    } finally {
+      if (again) added += Date.now() - start;
     }
   }
-  silent.add(host);
-  return { down: why };
+  if (why && tries === TRIES) silent.add(host);
+  return last ? { value: last.value, tries, later: why } : { down: why };
 }
 
 /**

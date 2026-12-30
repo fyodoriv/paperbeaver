@@ -7,6 +7,7 @@
 //   node scripts/check-guide.mjs history    one topic
 //   node scripts/check-guide.mjs --refresh  fetch every page again first
 // Exit 0: no problem found. Exit 1: problems, listed (a missing page, HTTP 404 or 410, is one).
+// A page that answers without a fact is asked 2 more times (60 seconds a run at most, in all).
 // A page that refuses (403, 429, 5xx) or does not answer is tried 3 times, then listed as NOT CHECKED,
 // and its site is not asked again in this run. That is a warning. It fails with exit 3 when a question
 // there is new or changed against the base, when more than 20 questions were not checked, when no
@@ -88,19 +89,41 @@ function read(html) {
 }
 const saved = (file) => norm(fs.readFileSync(file, "utf8"));
 
+/** What was read, so that a person can tell an odd page from a changed fact. */
+function seen(response, html) {
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  return `last answer: ${Buffer.byteLength(html)} bytes, title "${title}", from ${response.url}`;
+}
+
 /**
  * The saved copy, else a new one. A saved copy that lacks some of the `words` is asked again: a
  * login page saved on a bad network must not fail later runs. When that site refuses or is silent,
- * the saved copy stays, and so does its problem.
- * `null` when the page was not read: `lost` then says why.
+ * the saved copy stays, and so does its problem. A new answer that lacks a word is asked again.
+ * `null` when the page was not read: `lost` then says why. `notes[url]` says what was read last.
  */
-async function page(url, file, again, headers, lost, words) {
-  const stale = !again && words.some((w) => !saved(file).includes(norm(w)));
+async function page(url, file, again, headers, lost, words, notes) {
+  const lacks = (text) => words.some((w) => !text.includes(norm(w)));
+  const stale = !again && lacks(saved(file));
   if (again || stale) {
-    const answer = await download(url, { headers }, (r) => r.text());
-    const got = answer.value === undefined ? answer : read(answer.value);
+    const answer = await download(
+      url,
+      { headers },
+      async (r) => {
+        const html = await r.text();
+        return { ...read(html), seen: seen(r, html) };
+      },
+      (got) => got.text === undefined || lacks(norm(got.text)),
+    );
+    const got = answer.value ?? answer;
+    if (answer.value) {
+      const tries = `${answer.tries} ${answer.tries === 1 ? "try" : "tries"}`;
+      notes[url] = `${tries}; ${got.seen}${answer.later ? `; later tries failed: ${answer.later}` : ""}`;
+    }
     if (got.text === undefined) {
-      if (stale && got.down) return saved(file);
+      if (stale && got.down) {
+        notes[url] = `from the saved copy; the site was not read now: ${got.down}`;
+        return saved(file);
+      }
       lost.push({ url, ...got });
       if (got.down) notChecked("check-guide", url, got.down);
       return null;
@@ -112,13 +135,13 @@ async function page(url, file, again, headers, lost, words) {
 
 const strings = (words) => words.flat().filter((w) => typeof w === "string");
 const chapterUrl = (c) => `${BASE}/${c}.html`;
-async function guide(lists, refresh, lost) {
+async function guide(lists, refresh, lost, notes) {
   fs.mkdirSync(CACHE, { recursive: true });
   const out = {};
   for (const c of CHAPTERS) {
     const f = path.join(CACHE, `${c}.txt`);
     const words = strings(lists.flat().filter((q) => q.chapter === c).map((q) => q.quote));
-    out[c] = await page(chapterUrl(c), f, refresh || !fs.existsSync(f), {}, lost, words);
+    out[c] = await page(chapterUrl(c), f, refresh || !fs.existsSync(f), {}, lost, words, notes);
   }
   return out;
 }
@@ -133,20 +156,20 @@ export function official(url) {
 }
 
 /** Every page that proves a fact newer than the guide: `{ url: text }`. */
-async function officialPages(lists, refresh, lost) {
+async function officialPages(lists, refresh, lost, notes) {
   fs.mkdirSync(OFFICIAL, { recursive: true });
   const out = {};
   for (const url of new Set(lists.flat().flatMap((q) => [q.source, q.also?.source, q.now?.source]).filter(official))) {
     const f = path.join(OFFICIAL, `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.txt`);
     const fresh = fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < PAGE_DAYS * DAY_MS;
     const words = strings(lists.flat().flatMap((q) => [q, q.also, q.now].filter((x) => x?.source === url).map((x) => x.proof ?? [])));
-    out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost, words);
+    out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost, words, notes);
   }
   return out;
 }
 
 /** Problems of a fact newer than the guide: `{ source, checked, proof }`. */
-function proven(fact, pages, today, maxDays) {
+function proven(fact, pages, today, maxDays, notes) {
   const out = [];
   if (!official(fact.source)) out.push(`needs a page on an official site, not ${fact.source}`);
   const age = (Date.parse(today) - Date.parse(fact.checked)) / DAY_MS;
@@ -157,7 +180,7 @@ function proven(fact, pages, today, maxDays) {
     out.push("needs proof: words of 12 or more characters from its page");
   else if (official(fact.source) && pages[fact.source] !== null)
     for (const p of fact.proof)
-      if (!(pages[fact.source] ?? "").includes(norm(p))) out.push(`"${p.slice(0, 70)}" is not on ${fact.source}`);
+      if (!(pages[fact.source] ?? "").includes(norm(p))) out.push(`"${p.slice(0, 70)}" is not on ${fact.source}${notes[fact.source] ? ` (${notes[fact.source]})` : ""}`);
   return out;
 }
 
@@ -169,7 +192,7 @@ const hasWords = (text, words) =>
   new RegExp(`(?<![\\p{L}\\p{N}])${norm(words).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(norm(text));
 
 /** `text`: guide chapters. `pages`: official pages. Both hold text that went through `norm`; `null`: not read. */
-export function problems(topic, list, text, pages = {}, today = new Date().toISOString().slice(0, 10)) {
+export function problems(topic, list, text, pages = {}, today = new Date().toISOString().slice(0, 10), notes = {}) {
   const out = [];
   const say = (q, m) => out.push(`${topic}/${q?.id ?? "?"}: ${m}`);
   for (const q of list) {
@@ -183,8 +206,8 @@ export function problems(topic, list, text, pages = {}, today = new Date().toISO
     if (!q.why || q.why.length < 20 || q.why.length > 280) say(q, "why needs 20 to 280 characters");
     if (q.level !== 1 && q.level !== 2) say(q, "level is 1 (core) or 2 (detail)");
     if (topic === "office") {
-      for (const m of proven(q, pages, today, OFFICE_DAYS)) say(q, m);
-      if (q.also) for (const m of proven({ ...q.also, checked: q.checked }, pages, today, OFFICE_DAYS)) say(q, `also: ${m}`);
+      for (const m of proven(q, pages, today, OFFICE_DAYS, notes)) say(q, m);
+      if (q.also) for (const m of proven({ ...q.also, checked: q.checked }, pages, today, OFFICE_DAYS, notes)) say(q, `also: ${m}`);
       if (q.source === LATE_LIST && !ONE_SOURCE[q.id] && (!q.also || q.also.source === LATE_LIST))
         say(q, "needs a second source: the Governor General's list can be months late");
       const name = holder(a[0] ?? "");
@@ -194,8 +217,11 @@ export function problems(topic, list, text, pages = {}, today = new Date().toISO
     }
     if (!CHAPTERS.includes(q.chapter)) say(q, `unknown chapter ${q.chapter}`);
     else if (!q.quote || q.quote.length < 20) say(q, "quote needs 20 or more characters");
-    else if (text[q.chapter] !== null && !text[q.chapter].includes(norm(q.quote))) say(q, `quote not in ${q.chapter}: "${q.quote.slice(0, 70)}"`);
-    if (q.now) for (const m of proven(q.now, pages, today, Infinity)) say(q, `now: ${m}`);
+    else if (text[q.chapter] !== null && !text[q.chapter].includes(norm(q.quote))) {
+      const note = notes[chapterUrl(q.chapter)];
+      say(q, `quote not in ${q.chapter}: "${q.quote.slice(0, 70)}" (${chapterUrl(q.chapter)}${note ? `; ${note}` : ""})`);
+    }
+    if (q.now) for (const m of proven(q.now, pages, today, Infinity, notes)) say(q, `now: ${m}`);
   }
   const four = list.filter((q) => q.answers?.length === 4);
   const longest = four.filter((q) => q.answers.slice(1).every((x) => x.length < q.answers[0].length)).length;
@@ -250,8 +276,9 @@ async function main() {
   const files = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
   const lists = files.map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")));
   const lost = [];
-  const text = await guide(lists, args.includes("--refresh"), lost);
-  const pages = await officialPages(lists, args.includes("--refresh"), lost);
+  const notes = {};
+  const text = await guide(lists, args.includes("--refresh"), lost, notes);
+  const pages = await officialPages(lists, args.includes("--refresh"), lost, notes);
   const down = new Set(lost.filter((x) => x.down).map((x) => x.url));
   const dead = new Set(lost.filter((x) => x.dead).map((x) => x.url));
   if (![...Object.values(text), ...Object.values(pages)].some((t) => t !== null) && down.size) {
@@ -262,7 +289,7 @@ async function main() {
   const unread = [];
   const seen = new Map();
   const bad = uncovered(lists).map((c) => `no question covers the chapter ${c}`);
-  bad.push(...lost.filter((x) => x.dead).map((x) => `${x.url}: ${x.dead}`));
+  bad.push(...lost.filter((x) => x.dead).map((x) => `${x.url}: ${x.dead}${notes[x.url] ? ` (${notes[x.url]})` : ""}`));
   let n = 0;
   let quoted = 0;
   let onPage = 0;
@@ -275,7 +302,7 @@ async function main() {
         seen.set(k, topic);
       }
     if (only.length && !only.includes(topic)) continue;
-    const p = problems(topic, list, text, pages);
+    const p = problems(topic, list, text, pages, undefined, notes);
     bad.push(...p);
     n += list.length;
     for (const q of list) {
