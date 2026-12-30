@@ -170,8 +170,9 @@ pub fn run_as(
         }
         "sources" => {
             let mut all = vec![];
+            let fetch = store::page_fetcher();
             for p in facts::processes() {
-                for c in store::check_sources(&p, f.live, today, &store::fetch_page) {
+                for c in store::check_sources(&p, f.live, today, &fetch) {
                     all.push((p.id, c));
                 }
             }

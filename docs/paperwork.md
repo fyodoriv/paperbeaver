@@ -102,7 +102,9 @@ Ask your agent: "help me with my citizenship application"
 - `bin/paperbeaver doctor`: expect only `ok` lines.
 - `bin/paperbeaver sources`: how old each fact check is.
 - `bin/paperbeaver sources --live`: re-reads every official page. `CHANGED` means a rule moved.
-  `MANUAL` is a PDF: check its quotes by hand.
-  `UNREACHABLE` is a page that could not be read, also after one retry for a short outage.
+  `MANUAL` is a PDF (the file starts with `%PDF`): check its quotes by hand.
+  `UNREACHABLE` is a page that could not be read, also after one retry for a short outage. A blank
+page, or a web page at a `.pdf` address, was not read. After two pages in a row fail on one site,
+the rest of that site's pages are not asked for, and are listed as `UNREACHABLE`.
   Exit code: 1 with any `CHANGED` row. If none, 3 with any `UNREACHABLE` row. Else 0
   (`MANUAL` rows do not fail it).
