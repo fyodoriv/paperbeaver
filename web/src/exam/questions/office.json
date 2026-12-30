@@ -122,8 +122,8 @@
     "answers": ["Salma Lakhani", "Lois Mitchell", "Donald Ethell", "Norman Kwong"],
     "why": "Salma Lakhani represents the Sovereign in Alberta.",
     "level": 1,
-    "source": "https://lieutenantgovernor.ab.ca/about/about-her-honour/",
-    "proof": ["Salma Lakhani was installed as Alberta’s 19th Lieutenant Governor"],
+    "source": "https://www.gg.ca/en/node/94",
+    "proof": ["Salma Lakhani, A.O.E., B.Sc. Lieutenant Governor of Alberta"],
     "checked": "2026-12-29"
   },
   {
@@ -131,7 +131,7 @@
     "place": "alberta",
     "q": "Who leads the Official Opposition in Alberta?",
     "answers": ["Naheed Nenshi", "Rachel Notley", "Danielle Smith", "Jason Kenney"],
-    "why": "Naheed Nenshi leads the second side in the legislature of Alberta: the Official Opposition.",
+    "why": "The opposition leader heads the largest party that is not in government.",
     "level": 1,
     "source": "https://www.assembly.ab.ca/members/members-of-the-legislative-assembly/member-information?mid=0987&legl=31",
     "proof": ["Naheed K. Nenshi was elected", "the Leader of the Official Opposition of Alberta"],
@@ -221,8 +221,8 @@
     "answers": ["Joan Marie Aylward", "Judy Foote", "Frank Fagan", "John Crosbie"],
     "why": "Joan Marie Aylward represents the Sovereign in Newfoundland and Labrador.",
     "level": 1,
-    "source": "https://www.govhouse.nl.ca/her-honour-the-honourable-joan-marie-aylward/",
-    "proof": ["Her Honour The Honourable Joan Marie J. Aylward, O.N.L."],
+    "source": "https://www.gg.ca/en/node/94",
+    "proof": ["Joan Marie J. Aylward, O.N.L. Lieutenant Governor of Newfoundland & Labrador"],
     "checked": "2026-12-29"
   },
   {
@@ -230,7 +230,7 @@
     "place": "newfoundland-and-labrador",
     "q": "Who leads the Official Opposition in Newfoundland and Labrador?",
     "answers": ["John Hogan", "Tony Wakeham", "David Brazil", "Ches Crosbie"],
-    "why": "John Hogan leads the second side in the legislature of Newfoundland and Labrador: the Official Opposition.",
+    "why": "The opposition leader heads the largest party that is not in government.",
     "level": 1,
     "source": "https://www.assembly.nl.ca/Members/OfficeHolders.aspx",
     "proof": ["Leader of the Official Opposition – John Hogan"],
@@ -243,8 +243,8 @@
     "answers": ["R.J. Simpson", "Caroline Cochrane", "Bob McLeod", "Floyd Roland"],
     "why": "R.J. Simpson leads the government of the Northwest Territories. Premier = province or territory, Prime Minister = Canada.",
     "level": 1,
-    "source": "https://www.ntlegislativeassembly.ca/meet-members/mla/rj-simpson",
-    "proof": ["Mr. Simpson was elected Premier of the Northwest Territories"],
+    "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
+    "proof": ["The Hon. R.J. Simpson Office of the Premier"],
     "checked": "2026-12-29"
   },
   {
@@ -278,6 +278,17 @@
     "level": 1,
     "source": "https://lt.gov.ns.ca/",
     "proof": ["Lieutenant Governor of Nova Scotia | The Honourable Mike Savage, ONS"],
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "leader-opposition-nova-scotia",
+    "place": "nova-scotia",
+    "q": "Who leads the Official Opposition in Nova Scotia?",
+    "answers": ["Claudia Chender", "Zach Churchill", "Tim Houston", "Gary Burrill"],
+    "why": "The opposition leader heads the largest party that is not in government.",
+    "level": 2,
+    "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
+    "proof": ["Claudia Chender , MLA -- New Democratic Party Leader of the Opposition"],
     "checked": "2026-12-29"
   },
   {
@@ -317,8 +328,8 @@
     "id": "leader-opposition-quebec",
     "place": "quebec",
     "q": "Who leads the Official Opposition in Quebec?",
-    "answers": ["Charles Milliard", "Pablo Rodriguez", "André Fortin", "Éric Duhaime"],
-    "why": "Charles Milliard leads the second side in the legislature of Quebec: the Official Opposition.",
+    "answers": ["Charles Milliard", "Pablo Rodriguez", "Gabriel Nadeau-Dubois", "Éric Duhaime"],
+    "why": "The opposition leader heads the largest party that is not in government.",
     "level": 1,
     "source": "https://www.assnat.qc.ca/en/deputes/fonctions-parlementaires-ministerielles/fonctions-parlementaires.html",
     "proof": ["Milliard, Charles Leader of the Official Opposition"],
@@ -342,8 +353,8 @@
     "answers": ["Bernadette McIntyre", "Russell Mirasty", "W. Thomas Molloy", "Vaughn Solomon Schofield"],
     "why": "Bernadette McIntyre represents the Sovereign in Saskatchewan.",
     "level": 1,
-    "source": "https://www.ltgov.sk.ca/her-honour-bernadette-mcintyre",
-    "proof": ["Lieutenant Governor Bernadette McIntyre was installed as Saskatchewan’s 24th Lieutenant Governor"],
+    "source": "https://www.gg.ca/en/node/94",
+    "proof": ["M. Bernadette McIntyre, S.O.M. Lieutenant Governor of Saskatchewan"],
     "checked": "2026-12-29"
   },
   {
@@ -351,10 +362,65 @@
     "place": "saskatchewan",
     "q": "Who leads the Official Opposition in Saskatchewan?",
     "answers": ["Carla Beck", "Ryan Meili", "Nicole Sarauer", "Cam Broten"],
-    "why": "Carla Beck leads the second side in the legislature of Saskatchewan: the Official Opposition.",
+    "why": "The opposition leader heads the largest party that is not in government.",
     "level": 1,
+    "source": "https://www.legassembly.sk.ca/mlas/",
+    "proof": ["Carla Beck Leader of the Opposition"],
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "premier-prince-edward-island",
+    "place": "prince-edward-island",
+    "q": "Who is the Premier of Prince Edward Island?",
+    "answers": ["Rob Lantz", "Dennis King", "Wade MacLauchlan", "Robert Ghiz"],
+    "why": "The Premier heads the government of Prince Edward Island.",
+    "level": 2,
     "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
-    "proof": ["Carla Beck , MLA -- Saskatchewan New Democratic Party Leader of the"],
+    "proof": ["The Hon. Rob Lantz -- Progressive Conservative Party"],
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "lieutenant-governor-prince-edward-island",
+    "place": "prince-edward-island",
+    "q": "Who is the Lieutenant Governor of Prince Edward Island?",
+    "answers": ["Wassim Salamoun", "Antoinette Perry", "Frank Lewis", "Barbara Hagerman"],
+    "why": "The Lieutenant Governor represents the Sovereign in the province.",
+    "level": 2,
+    "source": "https://www.gg.ca/en/node/94",
+    "proof": ["Dr. Wassim Salamoun, O.P.E.I. Lieutenant Governor of Prince Edward Island"],
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "premier-yukon",
+    "place": "yukon",
+    "q": "Who is the Premier of Yukon?",
+    "answers": ["Currie Dixon", "Ranj Pillai", "Sandy Silver", "Darrell Pasloski"],
+    "why": "The Premier heads the government of Yukon.",
+    "level": 2,
+    "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
+    "proof": ["The Hon. Currie Dixon -- Yukon Party"],
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "commissioner-yukon",
+    "place": "yukon",
+    "q": "Who is the Commissioner of Yukon?",
+    "answers": ["Adeline Webber", "Angélique Bernard", "Doug Phillips", "Geraldine Van Bibber"],
+    "why": "A territory has a Commissioner, who does much of what a Lieutenant Governor does in a province.",
+    "level": 2,
+    "source": "https://commissionerofyukon.ca/about",
+    "proof": ["The Commissioner of Yukon is the Honourable Adeline Webber."],
+    "checked": "2026-12-29"
+  },
+  {
+    "id": "leader-opposition-yukon",
+    "place": "yukon",
+    "q": "Who leads the Official Opposition in Yukon?",
+    "answers": ["Kate White", "Liz Hanson", "Stacey Hassard", "Currie Dixon"],
+    "why": "The opposition leader heads the largest party that is not in government.",
+    "level": 2,
+    "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
+    "proof": ["Kate White , MLA --Yukon NDP Leader of the Official Opposition"],
     "checked": "2026-12-29"
   }
 ]

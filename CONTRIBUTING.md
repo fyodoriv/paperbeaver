@@ -26,8 +26,18 @@ Local questions are the entries with `place` in `web/src/exam/questions/office.j
 one, use the government's or legislature's own page as `source` and copy the words that prove the name.
 A new host goes into `HOSTS` in `scripts/check-guide.mjs`. Then run `node scripts/check-guide.mjs office`.
 
-Prince Edward Island and Yukon have links only (`LOOK_UP` in `web/src/exam/core.ts`): their official
-sites refused automated reads on 2026-12-29. If a page there can be read, add questions and remove the links.
+The proof must name the holder's surname. Confirm each new name on a second official page.
+
+The app lists every main office with no question (`gaps` in `web/src/exam/core.ts`). Add a question and
+its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29:
+
+| Missing | Why |
+|---|---|
+| Opposition leader of British Columbia and Prince Edward Island | Only one official page we could read names the holder. |
+| Opposition leader of Manitoba | The official pages we read did not agree. |
+| Opposition leader of New Brunswick | We could not confirm the holder. One official list looks out of date. |
+| Commissioner of Nunavut | We could not confirm the holder. |
+| Lieutenant Governor of Quebec | The office's own site did not load. No second page was checked. |
 
 ## Report problems and ideas
 

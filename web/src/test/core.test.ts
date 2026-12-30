@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import {
   EMPTY,
   EXAM,
-  LOOK_UP,
   PLACES,
   type Place,
   type Progress,
@@ -13,6 +12,7 @@ import {
   clean,
   due,
   estimate,
+  gaps,
   lastDay,
   localDay,
   merge,
@@ -53,15 +53,10 @@ test("local office holders are only for people who live there", () => {
   expect(at()).toEqual([]);
 });
 
-test("every province and territory has two office questions, or a link to its own site", () => {
+test("every province and territory has two office questions", () => {
   const places = (Object.keys(PLACES) as Place[]).filter((id) => id !== "toronto");
   expect(places).toHaveLength(13);
-  for (const id of places) {
-    const n = QUESTIONS.filter((q) => q.place === id).length;
-    if (LOOK_UP[id]) expect(n, id).toBe(0);
-    else expect(n, id).toBeGreaterThanOrEqual(2);
-  }
-  expect(Object.keys(LOOK_UP).sort()).toEqual(["prince-edward-island", "yukon"]);
+  for (const id of places) expect(QUESTIONS.filter((q) => q.place === id).length, id).toBeGreaterThanOrEqual(2);
 });
 
 test("options keep every answer; true or false keeps its order", () => {
@@ -201,4 +196,18 @@ test("a local question met before a move does not shrink today's new questions",
   if (!local) throw new Error("no local question");
   const moved = { ...answer(EMPTY, local.id, true, NOW), place: { id: "yukon" as const, t: 2 } };
   expect(today(moved, NOW).met).toBe(0);
+});
+
+test("a removed or added question changes the missing-office line by itself", () => {
+  const without = QUESTIONS.filter((q) => q.id !== "premier-alberta");
+  expect(gaps("alberta").map((g) => g.office)).toEqual([]);
+  expect(gaps("alberta", without).map((g) => g.office)).toEqual(["premier"]);
+  const added = [...QUESTIONS, { ...QUESTIONS[0], id: "lieutenant-governor-quebec", place: "quebec" }];
+  expect(gaps("quebec").map((g) => g.office)).toContain("crown");
+  expect(gaps("quebec", added).map((g) => g.office)).not.toContain("crown");
+  for (const id of Object.keys(PLACES) as Place[])
+    for (const g of gaps(id, [])) {
+      expect(g.why.length, `${id} ${g.office}`).toBeGreaterThan(12);
+      expect(g.href, `${id} ${g.office}`).toMatch(/^https:/);
+    }
 });

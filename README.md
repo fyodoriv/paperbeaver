@@ -51,10 +51,10 @@ Docs map: [docs/README.md](docs/README.md).
 ## Features
 
 - **Exam trainer.** `bin/paperbeaver` opens one HTML file. No server. Views: Today, Practice, Test day, Paperwork.
-  It has 336 practice questions: 304 quote the official guide, and 32 about office holders quote an official page.
+  It has 342 practice questions: 304 quote the official guide, and 38 about office holders quote an official page.
   Mock tests, spaced review, a score estimate and a day plan.
-- **Your place.** Say where you live, and it asks who holds office there. Local questions cover 11 provinces and territories and Toronto.
-  Prince Edward Island and Yukon get links to their official sites instead. Everyone gets the questions about all of Canada.
+- **Your place.** Say where you live, and it asks who holds office there. All 13 provinces and territories, and Toronto, have local questions.
+  Some offices are not covered yet. The app names each one for your place, says why, and links an official page. Everyone gets the questions about all of Canada.
 - **Sealed tracker.** `bin/paperbeaver list`. Every fact cites an official page.
   Dates, trips and scans are encrypted; only you enter them.
 - **Guided application.** `bin/paperbeaver citizenship <verb>`. Read the

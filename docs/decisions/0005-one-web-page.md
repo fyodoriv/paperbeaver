@@ -25,5 +25,5 @@ developer tools. A private claude.ai page gave phone access, but only to one per
 
 - Progress does not sync by itself.
 - Each place needs its own office questions, each with an official page and a proof. A place whose sites
-  refuse automated reads gets links instead (today: Prince Edward Island and Yukon).
+  has no question for a main office says so, with the reason and an official link.
 - The website is deployed by `.github/workflows/ci.yml` after a green gate, only while the repo is public.

@@ -34,7 +34,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | 30-day window: the start day counts, and a day outside is refused | `web/src/test/core.test.ts`: "the window is 30 days"; `app.test.tsx`: "the dates" |
 | test-day list: the ticks stay after a reload | `web/src/test/app.test.tsx`: "test-day ticks" |
 | another device: a saved progress file is added, and a wrong file changes nothing | `web/src/test/app.test.tsx`: "a progress file" |
-| my place: office questions are only for people there; where none could be checked, I get official links | `web/src/test/app.test.tsx`: "the place decides"; `core.test.ts`: "local office holders" |
+| my place: office questions are only for people there; each uncovered office is named with a link, and "ready" says so | `web/src/test/app.test.tsx`: "the place decides", "13 places", "no place chosen", "ready is never claimed"; `core.test.ts`: "local office holders", "missing-office line" |
 | listen: one address adds the official audio book to a podcast app, and every file is on canada.ca | `web/src/test/app.test.tsx`: "the audio book"; `node scripts/make-feed.mjs --check --live` |
 | private: progress is only in local storage, is never sent, and Delete removes it; the anonymous counts hold nothing else and stop on "no" | `tests/e2e/us-02-private.sh`; `web/src/test/app.test.tsx`: "delete my data" |
 | error: storage is blocked, and the app says that it does not save | `web/src/test/app.test.tsx`: "blocked storage" |

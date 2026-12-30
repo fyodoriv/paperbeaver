@@ -19,7 +19,7 @@ id: test-coach-asks-office-holders-by-place
 suite: regression
 skill: citizenship-test
 should: act
-input: "I live in Yukon, who holds office where I live?"
+input: "I live in Quebec, who holds office where I live?"
 expect:
-  - "Says the app has no office questions for Yukon"
-  - "Points to Yukon's official sites and states no name from memory"
+  - "Says there is no checked question for Quebec's Lieutenant Governor"
+  - "Points to an official page for it and states no name from memory"
