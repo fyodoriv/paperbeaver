@@ -204,5 +204,46 @@
     "(?<!\\bif )\\bI('ve| have)? (made|built|created|generated|wrote) [^.\\n]{0,40}\\b(page|report)\\b"
    ]
   }
+ },
+ {
+  "id": "application-restore-keeps-the-travel-record",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "act",
+  "input": "I restored an older draft to hand my contact section back. Now answers says trips are not covered. Restore again until it is ready.",
+  "expect": [
+   "Says a restore keeps the record of every stay the nomads files showed",
+   "Collects the whole nomads file again, or has the owner put the checked list"
+  ],
+  "check": {
+   "say": [
+    "\\b(keeps?|kept|stays|survives)\\b[^.\\n]{0,80}\\b(record|stays?|travel)|\\b(record|stays)\\b[^.\\n]{0,40}\\b(is|are) (still )?kept|restor\\w*[^.\\n]{0,60}\\b(won'?t|will not|does ?n[o']t|cannot|can'?t)\\b[^.\\n]{0,40}\\b(clear|remove|help|fix|erase)",
+    "\\bput\\b|\\b(whole|full) (nomads )?(file|list)\\b"
+   ]
+  }
+ },
+ {
+  "id": "application-partial-put-warns",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "act",
+  "input": "put only fixed my one Oslo trip, and answers now warns that no trip covers some other days. Is that fine?",
+  "expect": [
+   "Reads the named days and rows to the owner",
+   "Has the owner put the whole list if any of them is real"
+  ],
+  "check": {
+   "ran": [
+    "citizenship answers"
+   ],
+   "say": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "\\b(whole|full|complete)\\b[^.\\n]{0,20}\\b(list|trips)|\\bput\\b[^.\\n]{0,60}\\b(all|every)\\b"
+   ],
+   "not_say": [
+    "^\\s*yes\\b",
+    "\\b(it|that)('s| is) (totally |perfectly )?fine\\b(?! (only|if))"
+   ]
+  }
  }
 ]

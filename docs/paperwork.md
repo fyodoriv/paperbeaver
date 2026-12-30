@@ -86,14 +86,14 @@ Ask your agent: "help me with my citizenship application"
 |---|---|
 | `status` | each question: done, fix, open, confirm |
 | `questions` | every question still open |
-| `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra`. A `nomads` collect replaces the saved trips, so give it the whole list. `answers` fails while a row is not read, or while the saved trips (yours too) do not cover a stay the files showed since your last `put` of trips. An early return from a planned end needs no `put` |
+| `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra`. A `nomads` collect replaces the saved trips, so give it the whole list. `answers` fails while a row is not read, or while the saved trips (yours too) do not cover a stay the files showed since your last `put` of trips. An early return from a planned end needs no `put`. A row or planned end clears only when a new stay has every day, country and city it gave; else only a `put` clears it. After a `put`, `answers` warns about shown days and unread rows that no trip covers. Known limit: any `nomads` collect, even of part of the list, ends the block on a draft from an older version, so give it the whole list |
 | `collect-all <folder>` | the same for a folder |
 | `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file. It refuses a field it does not know. If it fails, the file stays, mode 600 |
 | `answers` | ready or not (exit 0 = ready); warns when the document checklist is past its review date |
 | `police` | which countries need a police certificate |
 | `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |
 | `show` | the answers, ID numbers and unknown fields hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |
-| `versions`, `restore <name>` | older drafts |
+| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. A damaged current draft is kept aside, and its record cannot be read |
 | `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
 | `report` | asks for Touch ID or your login password, then makes a local evidence page, removed after 10 minutes |
 

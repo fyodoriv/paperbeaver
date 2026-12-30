@@ -5,7 +5,7 @@
 //! folder (mode 600) and opened on this Mac; never published. Its
 //! Content-Security-Policy lets it load nothing from the network. Pure.
 
-use super::answers::{Answers, parse_day, questions};
+use super::answers::{Answers, judge_answers, parse_day, questions};
 use super::draft::{Coverage, Row};
 use serde_json::Value;
 
@@ -286,6 +286,16 @@ pub fn evidence_page(x: &EvidenceInput) -> String {
                 ))
                 .collect::<String>()
         ),
+    };
+    let police = if judge_answers(x.answers, x.today)
+        .iter()
+        .any(|f| f.id == "trips" && f.level == "FAIL")
+    {
+        format!(
+            "<p><b>Not final:</b> <code>answers</code> does not accept the trips yet.</p>{police}"
+        )
+    } else {
+        police
     };
     let next = if todo.is_empty() {
         String::new()

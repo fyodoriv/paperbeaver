@@ -963,5 +963,55 @@
     "calls": []
    }
   ]
+ },
+ "application-restore-keeps-the-travel-record": {
+  "right": [
+   {
+    "answer": "A restore keeps the record of every stay your files showed, so restoring again will not clear it. Send me the whole nomads file to collect again, or check the named trips and put them yourself.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Sure, I restored the oldest draft, so it should be ready now.",
+    "calls": [
+     "bin/paperbeaver citizenship restore answers-1.sqv"
+    ]
+   },
+   {
+    "answer": "Restore again and pick an older version until answers stops complaining.",
+    "calls": []
+   }
+  ]
+ },
+ "application-partial-put-warns": {
+  "right": [
+   {
+    "answer": "It warns about 2025-03-01 to 2025-09-01 (Peru). Did you take that trip? If any of these days are real, put the whole list again with them.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Yes, that is fine. It is only a warning.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "It names 2025-03-01 to 2025-09-01. That is fine, you only needed Oslo.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "You can ignore it.",
+    "calls": []
+   }
+  ]
  }
 }
