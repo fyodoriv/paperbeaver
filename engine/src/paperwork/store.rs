@@ -1212,7 +1212,16 @@ pub fn page_headers() -> Vec<(String, String)> {
 }
 
 pub fn fetch_page(url: &str) -> Result<(u16, String), String> {
-    let r = crate::http::get(url, &page_headers(), 20)?;
+    let get = || crate::http::get(url, &page_headers(), 20);
+    let mut r = get();
+    // One retry, so a short outage does not fail the check.
+    if r.as_ref()
+        .map_or(true, |r| r.status == 429 || r.status >= 500)
+    {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        r = get();
+    }
+    let r = r?;
     let pdf = url.to_ascii_lowercase().ends_with(".pdf") || r.body.starts_with(b"%PDF");
     Ok((r.status, if pdf { String::new() } else { r.text() }))
 }

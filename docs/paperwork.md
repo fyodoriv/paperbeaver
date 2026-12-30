@@ -103,3 +103,6 @@ Ask your agent: "help me with my citizenship application"
 - `bin/paperbeaver sources`: how old each fact check is.
 - `bin/paperbeaver sources --live`: re-reads every official page. `CHANGED` means a rule moved.
   `MANUAL` is a PDF: check its quotes by hand.
+  `UNREACHABLE` is a page that could not be read, also after one retry for a short outage.
+  Exit code: 1 with any `CHANGED` row. If none, 3 with any `UNREACHABLE` row. Else 0
+  (`MANUAL` rows do not fail it).

@@ -175,8 +175,16 @@ pub fn run_as(
                     all.push((p.id, c));
                 }
             }
-            // Offline it only reports; live, a page that no longer says what we cite fails.
-            let bad = all.iter().any(|(_, c)| c.status == "changed");
+            // Offline it only reports (0). Live: 1 when a page no longer says what we
+            // cite, else 3 when a page could not be read, so not everything was checked.
+            let has = |status| all.iter().any(|(_, c)| c.status == status);
+            let code = if has("changed") {
+                1
+            } else if has("unreachable") {
+                3
+            } else {
+                0
+            };
             let rows: Vec<Value> = all
                 .iter()
                 .map(|(pid, c)| {
@@ -201,10 +209,7 @@ pub fn run_as(
             } else {
                 "facts: run with --live to re-read every official page".into()
             });
-            return Ok((
-                out(&f, Value::Array(rows), lines.join("\n")),
-                if bad { 1 } else { 0 },
-            ));
+            return Ok((out(&f, Value::Array(rows), lines.join("\n")), code));
         }
         "doctor" => {
             let found = store::doctor(user_dir);
