@@ -1,11 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { Bar, Button, Out } from "../ui/kit";
-import { CROWN, EXAM, friendly, GUIDE, options, passed, type Question, question, STUDY_BATCH, TOPICS } from "./core";
+import {
+  CROWN,
+  EXAM,
+  friendly,
+  GUIDE,
+  options,
+  type Progress,
+  passed,
+  type Question,
+  question,
+  STUDY_BATCH,
+  TOPICS,
+} from "./core";
 
 export interface Item {
   id: string;
   options: string[];
   pick: string | null;
+  /** Kept in the open mock until the test is scored or discarded. */
+  guessed?: boolean;
 }
 /** Saved in this browser as it changes, so a refresh never loses a test. */
 export interface Run {
@@ -77,8 +91,32 @@ export function Why({ q }: { q: Question }) {
   );
 }
 
+interface Guesses {
+  cards: Progress["cards"];
+  mark: (id: string, on: boolean) => void;
+}
+
+function Guess({ on, toggle, mock = false }: { on: boolean; toggle: () => void; mock?: boolean }) {
+  return (
+    <div className="row guess">
+      <Button aria-pressed={on} onClick={toggle}>
+        {on && <span aria-hidden="true">✓ </span>}I guessed
+      </Button>
+      {!mock && <span className="small">{on ? "Added to Today" : "Review sooner"}</span>}
+    </div>
+  );
+}
+
+function CorrectGuess({ id, guesses }: { id: string; guesses: Guesses }) {
+  const card = guesses.cards[id];
+  if (!card?.last) return null;
+  const on = card.guess?.on === true;
+  return <Guess on={on} toggle={() => guesses.mark(id, !on)} />;
+}
+
 export function Session({
   run,
+  guesses,
   now,
   change,
   answered,
@@ -86,6 +124,7 @@ export function Session({
   stop,
 }: {
   run: Run;
+  guesses: Guesses;
   now: () => number;
   change: (r: Run) => void;
   /** Practice mode: called once for each answer. */
@@ -143,7 +182,7 @@ export function Session({
 
   const pick = (o: string) => {
     if (shown) return;
-    const items = run.items.map((x, i) => (i === run.at ? { ...x, pick: o } : x));
+    const items = run.items.map((x, i) => (i === run.at && x.pick !== o ? { ...x, pick: o, guessed: undefined } : x));
     if (!mock) {
       const ok = o === q.answers[0];
       answered(it.id, ok);
@@ -221,11 +260,21 @@ export function Session({
           );
         })}
       </div>
+      {mock && it.pick !== null && !asking && (
+        <Guess
+          mock
+          on={it.guessed === true}
+          toggle={() =>
+            change({ ...run, items: run.items.map((x, i) => (i === run.at ? { ...x, guessed: !x.guessed } : x)) })
+          }
+        />
+      )}
       <div aria-live="polite">
         {shown && (
           <div className={`why ${right ? "good" : "bad"}`}>
             <b>{right ? "Right." : "Not right. This one comes back at the end of the round."}</b>
             <Why q={q} />
+            {right && <CorrectGuess id={it.id} guesses={guesses} />}
           </div>
         )}
       </div>
@@ -295,12 +344,14 @@ export function StudyProgress({ left }: { left: number }) {
 
 export function Result({
   run,
+  guesses,
   left,
   more,
   home,
   again,
 }: {
   run: Run;
+  guesses: Guesses;
   left: number;
   more: () => void;
   home: () => void;
@@ -327,6 +378,7 @@ export function Result({
         {!isRight(x) && <p className="bad">Your answer: {x.pick ?? "none"}</p>}
         <p className="good">Right answer: {q.answers[0]}</p>
         <Why q={q} />
+        {isRight(x) && <CorrectGuess id={x.id} guesses={guesses} />}
       </article>
     );
   };

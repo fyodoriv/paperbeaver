@@ -1,7 +1,19 @@
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countRound, countVisit } from "./count";
-import { answer, EXAM, localDay, missed, mockTest, nextStudy, shuffle, stamp, today, unseen } from "./exam/core";
+import {
+  answer,
+  EXAM,
+  localDay,
+  markGuess,
+  missed,
+  mockTest,
+  nextStudy,
+  shuffle,
+  stamp,
+  today,
+  unseen,
+} from "./exam/core";
 import { Practice } from "./exam/Practice";
 import { cleanRun, isRight, makeItem, Result, type Run, Session, score } from "./exam/Session";
 import { TestDay } from "./exam/TestDay";
@@ -128,6 +140,10 @@ export function App({ now = realNow }: { now?: () => number }) {
     }));
   };
   const more = () => start(MORE, nextStudy(progress));
+  const guesses = {
+    cards: progress.cards,
+    mark: (id: string, on: boolean) => change((p) => markGuess(p, id, on, now())),
+  };
   const finish = useCallback(
     (r: Run) => {
       if (!open.current.run) return; // already finished
@@ -138,7 +154,7 @@ export function App({ now = realNow }: { now?: () => number }) {
         change((p) => {
           // A blank answer says nothing about what the learner knows.
           const picked = r.items.filter((x) => x.pick !== null);
-          const next = picked.reduce((q, x) => answer(q, x.id, isRight(x), at), p);
+          const next = picked.reduce((q, x) => answer(q, x.id, isRight(x), at, x.guessed === true), p);
           return { ...next, mocks: [...next.mocks, { at, right: score(r.items), of: r.items.length }].slice(-50) };
         });
       }
@@ -187,6 +203,7 @@ export function App({ now = realNow }: { now?: () => number }) {
     route === "test" && run ? (
       <Session
         run={run}
+        guesses={guesses}
         now={now}
         change={setRun}
         answered={(id, right) => change((p) => answer(p, id, right, now()))}
@@ -194,7 +211,14 @@ export function App({ now = realNow }: { now?: () => number }) {
         stop={stop}
       />
     ) : route === "result" && done ? (
-      <Result run={done} left={unseen(progress).length} more={more} home={() => go("today")} again={mock} />
+      <Result
+        run={done}
+        guesses={guesses}
+        left={unseen(progress).length}
+        more={more}
+        home={() => go("today")}
+        again={mock}
+      />
     ) : route === "practice" ? (
       <Practice progress={progress} start={(t, ids) => start(t, shuffle(ids))} />
     ) : route === "test-day" ? (

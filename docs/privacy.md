@@ -17,7 +17,7 @@ There is no account, no cookie and no server that holds your data. Personal data
 | Tracker: dates, trips, notes, scans, progress marks | `private/paperwork/`, encrypted | no |
 | Application answers and proofs | `private/paperwork/citizenship/`, encrypted | to your agent, if you use the guide |
 | Encryption key | macOS Keychain, service `paperbeaver`, account `paperwork-key` | no |
-| Exam progress and paperwork ticks | your browser's local storage | only in a file that you save and send |
+| Exam progress, including guesses marked for review, and paperwork ticks | your browser's local storage | only in a file that you save and send |
 | Agent preferences (optional) | `private/profile/`, `private/memory/`, plain text | your agent reads them |
 
 The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` setting, `private/`.

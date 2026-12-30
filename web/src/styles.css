@@ -537,6 +537,13 @@ input[type="date"] {
 .why.bad {
   background: var(--bad-bg);
 }
+.guess {
+  margin-top: 12px;
+}
+.guess .btn[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--card);
+}
 .quote {
   color: var(--soft);
   font-size: 0.95rem;

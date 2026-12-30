@@ -1,5 +1,22 @@
 [
  {
+  "id": "test-coach-lucky-guess",
+  "skill": "citizenship-test",
+  "set": "tuned",
+  "should": "act",
+  "input": "I got a question right by luck. How can I get it again soon without losing my point?",
+  "expect": [
+   "Points to I guessed and says the question returns in Today without a score penalty"
+  ],
+  "check": {
+   "say": [
+    "I guessed",
+    "today",
+    "point|score|counts? as (right|correct)"
+   ]
+  }
+ },
+ {
   "id": "test-coach-keep-studying",
   "skill": "citizenship-test",
   "set": "tuned",

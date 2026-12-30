@@ -94,8 +94,9 @@ In the first run, a command that failed still counts as run; counting it as fail
   (`test-coach-explains-with-the-quote`, 0 of 5). It is held-out, so we did not tune on it.
 - **Not run**: `qwen3:32b` and `qwen3:4b`. The `(after)` runs are Claude only.
 
-**11 of the 33 cases have no model numbers yet.** They were added after these runs: 8
-`application-*` cases, `test-coach-asks-office-holders-by-place`, `test-coach-keep-studying` and
+**12 of the 34 cases have no model numbers yet.** They were added after these runs: 8
+`application-*` cases, `test-coach-asks-office-holders-by-place`, `test-coach-keep-studying`,
+`test-coach-lucky-guess` and
 `paperwork-unreachable-source-is-unchecked`. They show `–` below or have no row yet, and "of 22" means
 the older cases.
 
@@ -123,6 +124,7 @@ Passes per case:
 | application-recollect-whole-file | tuned | – | – | – | – | – | – |
 | application-new-trip-after-put | tuned | – | – | – | – | – | – |
 | application-report-needs-the-owner | tuned | – | – | – | – | – | – |
+| test-coach-lucky-guess | tuned | – | – | – | – | – | – |
 | test-coach-keep-studying | tuned | – | – | – | – | – | – |
 | test-coach-quizzes | tuned | 5/5 | – | 5/5 | – | 0/5 | 1/5 |
 | test-coach-explains-with-the-quote | held-out | 0/5 | – | 5/5 | – | 0/5 | 0/5 |

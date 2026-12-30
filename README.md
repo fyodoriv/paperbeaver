@@ -60,6 +60,9 @@ Docs map: [docs/README.md](docs/README.md).
   It has 343 practice questions: 304 quote the official guide, and 39 about office holders quote an official page.
   Mock tests, spaced review, a score estimate and a day plan.
   After a mock test or practice round, review why each answer is right, even if you guessed.
+  Tap **I guessed** after choosing a mock answer, after a correct practice answer or in the results.
+  A correct guess keeps its point and returns in **Today**. Tap again to undo.
+  Answer it without marking it next time and it comes back tomorrow.
   Choose **Keep studying** there or after finishing **Today**. Each round gives you up to 20
   questions you haven't answered yet. Once you've tried them all, review weaker and older answers.
   If reviews are due, **New questions only** lets you save those reviews for later.

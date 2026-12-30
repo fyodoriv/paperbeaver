@@ -11,6 +11,7 @@ import {
   gaps,
   lastDay,
   localDay,
+  markGuess,
   merge,
   missed,
   mockTest,
@@ -87,6 +88,31 @@ test("a second right answer on the same day does not count as remembering", () =
   const again = answer(answer(EMPTY, id, false, NOW), id, true, NOW + 1000);
   expect(again.cards[id].due).toBe("2028-05-03");
   expect(missed(again)).toEqual([]);
+});
+
+test("a guess brings a strong card back today without changing the score, and can be undone", () => {
+  const id = QUESTIONS[0].id;
+  const known = answer(answer(EMPTY, id, true, NOW - DAY), id, true, NOW);
+  const marked = markGuess(known, id, true, NOW + 1);
+  expect(today(marked, NOW).review).toEqual([id]);
+  expect(missed(marked)).toEqual([]);
+  expect(marked.cards[id]).toMatchObject({ right: 2, wrong: 0, last: true });
+  expect(nextStudy(marked)).not.toContain(id);
+  const saved = clean(JSON.parse(pack(marked)));
+  expect(today(merge(known, saved), NOW).review).toEqual([id]);
+  const undone = markGuess(saved, id, false, NOW + 2);
+  expect(today(merge(saved, undone), NOW + DAY).review).toEqual([]);
+  const reviewed = answer(saved, id, true, NOW + 3);
+  expect(today(reviewed, NOW).review).toEqual([]);
+  expect(today(reviewed, NOW + DAY).review).toEqual([id]);
+  expect(markGuess(answer(marked, id, false, NOW + 3), id, true, NOW + 4).cards[id].guess).toBeUndefined();
+});
+
+test("a guess gets priority in extra review once the whole bank is covered", () => {
+  const id = QUESTIONS[0].id;
+  const p = answer(all(EMPTY, true, NOW), id, true, NOW + 1);
+  expect(nextStudy(p)).not.toContain(id);
+  expect(nextStudy(markGuess(p, id, true, NOW + 2))).toContain(id);
 });
 
 test("the plan meets every question before the test, and stops at the day's goal", () => {
