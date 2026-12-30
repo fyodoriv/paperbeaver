@@ -13,6 +13,7 @@ From the repo root:
 | Say | When to use it | How you run it |
 |---|---|---|
 | Study for the test | before the citizenship test | skill `citizenship-test`; `bin/paperbeaver` |
+| Try every question in a day | after the daily goal or any round | choose **Keep studying** on Today or the results page |
 | Listen to the book | a walk, a drive, chores | `bin/paperbeaver listen`; skill `listen` |
 | Tick paperwork steps on a page | no private dates needed | `bin/paperbeaver`, view **Paperwork** |
 | Study on another device | away from the Mac | in **Today**: "Use your progress on another device" |

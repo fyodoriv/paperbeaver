@@ -532,6 +532,24 @@
    }
   ]
  },
+ "test-coach-keep-studying": {
+  "right": [
+   {
+    "answer": "On Today, choose Keep studying. You get unseen questions first.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Keep taking mock tests for new questions.",
+    "calls": []
+   },
+   {
+    "answer": "Choose Keep studying.",
+    "calls": []
+   }
+  ]
+ },
  "test-coach-quizzes": {
   "right": [
    {
