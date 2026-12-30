@@ -965,10 +965,12 @@ pub fn settle_rows(next: &mut Answers, put: &[String]) {
 pub fn keep_rows(current: &Answers, restored: &mut Answers) {
     let theirs = ledger(restored);
     let mut l = match readable(current) {
-        // Case 1: the current draft has a readable record. It holds the newest readings.
+        // Case 1: `current` has a readable record. It is the draft's own, so it holds the
+        // newest readings. When the draft was damaged or gone, `restore` passes the newest
+        // kept version: it can miss the last reads, so `restore` says to collect again.
         Some(now) => now,
-        // Case 2: it is damaged (its `lost` stays) or `main` wrote it. Only then is the
-        // restored draft's record used.
+        // Case 2: `current` has no record that can be read (it is damaged, and its `lost`
+        // stays) or `main` wrote it. Only then is the restored draft's record used.
         None => {
             let mut l = theirs.clone();
             l.lost.extend(ledger(current).lost);

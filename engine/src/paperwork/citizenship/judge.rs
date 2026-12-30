@@ -541,25 +541,41 @@ pub fn run_as(
             let name = arg.filter(|n| list_versions(&file).iter().any(|v| v == n)).ok_or("usage: restore <name from versions>")?;
             let mut old = read_answers(&versions_dir(&file).join(name))?;
             let had_draft = file.exists();
-            let damaged = match read_answers(&file) {
-                Ok(current) => {
-                    keep_record(&current, &mut old, today);
+            // A missing file reads as an empty draft: that is not a current record.
+            let current = had_draft.then(|| read_answers(&file).ok()).flatten();
+            match &current {
+                Some(current) => {
+                    keep_record(current, &mut old, today);
                     keep_version(&file, 100)?;
-                    None
                 }
-                // It may be the only copy of something: moved aside, never removed.
-                Err(_) => {
-                    keep_record(&Answers::default(), &mut old, today);
-                    Some(set_aside(&file)?)
+                // With no draft to read, the newest kept version holds the newest record.
+                None => {
+                    let newest = list_versions(&file)
+                        .iter()
+                        .rev()
+                        .find_map(|n| read_answers(&versions_dir(&file).join(n)).ok());
+                    keep_record(&newest.unwrap_or_default(), &mut old, today);
                 }
+            }
+            // It may be the only copy of something: moved aside, never removed.
+            let damaged = if had_draft && current.is_none() {
+                Some(set_aside(&file)?)
+            } else {
+                None
             };
             write_answers(&file, &old)?;
-            out = match damaged {
-                None if had_draft => format!("restored {name} (the draft before it is kept too)"),
-                None => format!("restored {name}"),
-                Some(at) => format!(
-                    "restored {name}\nthe draft before it is damaged and its travel record could not be read; it is kept as {}. `collect nomads` with the whole file again. Its lease and LinkedIn rows are lost too: `collect leases` and `collect linkedin` with every file again",
+            let lost = match (&current, damaged) {
+                (Some(_), _) => None,
+                (None, Some(at)) => Some(format!(
+                    "is damaged and could not be read; it is kept as {}",
                     at.display()
+                )),
+                (None, None) => Some("is gone".into()),
+            };
+            out = match lost {
+                None => format!("restored {name} (the draft before it is kept too)"),
+                Some(lost) => format!(
+                    "restored {name}\nthe draft before it {lost}. The record of your files comes from the newest kept version, which can miss your last reads: `collect nomads` with the whole file again, and `collect leases` and `collect linkedin` with every file again"
                 ),
             };
             // The record of the files stays, so say at once which rows only the list has,

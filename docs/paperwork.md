@@ -93,7 +93,7 @@ Ask your agent: "help me with my citizenship application"
 | `police` | which countries need a police certificate |
 | `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |
 | `show` | the answers, ID numbers and unknown fields hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |
-| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. It keeps the current record of lease and LinkedIn files ([below](#lease-and-linkedin-rows)). A damaged current draft is kept aside, and its record cannot be read: collect nomads, leases and linkedin again |
+| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. It keeps the current record of lease and LinkedIn files ([below](#lease-and-linkedin-rows)). A damaged current draft is kept aside. When the current draft is damaged or gone, the record comes from the newest kept version: collect nomads, leases and linkedin again |
 | `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
 | `report` | asks for Touch ID or your login password, then makes a local evidence page, removed after 10 minutes |
 
@@ -127,8 +127,9 @@ row is open.
   gives now is named too, by `restore` itself and then by `answers`: your next `collect` of that
   kind removes it. To keep it, add it back to its file and collect that file again, or `put` the
   list. So collect again after a `restore`.
-  If the current draft has no record that can be read (it is damaged, or an older version wrote
-  it), the record of the restored draft is used.
+  If the current draft is damaged or gone, the record comes from the newest kept version. It can
+  miss your last reads, so collect every file again. If an older version of paperbeaver wrote
+  the current draft, it has no record, and the record of the restored draft is used.
 - **A removed row is said.** When a `collect` takes a row out of your list, it prints the days
   of that row. This also happens when you write a file again under the same name with fewer rows,
   so write the whole list each time.

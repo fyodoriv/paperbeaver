@@ -2500,3 +2500,110 @@ fn a_collect_that_removes_no_row_says_nothing_about_removing() {
     let said = collect(&u, "leases", &[("leases.csv", &leases(&[BAD]))]);
     assert_eq!(removed_line(&said), None, "{said}");
 }
+
+// ---- restore with no draft to read: the newest kept version holds the record ----
+
+#[derive(Clone, Copy)]
+enum Gone {
+    Damaged,
+    Deleted,
+}
+const GONE: [(Gone, &str); 2] = [(Gone::Damaged, "damaged"), (Gone::Deleted, "deleted")];
+
+/// v1 is the draft after `a/leases.csv` was read as `first`. v2 is the draft after `next`
+/// was read too. Then the current draft is lost. Returns (v1, v2).
+fn lost_after_two_reads(
+    u: &Path,
+    how: Gone,
+    first: &[&str],
+    next: (&str, &[&str]),
+) -> (String, String) {
+    ready_but_for_the_lists(u);
+    let read = |u: &Path, name: &str, rows: &[&str]| {
+        collect_bytes(u, "leases", name, leases(rows).as_bytes());
+    };
+    read(u, "a/leases.csv", first);
+    let jobs = |name: &str, text: &str| {
+        collect(u, "linkedin", &[(name, text)]);
+    };
+    let (v1, v2);
+    if next.0 == "a/leases.csv" {
+        v1 = kept_before(u, || read(u, next.0, next.1));
+    } else {
+        // A read that adds no saved row keeps no version: another step keeps v1.
+        v1 = kept_before(u, || jobs("Positions.csv", JOBS));
+        read(u, next.0, next.1);
+    }
+    v2 = kept_before(u, || put_job(u));
+    match how {
+        Gone::Damaged => std::fs::write(D::answers_file(u), "damaged").unwrap(),
+        Gone::Deleted => std::fs::remove_file(D::answers_file(u)).unwrap(),
+    }
+    (v1, v2)
+}
+/// `restore`, which must say that every file is to be collected again.
+fn restore_after_loss(u: &Path, version: &str) {
+    let (said, _) = run(u, &["restore", version]);
+    for words in [
+        "collect nomads",
+        "`collect leases` and `collect linkedin` with every file again",
+    ] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
+}
+/// The bad row of `b/abroad.csv` is named, and nothing is final.
+fn open_row_is_named(u: &Path) {
+    let (out, code) = answers(u);
+    assert!(
+        code != 0 && out.contains("abroad.csv row 2 (no end date it can read)"),
+        "{out}"
+    );
+    let (police, _) = run(u, &["police"]);
+    assert!(police.contains("not final"), "{police}");
+}
+
+#[test]
+fn an_unread_row_stays_named_after_two_restores_over_a_lost_draft() {
+    for (how, tag) in GONE {
+        let u = user(&format!("gone-a-{tag}"));
+        let (v1, v2) = lost_after_two_reads(&u, how, &[CANADA], ("b/abroad.csv", &[BAD]));
+        restore_after_loss(&u, &v1);
+        run(&u, &["restore", &v2]);
+        open_row_is_named(&u);
+    }
+}
+
+#[test]
+fn a_home_stays_after_two_restores_over_a_lost_draft_and_a_collect() {
+    for (how, tag) in GONE {
+        let u = user(&format!("gone-b-{tag}"));
+        let (v1, v2) = lost_after_two_reads(&u, how, &[CANADA], ("b/abroad.csv", &[LONG]));
+        restore_after_loss(&u, &v1);
+        run(&u, &["restore", &v2]);
+        collect_bytes(&u, "leases", "a/old.csv", leases(&[OLD_HOME]).as_bytes());
+        assert_eq!(sample_ends(&u), ["2024-03-20"], "{tag}");
+    }
+}
+
+#[test]
+fn a_fixed_date_stays_fixed_after_two_restores_over_a_lost_draft() {
+    for (how, tag) in GONE {
+        let u = user(&format!("gone-c-{tag}"));
+        let fixed: (&str, &[&str]) = ("a/leases.csv", &[CANADA, LONG]);
+        let (v1, v2) = lost_after_two_reads(&u, how, &[CANADA, SHORT], fixed);
+        restore_after_loss(&u, &v1);
+        run(&u, &["restore", &v2]);
+        collect_bytes(&u, "leases", "a/old.csv", leases(&[OLD_HOME]).as_bytes());
+        assert_eq!(sample_ends(&u), ["2024-03-20"], "{tag}");
+    }
+}
+
+#[test]
+fn an_unread_row_is_named_after_one_restore_over_a_lost_draft() {
+    for (how, tag) in GONE {
+        let u = user(&format!("gone-e-{tag}"));
+        let (v1, _) = lost_after_two_reads(&u, how, &[CANADA], ("b/abroad.csv", &[BAD]));
+        restore_after_loss(&u, &v1);
+        open_row_is_named(&u);
+    }
+}
