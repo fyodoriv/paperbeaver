@@ -77,3 +77,4 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | happy: quotes, processes, web copy and action list agree | `tests/e2e/us-04-facts.sh` |
 | error: a made-up quote, a wrong or old office holder, or a chapter with no question is reported | `tests/e2e/us-04-bad-quote.sh` |
 | error: with no network nothing passes, and a process with no source fails | `tests/e2e/us-04-fail-closed.sh` |
+| error: an old question on a refused page is a warning; a new or changed one, more than 20, no network, a dead page or a missing quote fails | `tests/e2e/us-04-unreachable.sh` |
