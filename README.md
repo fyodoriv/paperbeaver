@@ -37,6 +37,8 @@ Or run one line. It is safe to run again, and it also updates:
 20 cases every run, Haiku 18, and the local model qwen3:14b 6 (one of its 6 passes a rule that code cannot
 check: propose only one step): [results](evals/README.md#results).
 
+[How AI agents built this, and how code checks them](docs/how-agents-built-this.md), with what failed.
+
 Docs map: [docs/README.md](docs/README.md).
 
 ## Use cases
