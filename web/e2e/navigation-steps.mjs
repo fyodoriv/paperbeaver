@@ -103,13 +103,15 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
   };
   /**
    * A real tap on each of two buttons, about 130 ms apart. The page reads the gap from the taps themselves:
-   * over 500 ms is not a double tap, so that try proves nothing. 3 valid tries, in 5 at most.
+   * over 500 ms is not a double tap, so that try proves nothing and is repeated, 5 tries at most.
+   * One valid try is enough: a missing guard lets the second tap act every time, and more tries
+   * made the Windows job too slow.
    */
   const doubleTap = async (what, height, ready, first, second, held) => {
     const gaps = [];
-    let valid = 0;
-    let failed = 0;
-    for (let i = 0; i < 5 && valid < 3; i++) {
+    let valid = false;
+    let acted = false;
+    for (let i = 0; i < 5 && !valid; i++) {
       await ready();
       await p.setViewportSize({ width: 320, height });
       await p.evaluate(() => {
@@ -123,12 +125,12 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       const [a, b] = await p.evaluate(() => window.taps);
       gaps.push(Math.round(b - a));
       if (!(b - a <= 500)) continue;
-      valid++;
-      if (!(await held())) failed++;
+      valid = true;
+      acted = !(await held());
     }
     console.log(`${label} ${what}: taps ${gaps.join(", ")} ms apart`);
-    await check(valid > 0, `${what}: no valid try, the taps were ${gaps.join(", ")} ms apart`);
-    await check(failed === 0, `${what}: the second tap acted in ${failed} of ${valid} double taps`);
+    await check(valid, `${what}: no valid try, the taps were ${gaps.join(", ")} ms apart`);
+    await check(!acted, `${what}: the second tap of a double tap acted`);
   };
   const finishTest = async () => {
     while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
