@@ -1,7 +1,7 @@
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countRound, countVisit } from "./count";
-import { answer, EXAM, localDay, missed, mockTest, shuffle, stamp, today } from "./exam/core";
+import { answer, EXAM, localDay, missed, mockTest, nextStudy, shuffle, stamp, today, unseen } from "./exam/core";
 import { Practice } from "./exam/Practice";
 import { cleanRun, isRight, makeItem, Result, type Run, Session, score } from "./exam/Session";
 import { TestDay } from "./exam/TestDay";
@@ -13,6 +13,7 @@ import { Button, Go, Out } from "./ui/kit";
 import { YourData } from "./ui/YourData";
 
 const RUN_KEY = "paperbeaver-run";
+const MORE = "Keep studying";
 const SAVED = {
   browser: "Your answers, dates and ticks are saved only in this browser, on this device.",
   off: "This browser does not save your progress. Use a normal window, not a private one.",
@@ -92,9 +93,9 @@ export function App({ now = realNow }: { now?: () => number }) {
     // Safari does not scroll to a button that gets the focus.
     keep.current?.scrollIntoView?.({ block: "center" });
   }, [swap]);
-  // Another page, or the open round changed: the question is over.
+  // The offered round can be out of date after a place change or progress import.
   // biome-ignore lint/correctness/useExhaustiveDependencies: these changes are what end it
-  useEffect(() => setSwap(null), [route, run]);
+  useEffect(() => setSwap(null), [route, run, progress]);
   const begin = (r: Run) => {
     setDone(null);
     setRun(r);
@@ -105,7 +106,8 @@ export function App({ now = realNow }: { now?: () => number }) {
   const offer = (title: string, make: () => Run) => {
     // The first tap moved the page under the finger: the rest of a double tap changes nothing.
     if (swap && tappedAt.current - asked.current <= 500) return;
-    if (run?.title === title) return go("test");
+    // Continue resumes the saved round. Extra study starts from the current place and progress.
+    if (run?.title === title && title !== MORE) return go("test");
     if (!run?.items.some((x) => x.pick !== null)) return begin(make());
     asked.current = tappedAt.current;
     setSwap({ title, make });
@@ -125,6 +127,7 @@ export function App({ now = realNow }: { now?: () => number }) {
       ends: now() + EXAM.minutes * 60_000,
     }));
   };
+  const more = () => start(MORE, nextStudy(progress));
   const finish = useCallback(
     (r: Run) => {
       if (!open.current.run) return; // already finished
@@ -191,7 +194,7 @@ export function App({ now = realNow }: { now?: () => number }) {
         stop={stop}
       />
     ) : route === "result" && done ? (
-      <Result run={done} home={() => go("today")} again={mock} />
+      <Result run={done} left={unseen(progress).length} more={more} home={() => go("today")} again={mock} />
     ) : route === "practice" ? (
       <Practice progress={progress} start={(t, ids) => start(t, shuffle(ids))} />
     ) : route === "test-day" ? (
@@ -205,6 +208,7 @@ export function App({ now = realNow }: { now?: () => number }) {
         now={now()}
         study={() => start("Today’s questions", [...work.review, ...work.fresh])}
         mock={mock}
+        more={more}
         repeat={() => start("Missed questions", shuffle(missed(progress)))}
         plan={(s, t) => change((p) => ({ ...p, plan: { start: s, test: t, t: stamp(now(), p.plan) } }))}
         live={(id) => change((p) => ({ ...p, place: { id, t: stamp(now(), p.place) } }))}
@@ -231,8 +235,8 @@ export function App({ now = realNow }: { now?: () => number }) {
           {run && !testing && swap && (
             <div className="ask" role="alertdialog" aria-labelledby="swap-title">
               <p id="swap-title">
-                <b>{run.title}</b> is still open. Close it and start <b>{swap.title}</b>? The answers you gave stay
-                saved.
+                <b>{run.title}</b> is still open. Close it and start{" "}
+                {swap.title === run.title ? "a new round" : <b>{swap.title}</b>}? The answers you gave stay saved.
               </p>
               <div className="row">
                 <Button

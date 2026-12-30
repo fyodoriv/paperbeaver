@@ -14,6 +14,7 @@ import {
   merge,
   missed,
   mockTest,
+  nextStudy,
   options,
   PLACES,
   type Place,
@@ -104,6 +105,55 @@ test("a missed new question still counts toward today's new ones", () => {
   let p = answer(EMPTY, w.fresh[0], false, NOW);
   p = answer(p, w.fresh[0], true, NOW + 1000);
   expect(today(p, NOW + 2000)).toMatchObject({ met: 1, goal: w.goal });
+});
+
+test("keep studying covers every eligible question in one day without repeating a batch", () => {
+  for (const place of [null, ...(Object.keys(PLACES) as Place[])]) {
+    let p: Progress = { ...EMPTY, place: place && { id: place, t: NOW } };
+    const remaining = new Set(bank(p).map((q) => q.id));
+    const first = today(p, NOW);
+    for (const id of first.fresh) {
+      remaining.delete(id);
+      p = answer(p, id, true, NOW);
+    }
+    expect(today(p, NOW).fresh).toEqual([]);
+    while (remaining.size) {
+      const ids = nextStudy(p);
+      expect(ids).toHaveLength(Math.min(20, remaining.size));
+      for (const id of ids) {
+        expect(remaining.delete(id), id).toBe(true);
+        p = answer(p, id, true, NOW);
+      }
+    }
+    expect(today(p, NOW)).toMatchObject({ review: [], fresh: [], goal: first.goal });
+    expect(p.mocks).toHaveLength(0);
+  }
+});
+
+test("keep studying after coverage revisits misses and rotates through older answers", () => {
+  let p = all(EMPTY, true, NOW);
+  const ids = bank(p).map((q) => q.id);
+  const missedId = ids[ids.length - 1];
+  p = answer(p, missedId, false, NOW + 1);
+  const first = nextStudy(p);
+  expect(first).toContain(missedId);
+  expect(new Set(first).size).toBe(20);
+  for (const id of first) p = answer(p, id, true, NOW + 2);
+  const second = nextStudy(p);
+  expect(second).toHaveLength(20);
+  expect(second.some((id) => first.includes(id))).toBe(false);
+  expect(p.cards[missedId].box).toBe(0);
+});
+
+test("keep studying makes room for older answers even with many weak ones", () => {
+  let p = all(EMPTY, true, NOW);
+  for (const { id } of bank(p).slice(0, 40)) {
+    p = answer(p, id, false, NOW + 1);
+    p = answer(p, id, true, NOW + 2);
+  }
+  const round = nextStudy(p);
+  expect(round.filter((id) => p.cards[id].box === 0)).toHaveLength(10);
+  expect(round.filter((id) => p.cards[id].box === 1)).toHaveLength(10);
 });
 
 test("due questions come weakest first", () => {

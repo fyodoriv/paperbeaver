@@ -12,6 +12,9 @@ Never ask for a UCI, an application number or any ID number. If one appears, do 
 1. Run `bin/paperbeaver` to open the app. Point to **Today**.
 2. Ask how it goes: the estimated score, weak topics, time per day. You cannot read their browser
    progress. Ask, do not guess.
+3. To go past the daily goal, choose **Keep studying** on **Today** or on the results page.
+   Each round starts with up to 20 unseen questions. When none remain, review weaker and older answers.
+   If reviews are due, **New questions only** saves the reviews for later.
 
 ## Quiz in chat
 

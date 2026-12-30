@@ -276,7 +276,7 @@ export interface Today {
   goal: number;
 }
 const FRESH_MIN = 10;
-/** More new questions than this in one day do not stick. */
+/** Limit the daily goal. Extra study rounds are optional. */
 const FRESH_MAX = 60;
 /** A plan with no test date spreads the questions over this many days. */
 const FREE_DAYS = 14;
@@ -300,6 +300,27 @@ export function today(p: Progress, now: number, random = Math.random): Today {
     );
   const fresh = [...level(1), ...level(2)].slice(0, Math.max(0, goal - met));
   return { review: due(p, day), fresh, met, goal };
+}
+
+export const STUDY_BATCH = 20;
+
+/** Keep going past the daily goal. Finish the last new questions in a shorter round. */
+export function nextStudy(p: Progress, random = Math.random): string[] {
+  const fresh = unseen(p);
+  if (fresh.length) return shuffle(fresh, random).slice(0, STUDY_BATCH);
+
+  // A same-day correction leaves a card in its weak box. Rest recent successes for a round.
+  const oldest = shuffle(
+    bank(p).map((q) => q.id),
+    random,
+  ).sort((a, b) => p.cards[a].t - p.cards[b].t);
+  const recent = new Set(oldest.slice(-STUDY_BATCH));
+  const weak = oldest
+    .filter((id) => !p.cards[id].last || !recent.has(id))
+    .sort((a, b) => Number(p.cards[a].last) - Number(p.cards[b].last) || p.cards[a].box - p.cards[b].box)
+    .slice(0, STUDY_BATCH / 2);
+  // Leave at least half the round for older answers so every question gets another turn.
+  return [...new Set([...weak, ...oldest])].slice(0, STUDY_BATCH);
 }
 
 /** A mock test: 20 different questions, at most two about who holds office. */
