@@ -24,8 +24,10 @@ it names no current office holder.
 - `scripts/check-guide.mjs` reads those pages again after 7 days. An office holder checked more
   than 90 days ago fails. With no network and no saved page, the check fails.
 - A missing page (404 or 410) or a missing quote always fails. A site that refuses (403, 429, 5xx)
-  or does not answer is tried 3 times, then listed as `NOT CHECKED`. On a pull request this is a
-  warning. The weekly run fails. A refused page is never counted as checked.
+  or does not answer is tried 3 times, then not asked again in that run. Its pages are listed as
+  `NOT CHECKED`, and a refused page is never counted as checked.
+- `NOT CHECKED` is a warning. It fails the run when a question there is new or changed against the
+  base, when more than 20 questions were not checked, when no site answered, and in the weekly run.
 
 ## Consequences
 
