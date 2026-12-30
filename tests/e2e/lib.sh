@@ -7,6 +7,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 E2E_TMP="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/paperbeaver-e2e.XXXXXX")" && pwd -P)"
 trap 'rm -rf "$E2E_TMP"' EXIT
 unset PAPERBEAVER_ROOT PAPERBEAVER_USER
+# CI names a base for the real checks. The stories make their own repositories.
+unset CHECK_BASE
 export PAPERBEAVER_PRIVATE="$E2E_TMP/private" PAPERBEAVER_SETTINGS="$E2E_TMP/settings.toml"
 export PAPERBEAVER_TEST_VAULT_KEY=0101010101010101010101010101010101010101010101010101010101010101
 mkdir -p "$PAPERBEAVER_PRIVATE"

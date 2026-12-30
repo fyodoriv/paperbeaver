@@ -11,7 +11,7 @@
 // and its site is not asked again in this run. That is a warning. It fails with exit 3 when a question
 // there is new or changed against the base, when more than 20 questions were not checked, when no
 // site answered (saved pages can leave one site to ask, so up to 3 others are asked first), and in
-// the weekly run.
+// the weekly run. It stops with exit 3 after 8 minutes: then nothing counts as checked.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -47,6 +47,8 @@ const PAGE_DAYS = 7;
 const DAY_MS = 86_400_000;
 /** More questions than this that were not checked is a failure, in every run. */
 const MAX_UNREAD = 20;
+/** With every site silent a run would take over 20 minutes. Tests set less. */
+const LIMIT_MS = Number(process.env.CHECK_GUIDE_LIMIT_MS ?? 8 * 60_000);
 export function pageText(html) {
   const main = html.match(/<main[\s\S]*?<\/main>/)?.[0] ?? html;
   return main
@@ -215,6 +217,11 @@ function held(unread, down) {
 }
 
 async function main() {
+  // Never a pass: a run that is cut off has checked nothing for sure.
+  setTimeout(() => {
+    console.log(`STOP: the guide check ran longer than ${LIMIT_MS / 60_000} minutes. Nothing counts as checked: run it again.`);
+    process.exit(3);
+  }, LIMIT_MS).unref();
   const args = process.argv.slice(2);
   const only = args.filter((a) => !a.startsWith("--"));
   const files = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();

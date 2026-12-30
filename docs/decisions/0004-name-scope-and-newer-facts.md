@@ -35,6 +35,10 @@ it names no current office holder.
 - The audio check (`scripts/make-feed.mjs --live`) follows the same rule for its chapters, with no
   limit of 20. Both checks share `scripts/download.mjs`. The weekly run runs every step of the gate
   and then fails; a pull request gate stops at the first failed step.
+- In CI the base is the last commit on `main` that passed, so a bad item that reached `main` does
+  not look old. The guide check stops after 8 minutes, and that is a failure.
+- `tests/e2e/us-04-broken-copies.sh` breaks the check on purpose, one named mistake at a time
+  (`tests/e2e/broken-copies.mjs`), and each mistake must be caught.
 
 ## Consequences
 

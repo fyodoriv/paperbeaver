@@ -37,7 +37,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | another device: a saved progress file is added, and a wrong file changes nothing | `web/src/test/app.test.tsx`: "a progress file" |
 | my place: office questions are only for people there; each uncovered office is named with a link, and "ready" says so | `web/src/test/app.test.tsx`: "the place decides", "13 places", "no place chosen", "ready is never claimed"; `core.test.ts`: "local office holders", "missing-office line" |
 | listen: one address adds the official audio book to a podcast app, and every file is on canada.ca | `web/src/test/app.test.tsx`: "the audio book"; `node scripts/make-feed.mjs --check --live` |
-| private: progress is only in local storage, is never sent, and Delete removes it; the anonymous counts hold nothing else and stop on "no" | `tests/e2e/us-02-private.sh`; `web/src/test/app.test.tsx`: "delete my data" |
+| private: progress is only in local storage, is never sent, and Delete removes it; the anonymous counts hold nothing else and stop on "no"; two broken copies of the counts fail the check | `tests/e2e/us-02-private.sh`; `web/src/test/app.test.tsx`: "delete my data" |
 | error: storage is blocked, and the app says that it does not save | `web/src/test/app.test.tsx`: "blocked storage" |
 | error: the page cannot build and the command says why | `tests/e2e/us-02-no-pnpm.sh` |
 
@@ -80,3 +80,4 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | error: an old question on a refused page is a warning; a new or changed one, more than 20, no network, a dead page or a missing quote fails | `tests/e2e/us-04-unreachable.sh` |
 | error: the audio check waits and tries again; a refusal stops a pull request only for a new or changed chapter; a missing file always fails | `tests/e2e/us-04-audio.sh` |
 | error: the weekly run runs every step and then fails | `tests/e2e/us-04-weekly.sh` |
+| error: a new or changed item still fails after a slip in the check, after 8 minutes, or when it is on `main` already | `tests/e2e/us-04-broken-copies.sh` |

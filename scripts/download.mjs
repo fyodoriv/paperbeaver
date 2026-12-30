@@ -64,13 +64,15 @@ export function notChecked(title, url, why) {
 }
 
 /**
- * Reads the files of the base: the pull request's base or the commit before the push in CI, else
- * origin/main. Returns `git(...args)` with that ref, or throws when it cannot be read.
+ * Reads the files of the base. CI sets CHECK_BASE to the last commit on main that passed: a bad
+ * item that is on main already must not look old. Else the base of the pull request or merge
+ * group, or the commit before the push; else origin/main. Returns `git(...args)` with that ref, or throws when it cannot be read.
  */
 export function base() {
   const file = process.env.GITHUB_EVENT_PATH;
   const event = file ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-  const ref = event.pull_request?.base?.sha ?? event.before ?? "origin/main";
+  const named = event.pull_request?.base?.sha ?? event.merge_group?.base_sha ?? event.before ?? "origin/main";
+  const ref = process.env.CHECK_BASE || named;
   const git = (...a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   return { ref, git };
 }

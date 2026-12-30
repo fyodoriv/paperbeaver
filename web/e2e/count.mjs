@@ -36,7 +36,7 @@ async function arrived(sent, n) {
  * A new visitor. `init` runs in the page before the app. Robots are not counted, so this one hides
  * that it is one. `counts`: how many counts the first load sends.
  */
-async function visitor({ init = () => {}, robot = false, site = SITE, counts = 0 } = {}) {
+async function visitor({ init = () => {}, watch = () => {}, robot = false, site = SITE, counts = 0 } = {}) {
   const ctx = await b.newContext({ serviceWorkers: "block" });
   const sent = [];
   await ctx.route("**/*", async (route) => {
@@ -54,6 +54,7 @@ async function visitor({ init = () => {}, robot = false, site = SITE, counts = 0
   await ctx.addInitScript(init);
   const p = await ctx.newPage();
   p.setDefaultTimeout(8000);
+  watch(p);
   /** Loads the page twice. `expect`: the counts that have arrived after the first load. */
   const open = async (expect = 0) => {
     await p.goto(site);
@@ -82,7 +83,19 @@ async function mock(p) {
 const box = (p) => p.getByRole("checkbox", { name: "Count my visits anonymously" });
 
 // One visit, two page loads, one finished mock test with an answer, a date and a place saved.
-const v = await visitor({ counts: 1 });
+// `lasts`: whether each count was sent so that it outlives the page (a reload would else lose it).
+const lasts = [];
+const v = await visitor({
+  counts: 1,
+  init: () => {
+    const real = window.fetch;
+    window.fetch = (url, o) => {
+      console.log(`keepalive ${o?.keepalive === true}`);
+      return real(url, o);
+    };
+  },
+  watch: (p) => p.on("console", (m) => m.text().startsWith("keepalive ") && lasts.push(m.text())),
+});
 check(names(v.sent) === "paperbeaver.visit", `two loads on one day sent: ${names(v.sent) || "nothing"}`);
 await v.p.getByRole("button", { name: "Save the dates" }).click();
 await v.p.locator("input[name^=place], input[id^=place-]").first().check();
@@ -108,8 +121,12 @@ await v.p
   .click();
 await finish.click();
 await arrived(v.sent, 3);
-const round = JSON.parse(v.sent.at(-1).body);
-check(round.event === "paperbeaver.practice", `a practice round sent ${round.event}`);
+await v.p.waitForTimeout(500); // a second count for one round would be here by now
+check(
+  names(v.sent) === "paperbeaver.visit,paperbeaver.mock,paperbeaver.practice",
+  `after a practice round: ${names(v.sent)}`,
+);
+check(lasts.length === 3 && lasts.every((l) => l === "keepalive true"), `counts that a reload can lose: ${lasts}`);
 
 // The next day counts as a visit again, not as a new visitor.
 await v.p.evaluate(() => localStorage.setItem("paperbeaver-count", JSON.stringify({ day: "2020-01-01" })));

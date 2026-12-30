@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group: # without it a merge queue waits for ever
   workflow_dispatch:
   schedule:
     - cron: "17 9 * * 1" # weekly: finds an official page that changed
@@ -19,6 +20,9 @@ jobs:
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read # to find the last commit on main that passed
     outputs:
       mac: ${{ steps.changed.outputs.mac }}
     steps:
@@ -30,7 +34,7 @@ jobs:
         name: Does this change need a Mac?
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           mac=false
           need=(engine bin scripts/setup.sh scripts/doctor.sh tests/e2e/lib.sh
@@ -55,6 +59,17 @@ jobs:
           /home/linuxbrew/.linuxbrew/bin/brew install gitleaks
           echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
       - run: scripts/setup.sh
+      # The guide and audio checks compare with this commit: a bad item that is already on main
+      # must not look old. With no answer they compare with the base of the event.
+      - name: Which commit on main passed last?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          sha="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""')" || sha=""
+          echo "last green main: ${sha:-unknown}"
+          echo "CHECK_BASE=$sha" >> "$GITHUB_ENV"
       - run: scripts/check.sh
       # The podcast pictures: drawn here, so no picture file is in git.
       - run: node web/art/make-art.mjs web/dist/art
