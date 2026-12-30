@@ -467,7 +467,7 @@ pub fn masked(a: &Answers) -> Answers {
 
 fn rand_hex() -> String {
     let mut b = [0u8; 6];
-    getrandom::getrandom(&mut b).expect("system random source");
+    getrandom::fill(&mut b).expect("system random source");
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 

@@ -28,17 +28,18 @@ fn aad(purpose: &str) -> Vec<u8> {
 
 fn random(n: usize) -> Vec<u8> {
     let mut b = vec![0u8; n];
-    getrandom::getrandom(&mut b).expect("system random source");
+    getrandom::fill(&mut b).expect("system random source");
     b
 }
 
 pub fn seal(key: &[u8; 32], plain: &[u8], purpose: &str) -> Vec<u8> {
-    let nonce = random(12);
+    let mut nonce = [0u8; 12];
+    nonce.copy_from_slice(&random(12));
     let c = Aes256Gcm::new(key.into());
     let a = aad(purpose);
     let ct = c
         .encrypt(
-            Nonce::from_slice(&nonce),
+            &Nonce::from(nonce),
             Payload {
                 msg: plain,
                 aad: &a,
@@ -62,11 +63,10 @@ pub fn open(key: &[u8; 32], blob: &[u8], purpose: &str) -> Result<Vec<u8>, Strin
     let mut ct = blob[32..].to_vec();
     ct.extend_from_slice(&blob[16..32]);
     let a = aad(purpose);
+    let mut nonce = [0u8; 12];
+    nonce.copy_from_slice(&blob[4..16]);
     Aes256Gcm::new(key.into())
-        .decrypt(
-            Nonce::from_slice(&blob[4..16]),
-            Payload { msg: &ct, aad: &a },
-        )
+        .decrypt(&Nonce::from(nonce), Payload { msg: &ct, aad: &a })
         .map_err(|_| "the vault file was changed or the key is wrong; nothing was read".into())
 }
 
