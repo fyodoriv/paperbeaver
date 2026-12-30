@@ -1090,10 +1090,10 @@ fn union(mut a: Vec<Value>, b: Vec<Value>) -> Vec<Value> {
 fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
     let settled = entries(restored, "_settled");
     let mut shown = shown_stays(current, today);
+    // A reopened stay counts as read today: an old day would make a finished stay a plan
+    // again, which a later shorter row may remove.
     for mut s in entries(current, "_settled") {
-        if s.get("seen").is_none() {
-            s["seen"] = today.into();
-        }
+        s["seen"] = today.into();
         shown.push(s);
     }
     shown.retain(|s| !settled.iter().any(|v| same_days(v, s)));

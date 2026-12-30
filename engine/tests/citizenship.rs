@@ -1525,6 +1525,8 @@ const NEAR_CANADA: u64 = 7;
 // 5-year window, which no put lists.
 const LEGS: u64 = 8;
 const OLD: u64 = 9;
+// An older export: the trip with an end that is too early.
+const SHORT: u64 = 10;
 
 /// What the nomads files showed about the draft in hand, computed from the rows alone.
 #[derive(Clone, Default)]
@@ -1534,6 +1536,8 @@ struct Known {
     read: Vec<String>,
     /// Kinds of unread rows collected for the trip, as bits.
     rows: Vec<u64>,
+    /// A file gave the whole trip after its return day.
+    done: Vec<bool>,
 }
 
 impl Known {
@@ -1541,12 +1545,14 @@ impl Known {
         Known {
             read: vec![String::new(); n],
             rows: vec![0; n],
+            done: vec![false; n],
         }
     }
     fn add(&mut self, other: &Known) {
         for i in 0..self.read.len() {
             self.read[i] = self.read[i].clone().max(other.read[i].clone());
             self.rows[i] |= other.rows[i];
+            self.done[i] |= other.done[i];
         }
     }
 }
@@ -1651,6 +1657,10 @@ fn collect_files(
                     .map(|(a, b)| format!("{a},{b},City,Mexico\n"))
                     .collect(),
                 OLD => "2019-03-01,2019-03-20,City,Mexico\n".into(),
+                SHORT => {
+                    let half = (day(back) - day(left)).num_days() / 2;
+                    format!("{left},{},City,Mexico\n", after(left, half))
+                }
                 _ => format!("{left},{back},City,Mexico\n"),
             });
         }
@@ -1751,8 +1761,9 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
         Some(s) => vec![s],
         None => (0..env_u64("PAPERBEAVER_SEQUENCES").unwrap_or(150)).collect(),
     };
-    let moves = std::env::var("PAPERBEAVER_MOVES")
-        .unwrap_or_else(|_| "border,shorten,second,lost,main,legs,cut,old,names,later".into());
+    let moves = std::env::var("PAPERBEAVER_MOVES").unwrap_or_else(|_| {
+        "border,shorten,second,lost,main,legs,cut,old,names,later,short".into()
+    });
     let on = |m: &str| moves.split(',').any(|x| x == m);
     let mut bad: Vec<String> = vec![];
     let range = regex::Regex::new(r"(\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)").unwrap();
@@ -1831,7 +1842,18 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
         let mut clock = "2026-06-01".to_string();
         let mut last: Vec<Vec<(usize, u64)>> = vec![];
         let mut log: Vec<String> = vec![];
-        for _ in 0..4 + rnd(9) {
+        // Moves to make next, in order: a plan read, `put`, lived, read again and then the
+        // `put` undone. Random moves can come between them.
+        let mut script: Vec<u64> = vec![];
+        let mut before_put: Option<String> = None;
+        let mut steps = 4 + rnd(9);
+        while steps > 0 {
+            steps -= 1;
+            let ahead = trips[n - 1].0.as_str() >= "2026-05-01" && clock < trips[n - 1].1;
+            if on("short") && script.is_empty() && ahead && rnd(3) == 0 {
+                script = vec![0, 9, 18, 0, 13];
+                steps += 5;
+            }
             clock = after(&clock, rnd(60) as i64);
             let mut today = clock.clone();
             let mut before = known.clone();
@@ -1851,7 +1873,8 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                 }
             };
             let mut name = "";
-            let files = match rnd(20) {
+            let scripted = !script.is_empty() && rnd(4) != 0;
+            let files = match if scripted { script.remove(0) } else { rnd(20) } {
                 0 => Some(vec![whole.clone()]),
                 1 => Some(vec![part(&mut rnd)]),
                 2 => {
@@ -1911,6 +1934,9 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                         mine.push((left.clone(), back));
                     }
                     put_country(&u, &tag, &mine, country, &today);
+                    if scripted {
+                        before_put = D::list_versions(&file).pop();
+                    }
                     need_put = true;
                     log.push(format!("put {mine:?} {today}"));
                     // A repeat of the same file after a put.
@@ -1919,8 +1945,12 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                 13 | 14 => {
                     let kept = D::list_versions(&file);
                     if !kept.is_empty() {
-                        let k = rnd(kept.len() as u64) as usize;
-                        let lose = if on("lost") { rnd(6) } else { 0 };
+                        let undo = kept.iter().position(|v| Some(v) == before_put.as_ref());
+                        let k = match undo.filter(|_| scripted) {
+                            Some(k) => k,
+                            None => rnd(kept.len() as u64) as usize,
+                        };
+                        let lose = if on("lost") && !scripted { rnd(6) } else { 0 };
                         if matches!(lose, 1..=3) {
                             known = Known::new(n);
                             // The draft kept before this restore knows nothing.
@@ -1954,7 +1984,17 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                         );
                         need_put = true;
                     }
-                    None
+                    // Then an older export, with a finished trip cut short.
+                    let done: Vec<usize> = (0..n).filter(|i| known.done[*i]).collect();
+                    (on("short") && !done.is_empty() && (scripted || rnd(2) == 0)).then(|| {
+                        let mut f = whole.clone();
+                        let pick = match done.last() {
+                            Some(last) if scripted => *last,
+                            _ => done[rnd(done.len() as u64) as usize],
+                        };
+                        f[pick].1 = SHORT;
+                        vec![f]
+                    })
                 }
                 15 if on("main") => {
                     if file.exists() {
@@ -2004,6 +2044,7 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                             let back = &trips[i].1;
                             let reached = back.min(&today).clone();
                             known.read[i] = known.read[i].clone().max(reached);
+                            known.done[i] |= kind != PLANNED && today > *back;
                             planned[i] |= kind == PLANNED;
                         }
                         OPEN | DAYLESS | SWAPPED | NOCOUNTRY => known.rows[i] |= 1 << kind,
@@ -2855,4 +2896,42 @@ fn two_trips_inside_one_stay_leave_the_gap_and_the_end_named() {
             "2026-08-20 to 2026-08-30 (Peru)",
         ],
     );
+}
+
+// ---- restore does not turn a finished stay back into a plan (third review of PR #52) ----
+
+#[test]
+fn a_restore_keeps_a_finished_stay_from_being_cut_short() {
+    let u = user("reopened");
+    let row = "2026-08-01,2026-08-20,Lima,Peru\n";
+    collect_on(&u, "reopened", row, "2026-06-01");
+    put_trips(
+        &u,
+        "reopened",
+        &[("2026-08-01", "2026-08-20")],
+        "2026-06-02",
+    );
+    collect_on(&u, "reopened", row, "2026-09-01");
+    let before_put = D::list_versions(&D::answers_file(&u)).remove(0);
+    run(&u, &["restore", &before_put, "--today", "2026-09-02"]).unwrap();
+    let older = "2026-08-01,2026-08-10,Lima,Peru\n";
+    collect_on(&u, "reopened", older, "2026-09-03");
+    let out = answers_on(&u, "2026-09-03");
+    let fail = trip_fails(&out);
+    assert!(fail.contains("2026-08-01 to 2026-08-20 (Peru)"), "{out}");
+}
+
+#[test]
+fn a_stay_is_named_on_its_first_day_and_on_its_last_day() {
+    let u = user("edge-days");
+    let rows = format!("{OSLO}2026-08-01,2026-08-20,Lima,Peru\n");
+    collect_on(&u, "edge-days", &rows, "2026-06-01");
+    put_trips(&u, "edge-days", &OSLO_PUT, "2026-06-01");
+    for (today, gone) in [
+        ("2026-08-01", "2026-08-01 to 2026-08-01 (Peru)"),
+        ("2026-08-20", "2026-08-01 to 2026-08-20 (Peru)"),
+    ] {
+        let out = answers_on(&u, today);
+        assert!(put_warnings(&out).contains(gone), "{today}: {out}");
+    }
 }
