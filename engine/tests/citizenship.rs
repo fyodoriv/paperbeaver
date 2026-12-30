@@ -36,6 +36,15 @@ fn user(tag: &str) -> PathBuf {
     std::fs::create_dir_all(&d).unwrap();
     d
 }
+/// Deletes these folders when it goes out of scope.
+struct Gone([PathBuf; 2]);
+impl Drop for Gone {
+    fn drop(&mut self) {
+        for d in &self.0 {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+}
 fn day(s: &str) -> NaiveDate {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
 }
@@ -1872,6 +1881,8 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
         };
         let tag = format!("orders{round}");
         let (u, dir) = (user(&tag), env().join(&tag));
+        // Each key read walks every user's folder, so a finished history must not stay.
+        let _gone = Gone([u.clone(), dir.clone()]);
         let file = D::answers_file(&u);
         let head = env().join(format!("{tag}-head.toml"));
         let put_head = || {
