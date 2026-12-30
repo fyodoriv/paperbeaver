@@ -6,7 +6,12 @@
 //   node scripts/check-guide.mjs            all topics
 //   node scripts/check-guide.mjs history    one topic
 //   node scripts/check-guide.mjs --refresh  fetch every page again first
-// Exit 0: every question passes. Exit 1: problems, listed. Exit 3: a page is unreachable, so not everything was checked.
+// Exit 0: no problem found. Exit 1: problems, listed (a missing page, HTTP 404 or 410, is one).
+// A page that refuses (403, 429, 5xx) or does not answer is tried 3 times, then listed as NOT CHECKED,
+// and its site is not asked again in this run. That is a warning. It fails with exit 3 when a question
+// there is new or changed against the base, when more than 20 questions were not checked, when no
+// site answered, and in the weekly run.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -39,6 +44,11 @@ const HOSTS = [
 const OFFICE_DAYS = 90;
 const PAGE_DAYS = 7;
 const DAY_MS = 86_400_000;
+/** More questions than this that were not checked is a failure, in every run. */
+const MAX_UNREAD = 20;
+const TRIES = 3;
+/** The wait before the second try; twice this before the third. Tests set 0. */
+const WAIT_MS = Number(process.env.CHECK_GUIDE_WAIT_MS ?? 5000);
 
 export function pageText(html) {
   const main = html.match(/<main[\s\S]*?<\/main>/)?.[0] ?? html;
@@ -56,17 +66,67 @@ export const norm = (s) =>
   s.toLowerCase().normalize("NFKC").replace(/[‘’`]/g, "'").replace(/[“”«»]/g, '"')
     .replace(/[‐-―]/g, "-").replace(/\s+/g, " ").replace(/ ([.,;:!?)])/g, "$1").replace(/\( /g, "(").trim();
 
-async function guide(refresh) {
+/** Sites that did not answer in this run: they are not asked again. */
+const silent = new Set();
+/** Whether any request was made, and whether any got an answer: none at all means no network. */
+const net = { asked: false, answered: false };
+/** A page that answered must have words that can be read. */
+function read(html) {
+  try {
+    const text = pageText(html);
+    return text ? { text } : { dead: "an empty page" };
+  } catch (e) {
+    return { dead: `cannot be read: ${e.message}` };
+  }
+}
+/** The page's text, or `dead` (the page is gone or wrong) or `down` (the site refuses or is silent). */
+async function download(url, headers) {
+  const { host } = new URL(url);
+  if (silent.has(host)) return { down: `not asked again: ${host} did not answer` };
+  let why;
+  for (let i = 0; i < TRIES; i++) {
+    if (i) await new Promise((r) => setTimeout(r, i * WAIT_MS));
+    try {
+      net.asked = true;
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(40_000) });
+      net.answered = true;
+      if (r.ok) return read(await r.text());
+      why = `HTTP ${r.status}`;
+      if (![403, 429].includes(r.status) && r.status < 500) return { dead: why };
+    } catch (e) {
+      why = e.cause?.code ?? e.message;
+    }
+  }
+  silent.add(host);
+  return { down: why };
+}
+
+/** The saved copy, else a new one. `null` when the page was not read: `lost` then says why. */
+async function page(url, file, again, headers, lost) {
+  if (again) {
+    const got = await download(url, headers);
+    if (got.text === undefined) {
+      lost.push({ url, ...got });
+      // Printed at once: a run that is cut off still shows why.
+      if (got.down) {
+        const line = `NOT CHECKED: ${url} (${got.down})`;
+        console.log(line);
+        if (process.env.GITHUB_ACTIONS) console.log(`::warning title=check-guide::${line}`);
+      }
+      return null;
+    }
+    fs.writeFileSync(file, got.text);
+  }
+  return norm(fs.readFileSync(file, "utf8"));
+}
+
+const chapterUrl = (c) => `${BASE}/${c}.html`;
+async function guide(refresh, lost) {
   fs.mkdirSync(CACHE, { recursive: true });
   const out = {};
   for (const c of CHAPTERS) {
     const f = path.join(CACHE, `${c}.txt`);
-    if (refresh || !fs.existsSync(f)) {
-      const r = await fetch(`${BASE}/${c}.html`, { signal: AbortSignal.timeout(40_000) });
-      if (!r.ok) throw new Error(`${c}: HTTP ${r.status}`);
-      fs.writeFileSync(f, pageText(await r.text()));
-    }
-    out[c] = norm(fs.readFileSync(f, "utf8"));
+    out[c] = await page(chapterUrl(c), f, refresh || !fs.existsSync(f), {}, lost);
   }
   return out;
 }
@@ -81,18 +141,13 @@ export function official(url) {
 }
 
 /** Every page that proves a fact newer than the guide: `{ url: text }`. */
-async function officialPages(lists, refresh) {
+async function officialPages(lists, refresh, lost) {
   fs.mkdirSync(OFFICIAL, { recursive: true });
   const out = {};
   for (const url of new Set(lists.flat().flatMap((q) => [q.source, q.now?.source]).filter(official))) {
     const f = path.join(OFFICIAL, `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.txt`);
     const fresh = fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < PAGE_DAYS * DAY_MS;
-    if (refresh || !fresh) {
-      const r = await fetch(url, { headers: { "user-agent": "paperbeaver" }, signal: AbortSignal.timeout(40_000) });
-      if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-      fs.writeFileSync(f, pageText(await r.text()));
-    }
-    out[url] = norm(fs.readFileSync(f, "utf8"));
+    out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost);
   }
   return out;
 }
@@ -107,13 +162,13 @@ function proven(fact, pages, today, maxDays) {
   else if (age > maxDays) out.push(`last checked on ${fact.checked}: look it up again`);
   if (!Array.isArray(fact.proof) || !fact.proof.length || fact.proof.some((p) => typeof p !== "string" || p.length < 12))
     out.push("needs proof: words of 12 or more characters from its page");
-  else if (official(fact.source))
+  else if (official(fact.source) && pages[fact.source] !== null)
     for (const p of fact.proof)
       if (!(pages[fact.source] ?? "").includes(norm(p))) out.push(`"${p.slice(0, 70)}" is not on ${fact.source}`);
   return out;
 }
 
-/** `text`: guide chapters. `pages`: official pages. Both hold text that went through `norm`. */
+/** `text`: guide chapters. `pages`: official pages. Both hold text that went through `norm`; `null`: not read. */
 export function problems(topic, list, text, pages = {}, today = new Date().toISOString().slice(0, 10)) {
   const out = [];
   const say = (q, m) => out.push(`${topic}/${q?.id ?? "?"}: ${m}`);
@@ -135,7 +190,7 @@ export function problems(topic, list, text, pages = {}, today = new Date().toISO
     }
     if (!CHAPTERS.includes(q.chapter)) say(q, `unknown chapter ${q.chapter}`);
     else if (!q.quote || q.quote.length < 20) say(q, "quote needs 20 or more characters");
-    else if (!text[q.chapter].includes(norm(q.quote))) say(q, `quote not in ${q.chapter}: "${q.quote.slice(0, 70)}"`);
+    else if (text[q.chapter] !== null && !text[q.chapter].includes(norm(q.quote))) say(q, `quote not in ${q.chapter}: "${q.quote.slice(0, 70)}"`);
     if (q.now) for (const m of proven(q.now, pages, today, Infinity)) say(q, `now: ${m}`);
   }
   const four = list.filter((q) => q.answers?.length === 4);
@@ -149,22 +204,63 @@ export function problems(topic, list, text, pages = {}, today = new Date().toISO
 export const uncovered = (lists) =>
   CHAPTERS.filter((c) => c !== "study-questions" && !lists.flat().some((q) => q.chapter === c));
 
+/** What a page must show for a question: a change here needs a look at the page. */
+const claim = (q) => JSON.stringify([q.quote, q.proof, q.source, q.chapter, q.checked, q.now]);
+/**
+ * The claims at the base: the pull request's base or the commit before the push in CI, else
+ * origin/main. `null` when the base cannot be read.
+ */
+function baseClaims() {
+  try {
+    const file = process.env.GITHUB_EVENT_PATH;
+    const event = file ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+    const ref = event.pull_request?.base?.sha ?? event.before ?? "origin/main";
+    const git = (...a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const files = git("ls-tree", "--name-only", ref, "--", "web/src/exam/questions/").split("\n");
+    const all = files.filter((f) => f.endsWith(".json")).flatMap((f) => JSON.parse(git("show", `${ref}:${f}`)));
+    return new Map(all.map((q) => [q.id, claim(q)]));
+  } catch {
+    return null;
+  }
+}
+
+/** Why the run cannot pass although nothing is known to be wrong. `unread`: `{ name, q, url }`. */
+function held(unread, down) {
+  const out = [];
+  if (unread.length) {
+    const before = baseClaims();
+    if (!before) out.push("cannot read the base, so a new or changed question could be among those not checked");
+    else
+      for (const { name, q, url } of unread)
+        if (before.get(q.id) !== claim(q)) out.push(`${name} is new or changed, and its page was not read: ${url}`);
+  }
+  if (unread.length > MAX_UNREAD)
+    out.push(`${unread.length} questions were not checked, more than the limit of ${MAX_UNREAD}`);
+  if (net.asked && !net.answered) out.push("no site answered: is the network up?");
+  // The weekly run has no one waiting on it: there, a page that was not read is a failure.
+  if (down.size && process.env.GITHUB_EVENT_NAME === "schedule") out.push("the weekly run needs every page");
+  return out;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const only = args.filter((a) => !a.startsWith("--"));
   const files = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
   const lists = files.map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")));
-  let text;
-  let pages;
-  try {
-    text = await guide(args.includes("--refresh"));
-    pages = await officialPages(lists, args.includes("--refresh"));
-  } catch (e) {
-    console.error(`check-guide: a page is unreachable (${e.message}). Nothing was checked.`);
+  const lost = [];
+  const text = await guide(args.includes("--refresh"), lost);
+  const pages = await officialPages(lists, args.includes("--refresh"), lost);
+  const down = new Set(lost.filter((x) => x.down).map((x) => x.url));
+  const dead = new Set(lost.filter((x) => x.dead).map((x) => x.url));
+  if (![...Object.values(text), ...Object.values(pages)].some((t) => t !== null) && down.size) {
+    console.error("check-guide: no page could be read. Nothing was checked.");
     process.exit(3);
   }
+  const urls = (q) => [q.chapter && chapterUrl(q.chapter), q.source, q.now?.source];
+  const unread = [];
   const seen = new Map();
   const bad = uncovered(lists).map((c) => `no question covers the chapter ${c}`);
+  bad.push(...lost.filter((x) => x.dead).map((x) => `${x.url}: ${x.dead}`));
   let n = 0;
   let quoted = 0;
   let onPage = 0;
@@ -180,17 +276,23 @@ async function main() {
     const p = problems(topic, list, text, pages);
     bad.push(...p);
     n += list.length;
-    const clean = list.filter((q) => !p.some((x) => x.startsWith(`${topic}/${q.id}: `))).length;
+    for (const q of list) {
+      const url = urls(q).find((u) => down.has(u));
+      if (url) unread.push({ name: `${topic}/${q.id}`, q, url });
+    }
+    const clean = list.filter((q) => !urls(q).some((u) => down.has(u) || dead.has(u)) && !p.some((x) => x.startsWith(`${topic}/${q.id}: `))).length;
     if (topic === "office") onPage += clean;
     else quoted += clean;
     console.log(`${topic}: ${list.length} questions${p.length ? `, ${p.length} problem(s)` : ""}`);
   }
   if (!n) bad.push(`no topic named ${only.join(", ")}: nothing was checked`);
   for (const b of bad) console.log(`✗ ${b}`);
+  const stop = held(unread, down);
+  for (const h of stop) console.log(`STOP: ${h}`);
   console.log(
     `${quoted + onPage} of ${n} questions have their quote found: ${quoted} in the guide, ` +
-      `${onPage} on an official page. ${bad.length} problem(s)`,
+      `${onPage} on an official page${unread.length ? `, ${unread.length} not checked` : ""}. ${bad.length} problem(s)`,
   );
-  process.exit(bad.length ? 1 : 0);
+  process.exit(bad.length ? 1 : stop.length ? 3 : 0);
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
