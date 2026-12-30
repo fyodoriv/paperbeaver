@@ -6,8 +6,9 @@
 //! Both are pure: same input, same verdict. They never print a value.
 
 use crate::paperwork::facts::{
-    CHECKLIST_AS_OF, CHECKLIST_PAGE, CHECKLIST_REVIEW_BY, CHECKLIST_VERSION,
+    self, CHECKLIST_AS_OF, CHECKLIST_PAGE, CHECKLIST_REVIEW_BY, CHECKLIST_VERSION,
 };
+use crate::paperwork::store::{self, Period, ProcessState, Trip};
 use chrono::{Datelike, Duration, Months, NaiveDate};
 use regex::Regex;
 use serde::Serialize;
@@ -18,9 +19,7 @@ use serde_json::{Map, Value};
 pub type Answers = Map<String, Value>;
 
 // Official rules (CIT 0002; the paperwork facts hold the sources).
-pub const PRESENCE_DAYS: i64 = 1095;
 pub const WINDOW_YEARS: i32 = 5;
-pub const TEMP_CAP: i64 = 365;
 pub const POLICE_DAYS: i64 = 183;
 pub const POLICE_YEARS: i32 = 4;
 pub const AGE_MIN: i32 = 18;
@@ -321,10 +320,8 @@ pub struct Presence {
     pub earliest: Option<String>,
 }
 
-/// Days in Canada in the 5 years before `sign` (the sign day does not count): each day as a
-/// PR counts once, each day before PR in a temporary status counts half (at most 365).
-/// Trip days strictly between leaving and coming back are away. `earliest` is the first
-/// sign day from today (or the day after PR) with enough days, with the trips so far.
+/// Days in Canada before `sign`, from the answers. The counting rule and its search for the
+/// earliest sign day live in one place: `store::presence`, which `paperwork presence` uses.
 pub fn presence(
     pr: &str,
     sign: &str,
@@ -335,57 +332,31 @@ pub fn presence(
     if !is_day(pr) || !is_day(sign) {
         return None;
     }
-    let dn = |s: &str| i64::from(d(s).num_days_from_ce());
-    let from = std::cmp::max(d(today), d(pr) + Duration::days(1));
-    let horizon = 366 * i64::from(WINDOW_YEARS);
-    let lo = dn(sign).min(dn(&iso(from))) - horizon - 2;
-    let hi = dn(sign).max(dn(&iso(from)) + horizon) + 2;
-    let n = (hi - lo + 1) as usize;
-    let mut away = vec![false; n];
-    let mut temp = vec![false; n];
-    for (l, r) in trips.iter().filter(|(l, r)| is_day(l) && is_day(r)) {
-        for x in (dn(l) + 1).max(lo)..=(dn(r) - 1).min(hi) {
-            away[(x - lo) as usize] = true;
-        }
-    }
-    for (f, t) in temps.iter().filter(|(f, t)| is_day(f) && is_day(t)) {
-        for x in dn(f).max(lo)..=dn(t).min(hi) {
-            temp[(x - lo) as usize] = true;
-        }
-    }
-    let pr_day = dn(pr);
-    let mut pr_sum = vec![0i64; n + 1];
-    let mut temp_sum = vec![0i64; n + 1];
-    for i in 0..n {
-        let in_pr = lo + i as i64 >= pr_day;
-        pr_sum[i + 1] = pr_sum[i] + i64::from(!away[i] && in_pr);
-        temp_sum[i + 1] = temp_sum[i] + i64::from(!away[i] && !in_pr && temp[i]);
-    }
-    let total_at = |s: NaiveDate| {
-        let start = s
-            .checked_sub_months(Months::new(12 * WINDOW_YEARS as u32))
-            .unwrap_or_default();
-        let a = (i64::from(start.num_days_from_ce()) - lo) as usize;
-        let b = (i64::from(s.num_days_from_ce()) - lo) as usize;
-        let credit = TEMP_CAP.min((temp_sum[b] - temp_sum[a]) / 2);
-        pr_sum[b] - pr_sum[a] + credit
-    };
-    let total = total_at(d(sign));
-    let mut earliest = None;
-    let mut x = from;
-    for _ in 0..=horizon {
-        if total_at(x) >= PRESENCE_DAYS {
-            earliest = Some(iso(x));
-            break;
-        }
-        x += Duration::days(1);
-    }
+    let mut ps = ProcessState::default();
+    ps.fields.insert("pr_date".into(), pr.into());
+    ps.trips = trips
+        .iter()
+        .map(|(left, returned)| Trip {
+            left: left.clone(),
+            returned: returned.clone(),
+            where_: None,
+        })
+        .collect();
+    ps.temp_periods = temps
+        .iter()
+        .map(|(from, to)| Period {
+            from: from.clone(),
+            to: to.clone(),
+        })
+        .collect();
+    // It fails only for a sign day that is no date, which is refused above.
+    let p = store::presence(&facts::citizenship(), &ps, Some(sign), d(today)).ok()??;
     Some(Presence {
-        total,
-        needed: PRESENCE_DAYS,
-        met: total >= PRESENCE_DAYS,
-        short_by: (PRESENCE_DAYS - total).max(0),
-        earliest,
+        total: p.total,
+        needed: p.needed,
+        met: p.met,
+        short_by: p.short_by,
+        earliest: p.earliest,
     })
 }
 

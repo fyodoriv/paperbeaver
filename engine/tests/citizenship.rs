@@ -894,3 +894,83 @@ fn a_checklist_past_its_review_date_is_warned() {
             .any(|f| f.id == "checklist")
     );
 }
+
+/// `paperwork presence` and `citizenship answers` must count the same days and find the same
+/// sign day, for many made-up histories (leap days, temporary status, trips around PR).
+#[test]
+fn paperwork_and_citizenship_count_the_same_days() {
+    use paperbeaver::paperwork::facts;
+    use paperbeaver::paperwork::store::{self, Period, ProcessState, Trip};
+    let p = facts::citizenship();
+    let base = NaiveDate::from_ymd_opt(2019, 2, 26).unwrap();
+    let day = |n: u64| (base + chrono::Days::new(n)).format("%Y-%m-%d").to_string();
+    let mut seed = 7u64;
+    let mut rnd = |below: u64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 33) % below
+    };
+    let (mut met, mut short) = (0, 0);
+    for round in 0..300 {
+        let pr = day(rnd(1500));
+        let sign = day(1200 + rnd(2000));
+        let today = day(1200 + rnd(2000));
+        let trips: Vec<(String, String)> = (0..rnd(12))
+            .map(|_| {
+                let left = rnd(3200);
+                (day(left), day(left + rnd(120)))
+            })
+            .collect();
+        let temps: Vec<(String, String)> = (0..rnd(3))
+            .map(|_| {
+                let from = rnd(1500);
+                (day(from), day(from + rnd(900)))
+            })
+            .collect();
+        let mut ps = ProcessState::default();
+        ps.fields.insert("pr_date".into(), pr.clone());
+        ps.trips = trips
+            .iter()
+            .map(|(left, returned)| Trip {
+                left: left.clone(),
+                returned: returned.clone(),
+                where_: None,
+            })
+            .collect();
+        ps.temp_periods = temps
+            .iter()
+            .map(|(from, to)| Period {
+                from: from.clone(),
+                to: to.clone(),
+            })
+            .collect();
+        let now = NaiveDate::parse_from_str(&today, "%Y-%m-%d").unwrap();
+        let tracker = store::presence(&p, &ps, Some(&sign), now).unwrap().unwrap();
+        let guided = A::presence(&pr, &sign, &trips, &temps, &today).unwrap();
+        assert_eq!(
+            (
+                guided.total,
+                guided.needed,
+                guided.met,
+                guided.short_by,
+                guided.earliest
+            ),
+            (
+                tracker.total,
+                tracker.needed,
+                tracker.met,
+                tracker.short_by,
+                tracker.earliest
+            ),
+            "round {round}: pr {pr} sign {sign} today {today}"
+        );
+        if tracker.met {
+            met += 1;
+        } else {
+            short += 1;
+        }
+    }
+    assert!(
+        met > 20 && short > 20,
+        "the sweep is one-sided: {met}/{short}"
+    );
+}
