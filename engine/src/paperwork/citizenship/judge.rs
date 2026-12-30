@@ -965,7 +965,7 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
     use serde_json::json;
     let same = |v: &Value, s: &c::Stay| text(v, "from") == s.from && text(v, "to") == s.to;
     let mut shown = shown_stays(before, today);
-    let mut settled = entries(before, "_settled");
+    let settled = entries(before, "_settled");
     let mut known = entries(before, "_seen");
     known.extend(shown.iter().chain(&settled).cloned());
 
@@ -992,11 +992,7 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
         }
     }
     for s in now.stays.iter().filter(|s| !c::canada(Some(&s.country))) {
-        // Read again: the stay has reached a later day than the `put` answered.
         if settled.iter().any(|v| same(v, s)) {
-            for v in settled.iter_mut().filter(|v| same(v, s)) {
-                seen_until(v, today);
-            }
             continue;
         }
         shown.retain(|v| !same(v, s));
@@ -1033,7 +1029,6 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
         unread.push(u.clone());
     }
     set_entries(next, "_settled_rows", answered);
-    set_entries(next, "_settled", settled);
 
     set_entries(next, "_shown", shown);
     set_entries(next, "_unread", unread.iter().map(|u| json!(u)).collect());
@@ -1048,20 +1043,12 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
     }
 }
 
-/// Records that a file showed the stay on `day`. The latest day stays.
-fn seen_until(stay: &mut Value, day: &str) {
-    if !day.is_empty() && day > text(stay, "seen") {
-        stay["seen"] = day.into();
-    }
-}
-
 /// A `put` of the trips answers everything shown before it.
 fn settle_nomads(before: &Answers, next: &mut Answers, today: &str) {
     let mut settled = entries(before, "_settled");
     for s in shown_stays(before, today) {
-        match settled.iter_mut().find(|v| same_days(v, &s)) {
-            Some(v) => seen_until(v, text(&s, "seen")),
-            None => settled.push(s),
+        if !settled.iter().any(|v| same_days(v, &s)) {
+            settled.push(s);
         }
     }
     let mut rows = entries(before, "_settled_rows");
@@ -1101,18 +1088,8 @@ fn union(mut a: Vec<Value>, b: Vec<Value>) -> Vec<Value> {
 /// `restore` takes the answers from the older draft and keeps both records. Only the older
 /// draft's own `put`s still answer: what only the current draft knows is open again.
 fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
-    let mut settled = entries(restored, "_settled");
+    let settled = entries(restored, "_settled");
     let mut shown = shown_stays(current, today);
-    // What the current draft read later of an answered stay happened. An entry with no day
-    // is read as a whole already.
-    let later: Vec<Value> = union(shown.clone(), entries(current, "_settled"));
-    for v in settled.iter_mut().filter(|v| v.get("seen").is_some()) {
-        for s in &later {
-            if same_days(v, s) {
-                seen_until(v, text(s, "seen"));
-            }
-        }
-    }
     for mut s in entries(current, "_settled") {
         if s.get("seen").is_none() {
             s["seen"] = today.into();
@@ -1144,7 +1121,6 @@ fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
     }
     set_entries(restored, "_shown", shown);
     set_entries(restored, "_unread", unread);
-    set_entries(restored, "_settled", settled);
 }
 
 fn apply(

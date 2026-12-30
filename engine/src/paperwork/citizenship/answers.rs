@@ -713,29 +713,16 @@ fn row_answered(row: &Value, trips: &[Value]) -> bool {
     })
 }
 
-/// The days of the stays a `put` answered that have passed by `today`, whenever a file last
-/// showed them; none of a stay that ended before the 5-year window of the sign day. One
-/// excuse: the owner came back early. A saved trip starts inside the stay, or runs into it,
-/// and ends before it: the days after that trip that were still ahead at the last reading
-/// are dropped.
+/// The days of the stays a `put` answered that have passed by `today`; none of a stay that
+/// ended before the 5-year window of the sign day. Why a day is not in the trips is not
+/// guessed.
 fn answered_stays(a: &Answers, today: &str) -> Vec<c::Stay> {
     let start = vday(get(a, "sign_date")).map(|s| minus_months(s, 12 * WINDOW_YEARS as u32));
     let mut stays: Vec<c::Stay> = list(a, "_settled")
         .iter()
         .filter_map(|s| {
             let (from, to) = (sfield(s, "from")?, sfield(s, "to")?);
-            let mut end = to.min(today);
-            let home = list(a, "trips")
-                .iter()
-                .filter_map(|t| Some((sfield(t, "left")?, sfield(t, "returned")?)))
-                .filter(|(l, r)| *l < to && (*r > from || *l == from))
-                .map(|(_, r)| r)
-                .max();
-            if let (Some(home), Some(seen)) = (home, sfield(s, "seen"))
-                && home < to
-            {
-                end = end.min(home.max(seen));
-            }
+            let end = to.min(today);
             if end < from || start.as_deref().is_some_and(|start| end < start) {
                 return None;
             }

@@ -1553,8 +1553,7 @@ impl Known {
 
 /// The invariant, by day: what `answers` calls ready either counts a passed day of a shown
 /// trip (a border day at each end may differ) or names it, also when no file showed it
-/// after that day. One excuse: the day was still ahead at the last reading, and the saved
-/// list, which the generator wrote, ends the trip before its true return. An unread row is named until a saved
+/// after that day. No excuse for a day of a shown trip. An unread row is named until a saved
 /// trip covers the days it gave: each row by its own days, so one named row excuses no
 /// other. `older`: rows whose days an older version dropped. None when `answers` is not
 /// ready.
@@ -1586,18 +1585,9 @@ fn lost(u: &Path, k: &Known, older: &[u64], trips: &[Days], today: &str) -> Opti
     let mut out = vec![];
     for (i, (left, back)) in trips.iter().enumerate() {
         if !k.read[i].is_empty() {
-            // The latest day the saved list brings the owner back from this trip.
-            let home = saved
-                .iter()
-                .filter(|(l, r)| l < back && (r > left || l == left))
-                .map(|(_, r)| r)
-                .max()
-                .filter(|r| *r < back);
-            let cut_short =
-                |d: &str| d >= k.read[i].as_str() && home.is_some_and(|r| d >= r.as_str());
             let mut d = after(left, 1);
             while d < *back && *d < *today {
-                if !within(&saved, &d) && !within(&named, &d) && !cut_short(&d) {
+                if !within(&saved, &d) && !within(&named, &d) {
                     out.push(format!("day {d}"));
                     break;
                 }
@@ -1832,10 +1822,9 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
         // `need_put`: a state only a `put` settles (the rule: a stay seen before answers
         // nothing).
         let mut need_put = false;
-        // The only warnings that may outlast a correct record. `stale`: the last day a
-        // file claimed the owner was still away after they were back. `older`: rows whose
-        // days an older version dropped.
-        let mut stale: Vec<String> = vec![String::new(); n];
+        // The only warnings that may outlast a correct record. `planned`: a file gave the
+        // trip a planned end after its true return. `older`: rows whose days an older
+        // version dropped.
         let mut planned = vec![false; n];
         let mut older = vec![0u64; n];
         let mut dayless = false;
@@ -1973,9 +1962,6 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                         need_put = true;
                         for i in 0..n {
                             older[i] |= known.rows[i];
-                            if planned[i] {
-                                stale[i] = "2026-12-31".into();
-                            }
                         }
                         log.push(format!("older version {today}"));
                     }
@@ -2018,12 +2004,7 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                             let back = &trips[i].1;
                             let reached = back.min(&today).clone();
                             known.read[i] = known.read[i].clone().max(reached);
-                            if kind == PLANNED {
-                                planned[i] = true;
-                                if today > *back {
-                                    stale[i] = stale[i].clone().max(today.clone());
-                                }
-                            }
+                            planned[i] |= kind == PLANNED;
                         }
                         OPEN | DAYLESS | SWAPPED | NOCOUNTRY => known.rows[i] |= 1 << kind,
                         _ => {}
@@ -2094,14 +2075,15 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                         || (older.iter().any(|b| *b != 0) && r.contains("an older version"))
                 });
             }
-            // Days a file claimed after the return day.
+            // The end of a plan that the owner came home early from, or that a file still
+            // gave after the return.
             let found: Vec<_> = range.captures_iter(m).collect();
             !found.is_empty()
                 && found.iter().all(|c| {
                     (0..n).any(|i| {
-                        !stale[i].is_empty()
+                        planned[i]
                             && c[1] >= *after(&trips[i].1, -1).as_str()
-                            && c[2] <= *stale[i]
+                            && &c[2] <= "2026-12-31"
                     })
                 })
         };
@@ -2601,7 +2583,7 @@ fn a_day_between_two_touching_stays_is_named() {
 }
 
 #[test]
-fn an_early_return_from_a_planned_trip_leaves_no_warning_for_days_after_it_was_seen() {
+fn an_early_return_from_an_answered_plan_warns_and_does_not_block() {
     let plan = format!("{HEAD}2026-08-01,2026-12-31,Lima,Peru\n");
     let (u, _) = collect_nomads("back", &plan);
     put_as(&u, "back", &[("2026-08-01", "2026-12-31", "Peru")]);
@@ -2613,22 +2595,15 @@ fn an_early_return_from_a_planned_trip_leaves_no_warning_for_days_after_it_was_s
     )
     .unwrap();
     let said = put_as(&u, "back", &[("2026-08-01", "2026-11-07", "Peru")]);
+    // Those days are still ahead.
     assert!(!said.contains("warning:"), "{said}");
-    // A later read of the same plan shows later days: they are named again.
-    std::fs::write(&f, &plan).unwrap();
-    run(
-        &u,
-        &[
-            "collect",
-            "nomads",
-            f.to_str().unwrap(),
-            "--today",
-            "2026-12-01",
-        ],
-    )
-    .unwrap();
     let said = warnings_of(&u, "2026-12-01");
-    assert!(said.contains("2026-11-07 to 2026-12-01"), "{said}");
+    assert!(said.contains("2026-11-07 to 2026-12-01 (Peru)"), "{said}");
+    let out = answers_on(&u, "2026-12-01");
+    assert!(trip_fails(&out).is_empty(), "{out}");
+    // Also after the planned end, and with a corrected file.
+    let said = warnings_of(&u, "2027-03-01");
+    assert!(said.contains("2026-11-07 to 2026-12-31 (Peru)"), "{said}");
 }
 
 #[test]
@@ -2705,8 +2680,10 @@ fn a_planned_trip_left_out_of_a_put_is_named_once_it_has_passed() {
     // Still ahead: not named yet.
     let said = warnings_of(&u, "2026-10-01");
     assert!(said.is_empty(), "{said}");
-    let said = warnings_of(&u, "2027-01-10");
-    assert!(said.contains("2026-11-01 to 2026-12-15 (Peru)"), "{said}");
+    for later in ["2027-01-10", "2027-08-01"] {
+        let said = warnings_of(&u, later);
+        assert!(said.contains("2026-11-01 to 2026-12-15 (Peru)"), "{said}");
+    }
 }
 
 #[test]
@@ -2720,7 +2697,7 @@ fn a_stay_first_read_on_the_day_it_began_is_named_in_full() {
 }
 
 #[test]
-fn a_draft_that_kept_only_the_first_reading_day_still_names_the_plan() {
+fn a_draft_that_holds_a_reading_day_opens_and_names_the_stay() {
     let u = user("main-draft");
     let rows = format!("{OSLO}2026-08-01,2026-08-20,Lima,Peru\n");
     collect_on(&u, "main-draft", &rows, "2026-07-15");
@@ -2740,7 +2717,7 @@ fn a_draft_that_kept_only_the_first_reading_day_still_names_the_plan() {
 }
 
 #[test]
-fn a_trip_that_ends_on_the_first_day_of_a_stay_is_no_early_return() {
+fn a_trip_that_ends_on_the_first_day_of_a_stay_does_not_cover_it() {
     let u = user("before-plan");
     let rows = "2026-07-01,2026-08-01,Paris,France\n2026-08-01,2026-08-20,Lima,Peru\n";
     collect_on(&u, "before-plan", rows, "2026-06-01");
@@ -2765,24 +2742,6 @@ fn a_stay_that_runs_into_the_window_is_named() {
     put_trips(&u, "edge", &OSLO_PUT, TODAY);
     let said = warnings_of(&u, TODAY);
     assert!(said.contains("2021-12-01 to 2022-02-10 (Italy)"), "{said}");
-}
-
-#[test]
-fn restore_keeps_the_newer_reading_day() {
-    let u = user("newer");
-    let plan = "2026-08-01,2026-12-31,Lima,Peru\n";
-    collect_on(&u, "newer", plan, "2026-09-01");
-    put_trips(&u, "newer", &[("2026-08-01", "2026-12-31")], "2026-09-01");
-    // Any later `put` keeps a version of the draft with the older reading day.
-    let city = env().join("newer-city.toml");
-    std::fs::write(&city, "city = \"C\"\n").unwrap();
-    run(&u, &["put", city.to_str().unwrap()]).unwrap();
-    collect_on(&u, "newer", plan, "2026-11-01");
-    let older = D::list_versions(&D::answers_file(&u)).pop().unwrap();
-    run(&u, &["restore", &older, "--today", "2026-11-02"]).unwrap();
-    put_trips(&u, "newer", &[("2026-08-01", "2026-08-20")], "2026-11-03");
-    let said = warnings_of(&u, "2026-11-03");
-    assert!(said.contains("2026-08-20 to 2026-11-01"), "{said}");
 }
 
 #[test]
@@ -2822,4 +2781,78 @@ fn a_trip_that_only_touches_a_row_does_not_answer_it() {
     let said = warnings_of(&u, TODAY);
     assert!(said.contains("[2025-03-10]"), "{said}");
     assert!(said.contains("[2025-06-20]"), "{said}");
+}
+
+// ---- no trip excuses a day it does not cover (second review of PR #52) ----
+
+/// Collects the rows as read on 2026-06-01, `put`s the trips and gives the warnings of
+/// 2027-01-10, when every day has passed.
+fn warned_after(tag: &str, rows: &str, trips: &[(&str, &str, &str)]) -> String {
+    let u = user(tag);
+    collect_on(&u, tag, rows, "2026-06-01");
+    put_as(&u, tag, trips);
+    warnings_of(&u, "2027-01-10")
+}
+
+fn names_all(said: &str, gone: &[&str]) {
+    for g in gone {
+        assert!(said.contains(g), "{g}: {said}");
+    }
+}
+
+#[test]
+fn a_one_day_trip_on_the_first_day_of_a_longer_stay_leaves_it_named() {
+    let rows = "2026-08-01,2026-08-01,Buffalo,United States\n2026-08-01,2026-08-20,Lima,Peru\n";
+    let trip = [("2026-08-01", "2026-08-01", "United States")];
+    let said = warned_after("one-day", rows, &trip);
+    names_all(&said, &["2026-08-01 to 2026-08-20 (Peru)"]);
+}
+
+#[test]
+fn a_shorter_plan_in_the_same_country_leaves_the_longer_one_named() {
+    let rows = "2026-08-01,2026-12-20,Lima,Peru\n2026-08-01,2026-08-03,Cusco,Peru\n";
+    let trip = [("2026-08-01", "2026-08-03", "Peru")];
+    let said = warned_after("cusco", rows, &trip);
+    names_all(&said, &["2026-08-03 to 2026-12-20 (Peru)"]);
+}
+
+#[test]
+fn a_trip_that_runs_into_the_next_stay_leaves_the_rest_named() {
+    let peru = "2026-08-01,2026-08-20,Lima,Peru\n";
+    // One day too long.
+    let rows = format!("2026-07-01,2026-08-01,Paris,France\n{peru}");
+    let trip = [("2026-07-01", "2026-08-02", "France")];
+    let said = warned_after("long", &rows, &trip);
+    names_all(&said, &["2026-08-02 to 2026-08-20 (Peru)"]);
+    // Exactly as the file shows it.
+    let rows = format!("2026-07-01,2026-08-02,Paris,France\n{peru}");
+    let said = warned_after("overlap", &rows, &trip);
+    names_all(&said, &["2026-08-02 to 2026-08-20 (Peru)"]);
+}
+
+#[test]
+fn a_side_trip_inside_a_stay_leaves_both_sides_named() {
+    let rows = "2026-08-01,2026-12-20,Lima,Peru\n2026-09-01,2026-09-10,Santiago,Chile\n";
+    let trip = [("2026-09-01", "2026-09-10", "Chile")];
+    let said = warned_after("side", rows, &trip);
+    names_all(
+        &said,
+        &["2026-08-01 to 2026-09-01", "2026-09-10 to 2026-12-20"],
+    );
+}
+
+#[test]
+fn two_trips_inside_one_stay_leave_the_gap_and_the_end_named() {
+    let trips = [
+        ("2026-08-01", "2026-08-10", "Peru"),
+        ("2026-08-15", "2026-08-20", "Peru"),
+    ];
+    let said = warned_after("two-in-one", "2026-08-01,2026-08-30,Lima,Peru\n", &trips);
+    names_all(
+        &said,
+        &[
+            "2026-08-10 to 2026-08-15 (Peru)",
+            "2026-08-20 to 2026-08-30 (Peru)",
+        ],
+    );
 }
