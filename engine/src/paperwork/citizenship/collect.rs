@@ -654,7 +654,7 @@ pub struct Saved {
 }
 
 /// The `_files` ledger.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Ledger {
     /// One record for each file read, by kind and full path.
     read: Vec<FileRead>,
@@ -673,12 +673,16 @@ const LISTS: [(&str, &str, &str); 2] = [
     ("activities", "linkedin", "a job or a school"),
 ];
 
+/// The draft's own record. None when it is damaged, gone, or never written (a `main` draft).
+fn readable(a: &Answers) -> Option<Ledger> {
+    serde_json::from_value(a.get("_files")?.clone()).ok()
+}
+
 /// Reads `_files`. It fails closed: a damaged record, or one that is gone while `_files_for`
 /// still says there was one, marks its lists as lost. With both keys gone nothing is known.
 fn ledger(a: &Answers) -> Ledger {
     let had = a.get("_files_for");
-    let files = a.get("_files");
-    if let Some(l) = files.and_then(|v| serde_json::from_value(v.clone()).ok()) {
+    if let Some(l) = readable(a) {
         return l;
     }
     let mut lost: BTreeSet<String> = had
@@ -687,7 +691,7 @@ fn ledger(a: &Answers) -> Ledger {
         .flatten()
         .filter_map(|x| x.as_str().map(str::to_string))
         .collect();
-    if lost.is_empty() && (files.is_some() || had.is_some()) {
+    if lost.is_empty() && (a.contains_key("_files") || had.is_some()) {
         lost = LISTS.iter().map(|x| x.0.to_string()).collect();
     }
     Ledger {
@@ -804,9 +808,20 @@ fn disagreements(l: &Ledger, answer: &str, kind: &str) -> Vec<String> {
         .iter()
         .map(|f| f.1.iter().map(|r| &r.0).collect())
         .collect();
-    let row = |name: &str, r: &Saved| {
-        let day = |k| sfield(&r.entry, k).unwrap_or("");
-        format!("{name} row {} ({} to {})", r.row, day("from"), day("to"))
+    // The days, then what else differs, so the two rows never read the same.
+    let row = |name: &str, r: &Saved, other: &Saved| {
+        let get = |x: &Saved, k: &str| sfield(&x.entry, k).unwrap_or("").to_string();
+        let mut said = format!("{} to {}", get(r, "from"), get(r, "to"));
+        let both = [r, other].into_iter().filter_map(|x| x.entry.as_object());
+        let keys: BTreeSet<&String> = both.flat_map(Map::keys).collect();
+        for k in keys.into_iter().filter(|k| *k != "from" && *k != "to") {
+            match get(r, k) {
+                v if norm(&v) == norm(&get(other, k)) => {}
+                v if v.is_empty() => said += &format!(", no {k}"),
+                v => said += &format!(", {k} {v:?}"),
+            }
+        }
+        format!("{name} row {} ({said})", r.row)
     };
     let mut out = vec![];
     for (i, (first, rows)) in files.iter().enumerate() {
@@ -819,7 +834,7 @@ fn disagreements(l: &Ledger, answer: &str, kind: &str) -> Vec<String> {
                     {
                         continue;
                     }
-                    out.push(format!("{} and {}", row(first, r), row(second, s)));
+                    out.push(format!("{} and {}", row(first, r, s), row(second, s, r)));
                 }
             }
         }
@@ -914,7 +929,16 @@ pub fn forget(next: &mut Answers, kind: &str, paths: &[String]) {
     }
 }
 
-/// A `put` of a list answers every row read until now.
+/// In a list's answered set: the damaged record. No row key or open key looks like it.
+const LOST: &str = "lost";
+
+/// In a list's answered set: one row of an older version's list.
+fn older_key(entry: &Value) -> String {
+    format!("older {}", row_key(entry))
+}
+
+/// A `put` of a list answers every row read until now. It marks the rows and notes: it
+/// removes none, so a `restore` to a draft without this `put` opens them again.
 pub fn settle_rows(next: &mut Answers, put: &[String]) {
     let mut l = ledger(next);
     for (answer, kind, _) in LISTS {
@@ -926,45 +950,46 @@ pub fn settle_rows(next: &mut Answers, put: &[String]) {
             answered.extend(f.rows.iter().map(|r| row_key(&r.entry)));
             answered.extend(f.unread.iter().map(|u| open_key(&f.path, &u.id)));
         }
+        if l.lost.contains(answer) {
+            answered.insert(LOST.to_string());
+        }
+        answered.extend(l.older.get(answer).into_iter().flatten().map(older_key));
         l.put.insert(answer.to_string(), answered);
-        l.older.remove(answer);
-        l.lost.remove(answer);
     }
     set_ledger(next, &l);
 }
 
-/// `restore` keeps the rows of both drafts. Only the older draft's own `put`s still answer.
+/// `restore` takes back the answers, and which rows the older draft's own `put` answered.
+/// The record of the files is a fact about the files, so it only moves forward: the current
+/// one is kept whole, and two readings of one path are never mixed.
 pub fn keep_rows(current: &Answers, restored: &mut Answers) {
-    let now = ledger(current);
-    let mut l = ledger(restored);
+    let theirs = ledger(restored);
+    let mut l = match readable(current) {
+        // Case 1: the current draft has a readable record. It holds the newest readings.
+        Some(now) => now,
+        // Case 2: it is damaged (its `lost` stays) or `main` wrote it. Only then is the
+        // restored draft's record used.
+        None => {
+            let mut l = theirs.clone();
+            l.lost.extend(ledger(current).lost);
+            l
+        }
+    };
+    // What the older draft has and no file gave stays named: its notes, and its whole
+    // list when `main` wrote it and so kept no record of the files.
     for (answer, kind, _) in LISTS {
-        if has_records(&now, kind) {
-            keep_older(restored, &mut l, answer, kind);
+        let mut rows = theirs.older.get(answer).cloned().unwrap_or_default();
+        if !has_records(&theirs, kind) && from_reader(restored, answer, kind) {
+            rows.extend_from_slice(list(restored, answer));
         }
-    }
-    l.lost.extend(now.lost);
-    for f in now.read {
-        match l
-            .read
-            .iter_mut()
-            .find(|x| x.kind == f.kind && x.path == f.path)
-        {
-            Some(mine) => {
-                for r in f.rows {
-                    if !mine
-                        .rows
-                        .iter()
-                        .any(|x| row_key(&x.entry) == row_key(&r.entry))
-                    {
-                        mine.rows.push(r);
-                    }
-                }
-                add_unread(&mut mine.unread, &f.unread);
+        for row in rows {
+            let kept = l.older.entry(answer.to_string()).or_default();
+            if !kept.iter().any(|x| row_key(x) == row_key(&row)) {
+                kept.push(row);
             }
-            None => l.read.push(f),
         }
     }
-    sort_files(&mut l);
+    l.put = theirs.put;
     set_ledger(restored, &l);
 }
 
@@ -1013,7 +1038,7 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
                 ),
             ));
         }
-        if l.lost.contains(answer) {
+        if l.lost.contains(answer) && !done(&LOST.to_string()) {
             out.push((
                 answer,
                 format!(
@@ -1030,8 +1055,14 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
                 ),
             ));
         }
-        let older = l.older.get(answer);
-        if older.is_some() || (from_reader(a, answer, kind) && !has_records(&l, kind)) {
+        let older: Vec<&Value> = l
+            .older
+            .get(answer)
+            .into_iter()
+            .flatten()
+            .filter(|e| !done(&older_key(e)))
+            .collect();
+        if !older.is_empty() || (from_reader(a, answer, kind) && !has_records(&l, kind)) {
             let read: Vec<Value> = l
                 .read
                 .iter()
@@ -1040,7 +1071,6 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
                 .collect();
             let gone: Vec<String> = older
                 .into_iter()
-                .flatten()
                 .filter(|e| !in_list(&read, e))
                 .map(|e| {
                     let day = |k| sfield(e, k).unwrap_or("");

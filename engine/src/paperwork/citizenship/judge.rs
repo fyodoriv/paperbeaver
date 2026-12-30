@@ -131,8 +131,13 @@ fn load(file: &Path) -> Result<(Answers, bool), String> {
     load_exists(file)?;
     Ok((read_answers(file)?, mode_open(file)))
 }
+/// A read error names the file only: folders stay private.
+fn cannot_read(path: &str, e: std::io::Error) -> String {
+    format!("cannot read {}: {e}", file_name(path))
+}
+
 fn read(p: &str) -> Result<String, String> {
-    std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"))
+    std::fs::read_to_string(p).map_err(|e| cannot_read(p, e))
 }
 fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
@@ -740,7 +745,7 @@ fn read_lists(
     let mut contact = vec![];
     for f in files {
         let name = file_name(f);
-        let bytes = std::fs::read(f).map_err(|e| format!("cannot read {f}: {e}"))?;
+        let bytes = std::fs::read(f).map_err(|e| cannot_read(f, e))?;
         let not_csv = if bytes.starts_with(b"%PDF") {
             Some("a PDF, not a CSV file: write its rows as CSV")
         } else if bytes.starts_with(b"PK\x03\x04") {

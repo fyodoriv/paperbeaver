@@ -93,7 +93,7 @@ Ask your agent: "help me with my citizenship application"
 | `police` | which countries need a police certificate |
 | `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |
 | `show` | the answers, ID numbers and unknown fields hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |
-| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. A damaged current draft is kept aside, and its record cannot be read: collect nomads, leases and linkedin again |
+| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. It keeps the current record of lease and LinkedIn files ([below](#lease-and-linkedin-rows)). A damaged current draft is kept aside, and its record cannot be read: collect nomads, leases and linkedin again |
 | `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
 | `report` | asks for Touch ID or your login password, then makes a local evidence page, removed after 10 minutes |
 
@@ -111,8 +111,8 @@ row is open.
   closes the old rows.
 - **Two files that do not agree block.** Two files can give the same home, job or school with
   overlapping days that are not equal. paperbeaver does not choose and does not guess which file is
-  newer. It names both rows with their days, and `answers` fails until you make the files agree and
-  collect the changed file again, or you `put` that list. A home with a postal code in one file only
+  newer. It names both rows with their days and what else differs, and `answers` fails until you
+  make the files agree and collect the changed file again, or you `put` that list. A home with a postal code in one file only
   is such a case. The same place or employer with days that do not overlap is fine: you can move back.
 - **Use one file name per source.** A fixed file under a new name is a second file.
 - **A `put` answers only what was there.** A problem with a whole file, such as no column names,
@@ -121,6 +121,12 @@ row is open.
   shows there was one, `answers` fails until you check every row and `put` the list.
 - **After a `put` your list wins.** A home, job or school that a file has and your list does not is
   named and blocks until the next `put`.
+- **`restore` does not turn a file back.** It takes back your answers, not what the files say.
+  Each file keeps its newest reading. Only the `put`s of the restored draft answer rows. A row
+  that a file gives and the restored list lacks is named. A row in the restored list that no file
+  gives now is not named: it stays until your next `collect` of that kind. So collect again after
+  a `restore`. If the current draft has no record that can be read (it is damaged, or an older
+  version wrote it), the record of the restored draft is used.
 - **File paths stay in the sealed draft.** Messages print the file name only.
 
 | File | Dates it reads | "Still there" |
