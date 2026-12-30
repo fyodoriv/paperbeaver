@@ -248,7 +248,7 @@ pub fn update<T>(
 fn locked<T>(root: &Path, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     let lock = root.join(LOCK);
     let mut nonce = [0u8; 8];
-    getrandom::getrandom(&mut nonce).map_err(|e| e.to_string())?;
+    getrandom::fill(&mut nonce).map_err(|e| e.to_string())?;
     let token = format!(
         "{} {}",
         std::process::id(),
@@ -575,7 +575,7 @@ pub fn attach(
         return Err("no such file".into());
     }
     let mut raw = [0u8; 8];
-    getrandom::getrandom(&mut raw).map_err(|e| e.to_string())?;
+    getrandom::fill(&mut raw).map_err(|e| e.to_string())?;
     let id: String = raw.iter().map(|b| format!("{b:02x}")).collect();
     let bytes = std::fs::read(path).map_err(|_| "cannot read the file".to_string())?;
     vault::write_sealed(

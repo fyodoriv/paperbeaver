@@ -6,9 +6,9 @@ description = "Private, local-first helper for Canadian paperwork: sealed answer
 publish = false
 
 [dependencies]
-aes-gcm = "0.10"
+aes-gcm = "0.11"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
-getrandom = "0.2"
+getrandom = "0.4"
 regex = { version = "1.13", default-features = false, features = ["std", "unicode", "perf"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"

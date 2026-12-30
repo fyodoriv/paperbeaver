@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
-import { answer, bank, EMPTY, EXAM, pack, QUESTIONS } from "../exam/core";
+import { answer, bank, EMPTY, EXAM, PLACES, type Place, type Progress, pack, QUESTIONS } from "../exam/core";
 import { ACTIONS, GUIDES } from "../paperwork/Paperwork";
 
 const NOW = new Date(2028, 4, 2, 11).getTime();
@@ -274,6 +274,10 @@ test("the place decides which office holders are asked", () => {
   const canada = n();
   fireEvent.click(screen.getByLabelText("Toronto"));
   expect(n()).toBe(canada + 4);
+  fireEvent.click(screen.getByLabelText("Alberta"));
+  expect(n()).toBe(canada + 3);
+  fireEvent.click(screen.getByLabelText("Yukon"));
+  expect(n()).toBe(canada + 3);
 });
 
 test("a blank mock answer is not studied: only answered questions change the plan", () => {
@@ -419,4 +423,69 @@ test("a test finished in another tab closes here, so its score is counted once",
   expect(screen.getByRole("button", { name: "Take a mock test" })).toBeTruthy();
   expect(screen.queryByText(/is still open/)).toBeNull();
   expect(location.hash).toBe("#today");
+});
+
+const MAIN = ["premier", "crown", "opposition"] as const;
+const PREFIX = {
+  premier: ["premier-"],
+  crown: ["lieutenant-governor-", "commissioner-"],
+  opposition: ["leader-opposition-", "party-official-opposition-"],
+};
+const page = () => document.body.textContent ?? "";
+
+test("each of the 13 places says which main office its questions do not cover, with a link", () => {
+  render(<App now={now} />);
+  const places = (Object.keys(PLACES) as Place[]).filter((id) => id !== "toronto");
+  expect(places).toHaveLength(13);
+  for (const id of places) {
+    fireEvent.click(screen.getByLabelText(PLACES[id]));
+    const noParties = id === "northwest-territories" || id === "nunavut";
+    expect(page().includes("has no parties"), `${id}: parties`).toBe(noParties);
+    for (const office of MAIN) {
+      const asked = QUESTIONS.some((q) => q.place === id && PREFIX[office].some((x) => q.id.startsWith(x)));
+      const line = document.querySelector(`[data-gap="${office}"]`);
+      const gap = !asked && !(office === "opposition" && noParties);
+      expect(Boolean(line), `${id}: ${office}`).toBe(gap);
+      if (line) expect(line.querySelector("a")?.href, `${id}: ${office}`).toMatch(/^https:/);
+    }
+  }
+});
+
+test("Nunavut warns on both pages that the federal list may be out of date", () => {
+  for (const hash of ["#today", "#test-day"]) {
+    history.replaceState(null, "", hash);
+    localStorage.setItem("paperbeaver-progress", pack({ ...EMPTY, place: { id: "nunavut", t: 1 } }));
+    render(<App now={now} />);
+    expect(document.querySelector('[data-gap="crown"]')?.textContent, hash).toContain(
+      "The federal list may still show a former Commissioner.",
+    );
+    cleanup();
+  }
+});
+
+test("with no place chosen, Test day says to look up the four names", () => {
+  history.replaceState(null, "", "#test-day");
+  render(<App now={now} />);
+  expect(page()).toContain("look up four names");
+});
+
+test("ready is never claimed while an office is not covered without saying so in the same block", () => {
+  for (const [id, missing] of [
+    [null, "office holders of your province or territory"],
+    ["nunavut", "Commissioner"],
+    ["british-columbia", "opposition leader"],
+  ] as const) {
+    const place = id ? { id, t: 1 } : null;
+    let p: Progress = { ...EMPTY, place };
+    // Four right answers on four days: every card reaches the top box.
+    for (const d of [4, 3, 2, 1]) for (const q of bank(p)) p = answer(p, q.id, true, NOW - d * 86_400_000);
+    p = { ...p, mocks: [1, 2, 3].map((n) => ({ at: NOW - n, right: 20, of: 20 })) };
+    localStorage.setItem("paperbeaver-progress", pack(p));
+    render(<App now={now} />);
+    const block = screen.getByRole("heading", { name: /You are ready/ }).parentElement;
+    expect(screen.queryByRole("heading", { name: "You are ready for the real test" }), String(id)).toBeNull();
+    expect(block?.className, String(id)).toBe("readiness");
+    expect(block?.textContent, String(id)).toContain(missing);
+    cleanup();
+  }
 });

@@ -35,6 +35,10 @@ const LONGEST_MAX = 0.35;
 const HOSTS = [
   "canada.ca", "gg.ca", "pm.gc.ca", "ourcommons.ca", "international.gc.ca", "elections.ca",
   "ontario.ca", "ola.org", "lgontario.ca", "toronto.ca", "manitobacourts.mb.ca",
+  "alberta.ca", "assembly.ab.ca", "www2.gov.bc.ca", "ltgov.bc.ca", "gov.mb.ca",
+  "gnb.ca", "gov.nl.ca", "assembly.nl.ca",
+  "premier.novascotia.ca", "lt.gov.ns.ca", "assembly.nu.ca", "assnat.qc.ca", "saskatchewan.ca",
+  "legassembly.sk.ca", "commissionerofyukon.ca",
 ];
 /** An office holder read longer ago than this must be looked up again. */
 const OFFICE_DAYS = 90;
@@ -180,6 +184,8 @@ export function problems(topic, list, text, pages = {}, today = new Date().toISO
     if (q.level !== 1 && q.level !== 2) say(q, "level is 1 (core) or 2 (detail)");
     if (topic === "office") {
       for (const m of proven(q, pages, today, OFFICE_DAYS)) say(q, m);
+      const surname = a[0]?.split(" ").pop();
+      if (surname && !norm((q.proof ?? []).join(" ")).includes(norm(surname))) say(q, `no proof names ${surname}`);
       continue;
     }
     if (!CHAPTERS.includes(q.chapter)) say(q, `unknown chapter ${q.chapter}`);

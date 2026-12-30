@@ -3,6 +3,8 @@
 //! draft is sealed, and no canary (fake UCI, SIN, passport number, name) is ever printed.
 use chrono::NaiveDate;
 use paperbeaver::paperwork::citizenship::{answers as A, collect as C, draft as D, judge};
+use paperbeaver::paperwork::cli::Owner;
+use paperbeaver::paperwork::presence;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -343,7 +345,7 @@ fn merge_keeps_the_owners_answers_and_refreshes_its_own() {
         .as_object()
         .unwrap()
         .clone();
-    let (n, added, kept) = D::merge(&a, &part, "leases", Some(TODAY));
+    let (n, added, kept) = D::merge(&a, &part, "leases", Some(TODAY), &[0xab; 32]);
     assert_eq!(
         (n["city"].clone(), added, kept),
         (
@@ -353,12 +355,12 @@ fn merge_keeps_the_owners_answers_and_refreshes_its_own() {
         )
     );
     let part2 = json!({"uci": "2"}).as_object().unwrap().clone();
-    let (n2, ..) = D::merge(&n, &part2, "pr-card", None);
+    let (n2, ..) = D::merge(&n, &part2, "pr-card", None, &[0xab; 32]);
     assert_eq!(n2["uci"], json!("2"));
     // An edit of a collected value survives the next collect.
     let mut e = n2.clone();
     e.insert("uci".into(), json!("3"));
-    let (n3, _, kept) = D::merge(&e, &part2, "pr-card", None);
+    let (n3, _, kept) = D::merge(&e, &part2, "pr-card", None, &[0xab; 32]);
     assert_eq!(
         (n3["uci"].clone(), kept),
         (json!("3"), vec!["uci".to_string()])
@@ -443,6 +445,8 @@ fn collect_all_fills_95_percent_sealed_and_prints_no_canary() {
     assert!(police.contains("no police certificate needed"), "{police}");
     assert!(versions.contains(".sqv"));
     assert!(shown.contains("hidden: an ID number"));
+    // Everything a collector writes is a known field.
+    assert!(!shown.contains("not shown"), "{shown}");
     for secret in [
         SIN,
         "0000000000",
@@ -479,10 +483,10 @@ fn put_seals_owner_answers_and_removes_its_scratch_file() {
         (a["sign_date"].clone(), a["_sources"]["uci"].clone()),
         (json!("2030-06-01"), json!("owner"))
     );
-    // A bad file is removed too; the draft itself is refused and kept.
+    // A bad file stays, so nothing typed is lost; the draft itself is refused and kept.
     std::fs::write(&scratch, "not = = toml").unwrap();
     assert!(run(&u, &["put", scratch.to_str().unwrap()]).is_err());
-    assert!(!scratch.exists());
+    assert!(scratch.exists());
     let f = D::answers_file(&u);
     assert!(run(&u, &["put", f.to_str().unwrap()]).is_err());
     assert!(f.exists());
@@ -571,6 +575,8 @@ fn ready_answers_say_yes_and_exit_0() {
     let (o, code) = run(&u, &["answers"]).unwrap();
     assert!(o.contains("ready: yes"), "{o}");
     assert_eq!(code, 0);
+    let (shown, _) = run(&u, &["show"]).unwrap();
+    assert!(!shown.contains("not shown"), "{shown}");
     for c in [UCI, SIN, PASSNO] {
         assert!(!o.contains(c), "canary printed");
     }
@@ -618,6 +624,39 @@ fn show_reveal_outside_a_terminal_shows_nothing() {
         !o.contains(UCI) && !o.contains(SIN),
         "show printed an ID number"
     );
+}
+
+/// A terminal is not proof of the owner: macOS says no (or cannot ask), so no ID number
+/// comes out. `presence::replace` is for this thread only, so no real prompt can show.
+fn refused_without_the_owner(u: &Path, args: &[&str]) {
+    let a: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+    presence::replace(Some(Box::new(|_| false)));
+    let mut typed = |_: &str| Some("reveal".to_string());
+    let mut owner = Owner {
+        terminal: true,
+        ask: &mut typed,
+    };
+    let r = judge::run_as(&a, u, day(TODAY), &mut owner);
+    presence::replace(None);
+    // `Err` is exit 2 (`app::run`).
+    let e = r.expect_err("ran without the owner");
+    assert!(e.contains("did not confirm you"), "{e}");
+    for secret in [UCI, SIN, PASSNO, "Canaryson"] {
+        assert!(!e.contains(secret), "{secret} leaked in: {e}");
+    }
+}
+
+#[test]
+fn show_reveal_without_the_owner_shows_nothing() {
+    let u = with_draft("reveal-denied");
+    refused_without_the_owner(&u, &["show", "--reveal"]);
+}
+
+#[test]
+fn report_without_the_owner_writes_no_page() {
+    let u = with_draft("report-denied");
+    refused_without_the_owner(&u, &["report"]);
+    assert!(!D::citizenship_dir(&u).join("evidence.html").exists());
 }
 
 #[test]

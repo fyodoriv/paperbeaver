@@ -28,7 +28,7 @@ fn home() -> PathBuf {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let mut k = [0u8; 32];
-        getrandom::getrandom(&mut k).unwrap();
+        getrandom::fill(&mut k).unwrap();
         let hex: String = k.iter().map(|b| format!("{b:02x}")).collect();
         // SAFETY: set once, before any test reads them.
         unsafe {
