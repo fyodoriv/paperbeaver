@@ -88,14 +88,14 @@ Ask your agent: "help me with my citizenship application"
 | `questions` | every question still open |
 | `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra` |
 | `collect-all <folder>` | the same for a folder |
-| `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file |
+| `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file. It refuses a field it does not know. If it fails, the file stays, mode 600 |
 | `answers` | ready or not (exit 0 = ready) |
 | `police` | which countries need a police certificate |
-| `screen <screen.json>` | checks one form screen against your answers |
-| `show` | the answers, ID numbers hidden |
+| `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |
+| `show` | the answers, ID numbers and unknown fields hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |
 | `versions`, `restore <name>` | older drafts |
 | `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
-| `report` | a local evidence page, removed after 10 minutes |
+| `report` | asks for Touch ID or your login password, then makes a local evidence page, removed after 10 minutes |
 
 ## Keep it healthy
 

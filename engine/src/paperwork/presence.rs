@@ -27,14 +27,21 @@ done.wait()
 exit(ok ? 0 : 1)
 "#;
 
-/// The real check. Only /usr/bin/swift: a `swift` first on PATH could be a
-/// fake that says yes. Waits up to 3 minutes.
+/// The real check. Waits up to 3 minutes.
 pub fn mac_ask(reason: &str) -> bool {
-    if !cfg!(target_os = "macos") {
-        return false;
-    }
+    cfg!(target_os = "macos") && run_swift(SWIFT, reason)
+}
+
+/// Runs a Swift script; true when it exits 0. Only /usr/bin/swift: a `swift` first on PATH
+/// could be a fake that says yes. Public so a test can run it with a script that asks nothing.
+pub fn run_swift(script: &str, reason: &str) -> bool {
     let Ok(mut child) = Command::new("/usr/bin/swift")
         .args(["-", reason])
+        // Nothing of the caller's: DEVELOPER_DIR or SWIFT_DRIVER_SWIFT_FRONTEND_EXEC would
+        // let their program run here and answer yes.
+        .env_clear()
+        // And not the caller's folder: swift looks there for `swift-frontend` first.
+        .current_dir("/")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -43,7 +50,7 @@ pub fn mac_ask(reason: &str) -> bool {
         return false;
     };
     if let Some(mut stdin) = child.stdin.take()
-        && stdin.write_all(SWIFT.as_bytes()).is_err()
+        && stdin.write_all(script.as_bytes()).is_err()
     {
         let _ = child.kill();
         return false;

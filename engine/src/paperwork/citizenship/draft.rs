@@ -6,6 +6,7 @@
 //! is still open. File parts take paths and never print a value.
 
 use super::answers::{Answers, Finding, get, judge_answers, questions};
+use super::judge::KINDS;
 use crate::paperwork::vault;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -63,14 +64,70 @@ fn plan(
     PLAN.iter().find(|p| p.0 == k)
 }
 
-/// A short fingerprint (FNV-1a) of what a collector wrote: when it differs, the owner edited it.
-pub fn mark(v: &Value) -> String {
+const MARK_PURPOSE: &str = "citizenship:mark:";
+const NEW_MARK: &str = "v2:";
+
+/// A keyed fingerprint of what a collector wrote: when it no longer fits, the owner edited it.
+/// It is the vault's own tag over the value, so nobody without the key can guess it back.
+pub fn mark(v: &Value, key: &[u8; 32]) -> String {
+    let purpose = format!(
+        "{MARK_PURPOSE}{}",
+        serde_json::to_string(v).unwrap_or_default()
+    );
+    let sealed = vault::seal(key, b"", &purpose);
+    // The nonce and the tag; the four bytes before them are the same in every file.
+    let hex: String = sealed[4..].iter().map(|b| format!("{b:02x}")).collect();
+    format!("{NEW_MARK}{hex}")
+}
+
+/// Is `stored` the mark of `v`?
+pub fn marked(stored: &str, v: &Value, key: &[u8; 32]) -> bool {
+    let Some(hex) = stored.strip_prefix(NEW_MARK).filter(|h| h.len() == 56) else {
+        return false;
+    };
+    let mut sealed = b"SQV1".to_vec();
+    for i in (0..hex.len()).step_by(2) {
+        let Some(Ok(b)) = hex.get(i..i + 2).map(|x| u8::from_str_radix(x, 16)) else {
+            return false;
+        };
+        sealed.push(b);
+    }
+    let purpose = format!(
+        "{MARK_PURPOSE}{}",
+        serde_json::to_string(v).unwrap_or_default()
+    );
+    vault::open(key, &sealed, &purpose).is_ok()
+}
+
+/// The mark of older versions: unkeyed FNV-1a, so a short number could be guessed from it.
+/// Only `upgrade_marks` reads it.
+fn old_mark(v: &Value) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in serde_json::to_string(v).unwrap_or_default().bytes() {
         h ^= u64::from(b);
         h = h.wrapping_mul(0x100000001b3);
     }
     format!("{h:016x}")[..12].to_string()
+}
+
+/// Replaces each old mark, once: a value the collector wrote gets a keyed mark, and a value
+/// the owner edited gets one that fits nothing, so it stays the owner's.
+pub fn upgrade_marks(a: &mut Answers, key: &[u8; 32]) {
+    let now = a.clone();
+    let Some(Value::Object(marks)) = a.get_mut("_marks") else {
+        return;
+    };
+    for (k, m) in marks.iter_mut() {
+        let Some(old) = m.as_str().filter(|m| !m.starts_with(NEW_MARK)) else {
+            continue;
+        };
+        let cur = get(&now, k).unwrap_or(&Value::Null);
+        *m = if old == old_mark(cur) {
+            json!(mark(cur, key))
+        } else {
+            json!("edited")
+        };
+    }
 }
 
 fn sub_map(a: &Answers, k: &str) -> Map<String, Value> {
@@ -88,7 +145,11 @@ pub fn merge(
     part: &Map<String, Value>,
     source: &str,
     on: Option<&str>,
+    key: &[u8; 32],
 ) -> (Answers, Vec<String>, Vec<String>) {
+    let mut a = a.clone();
+    upgrade_marks(&mut a, key);
+    let a = &a;
     let mut next = a.clone();
     let mut src = sub_map(a, "_sources");
     let mut marks = sub_map(a, "_marks");
@@ -103,7 +164,7 @@ pub fn merge(
         let edited = marks
             .get(k)
             .and_then(Value::as_str)
-            .is_some_and(|m| m != mark(cur.unwrap_or(&Value::Null)));
+            .is_some_and(|m| !marked(m, cur.unwrap_or(&Value::Null), key));
         let s = src.get(k).and_then(Value::as_str);
         let owners = had && (s.is_none() || s == Some("owner") || edited);
         if owners {
@@ -149,7 +210,7 @@ pub fn merge(
         if cur == Some(&val) {
             continue;
         }
-        marks.insert(k.clone(), json!(mark(&val)));
+        marks.insert(k.clone(), json!(mark(&val, key)));
         next.insert(k.clone(), val);
         src.insert(k.clone(), json!(source));
         if let Some(on) = on {
@@ -203,7 +264,15 @@ pub fn status(a: &Answers, today: &str) -> Vec<Row> {
                 .get("_sources")
                 .and_then(|s| s.get(k))
                 .and_then(Value::as_str)
-                .map(str::to_string)
+                // A word it does not know is not printed: it could be anything, an ID number too.
+                .map(|w| {
+                    if KINDS.contains(&w) || w == "owner" || w == "derived" {
+                        w
+                    } else {
+                        ""
+                    }
+                    .to_string()
+                })
                 .unwrap_or_else(|| if has { "owner".into() } else { String::new() });
             let state = if !has {
                 if p.3.is_some() { "confirm" } else { "open" }
@@ -359,9 +428,15 @@ fn json_to_toml(v: &Value) -> Option<toml::Value> {
     })
 }
 pub fn parse_toml(text: &str) -> Result<Answers, String> {
-    let t: toml::Table = text
-        .parse()
-        .map_err(|e: toml::de::Error| format!("not valid TOML: {}", e.message()))?;
+    // The parser's message can quote the file, which may hold an ID number: only the line.
+    let t: toml::Table = text.parse().map_err(|e: toml::de::Error| {
+        let at = e.span().map_or(0, |s| s.start.min(text.len()));
+        let line = 1 + text.as_bytes()[..at]
+            .iter()
+            .filter(|b| **b == b'\n')
+            .count();
+        format!("not valid TOML: check line {line}")
+    })?;
     match toml_to_json(toml::Value::Table(t)) {
         Value::Object(m) => Ok(m),
         _ => Ok(Map::new()),
@@ -442,32 +517,11 @@ pub fn open_scratch(dirs: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 pub const HIDDEN: &str = "(hidden: an ID number)";
-/// The answers with ID numbers hidden (UCI, SIN, passport numbers): for agents and pipes.
-pub fn masked(a: &Answers) -> Answers {
-    let mut m = a.clone();
-    if m.get("uci").is_some_and(|v| !v.is_null()) {
-        m.insert("uci".into(), json!(HIDDEN));
-    }
-    if let Some(Value::Object(t)) = m.get_mut("taxes")
-        && t.contains_key("sin")
-    {
-        t.insert("sin".into(), json!(HIDDEN));
-    }
-    if let Some(Value::Array(ps)) = m.get_mut("passports") {
-        for p in ps.iter_mut().filter_map(Value::as_object_mut) {
-            if p.contains_key("number") {
-                p.insert("number".into(), json!(HIDDEN));
-            }
-        }
-    }
-    m
-}
-
 // ---- Proofs: screenshots of the sources ----
 
 fn rand_hex() -> String {
     let mut b = [0u8; 6];
-    getrandom::getrandom(&mut b).expect("system random source");
+    getrandom::fill(&mut b).expect("system random source");
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
