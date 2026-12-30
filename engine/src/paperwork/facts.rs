@@ -112,8 +112,12 @@ const FEES: &str = "https://ircc.canada.ca/english/information/fees/fees.asp";
 const PAY: &str = "https://ircc.canada.ca/english/information/fees/pay.asp";
 const ONLINE: &str = "https://citapply-citdemande.apps.cic.gc.ca/en/landing";
 const AFTER: &str = cit!("/adult-minor/after.html");
-const BRING: &str = cit!("/become-canadian-citizen/citizenship-ceremony/bring.html");
-const CERT_AFTER: &str = cit!("/become-canadian-citizen/citizenship-ceremony/after.html");
+// The "citizenship-ceremony" pages answered 404 on 2026-12-29, so the ceremony
+// facts cite other official pages.
+const CEREMONY_VIDEO: &str = "https://www.canada.ca/en/immigration-refugees-citizenship/news/video/canadian-citizenship-ceremony-what-you-need-know.html";
+const PR_CARD_ANSWER: &str = "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=067";
+const PROOF_ABOUT: &str = cit!("/proof-citizenship/about.html");
+const PROOF_VALID: &str = cit!("/proof-citizenship/valid.html");
 const PHOTOS: &str = guides!("/citizenship-application-photograph-specifications.html");
 const CHECKLIST: &str = guides!("/cit0007.html");
 const TEST_HOW: &str = cit!("/test/how-it-works.html");
@@ -137,7 +141,16 @@ const QUESTIONS: &str = "Application questions (CIT 0002)";
 const ADULT_FORMS: &str = "Adults: forms and documents";
 const HOW: &str = "Apply for citizenship: adults";
 const AFTER_T: &str = "After you apply";
-const CERT_T: &str = "After the citizenship ceremony";
+const VIDEO_T: &str = "Video (2015): The Canadian citizenship ceremony";
+const PR_CARD_T: &str = "Help Centre: your PR card when you become a citizen";
+const PROOF_T: &str = "Citizenship certificate: about the process";
+
+const fn ceremony(url: &'static str, title: &'static str, quote: &'static str) -> Source {
+    Source {
+        checked: "2026-12-29",
+        ..src(url, title, quote)
+    }
+}
 
 pub const PRESENCE: Source = src(ELIGIBILITY, PP, "at least 1,095 days");
 const BUFFER: Source = src(ELIGIBILITY, PP, "apply with more than 1,095 days");
@@ -420,31 +433,32 @@ const QUALITY: Source = src(
     AFTER_T,
     "Quality Assurance Program randomly selects applications",
 );
-const BRING_INVITE: Source = src(
-    BRING,
-    "What to bring to the ceremony",
-    "your ceremony invitation",
+const BRING_LISTED: Source = ceremony(
+    CEREMONY_VIDEO,
+    VIDEO_T,
+    "It also tells you what records or documents you need to bring",
 );
-const BRING_IDS: Source = src(
-    BRING,
-    "What to bring to the ceremony",
-    "At least 1 ID must have both your photo and signature on it",
+const PR_CARD_GONE: Source = ceremony(
+    PR_CARD_ANSWER,
+    PR_CARD_T,
+    "We will collect your PR card at the citizenship ceremony",
 );
-const PR_CARD_GONE: Source = src(
-    CERT_AFTER,
-    CERT_T,
-    "is destroyed or collected at the ceremony",
+const CHECK_CERT: Source = ceremony(
+    CEREMONY_VIDEO,
+    VIDEO_T,
+    "make sure the information on the front and back of your citizenship certificate is accurate",
 );
-const CHECK_CERT: Source = src(
-    CERT_AFTER,
-    CERT_T,
-    "check if the personal information on the front and back of your certificate is accurate",
+const NO_LAMINATE: Source = ceremony(
+    PROOF_VALID,
+    "Valid proofs of Canadian citizenship",
+    "laminating a proof of citizenship document will make it invalid",
 );
-const PASSPORT_AFTER: Source = src(
-    CERT_AFTER,
-    CERT_T,
-    "You can only apply for a passport after you get your Canadian citizenship certificate",
+const NOT_TRAVEL: Source = ceremony(
+    PROOF_ABOUT,
+    PROOF_T,
+    "The certificate is not a travel document",
 );
+const PASSPORT_AFTER: Source = ceremony(PROOF_ABOUT, PROOF_T, "or apply for a passport");
 const OATH: Source = src(
     AFTER,
     AFTER_T,
@@ -919,8 +933,8 @@ pub fn citizenship() -> Process {
                         None,
                         None,
                         "Get ready for the ceremony",
-                        "Bring your ceremony invitation, your PR card (even if it has expired) or your Confirmation of Permanent Residence, and 2 pieces of ID. At least 1 ID must have both your photo and your signature. A virtual ceremony also needs scissors to cut up your PR card. Keep your Confirmation of PR: you may need it later for benefits.",
-                        &[BRING_INVITE, BRING_IDS],
+                        "Your invitation lists the records and documents to bring: get them ready before the day. Have your PR card with you too, because IRCC collects it at the ceremony.",
+                        &[BRING_LISTED, PR_CARD_GONE],
                     ),
                     item(
                         "oath",
@@ -939,8 +953,8 @@ pub fn citizenship() -> Process {
                         None,
                         None,
                         "Check your certificate, then apply for a passport",
-                        "Check that the details on the front and back of your citizenship certificate are right, and do not laminate it. Your PR card is collected or destroyed at the ceremony, so you need a Canadian passport to travel and come back. You can apply for one only after you get the certificate.",
-                        &[CHECK_CERT, PR_CARD_GONE, PASSPORT_AFTER],
+                        "Check that the details on the front and back of your citizenship certificate are right, and do not laminate it. The certificate is not a travel document, so get a Canadian passport before you travel. You can use the certificate to apply.",
+                        &[CHECK_CERT, NO_LAMINATE, NOT_TRAVEL, PASSPORT_AFTER],
                     ),
                 ],
             },
