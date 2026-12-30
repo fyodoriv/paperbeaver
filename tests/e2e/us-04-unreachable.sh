@@ -8,6 +8,12 @@ COPY="$E2E_TMP/copy"
 mkdir -p "$COPY/web/src/exam"
 cp -R "$ROOT/scripts" "$COPY/"
 cp -R "$ROOT/web/src/exam/questions" "$COPY/web/src/exam/"
+# Every question from the Governor General's list gets a made-up second page in the copy, so the
+# counts below do not move with the data. "A second page is missing" is made on purpose.
+jq 'map(if .source == "https://www.gg.ca/en/node/94" and (.also | not)
+  then .also = { source: "https://www.gg.ca/en/governor-general", proof: .proof } else . end)' \
+  "$COPY/web/src/exam/questions/office.json" > "$E2E_TMP/seeded.json"
+cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
 
 # Every fetch goes to a server on this computer. A page holds all the words that the questions quote.
 # FAULT="<words in an address> <answer> [tries]": that address answers so, for that many tries.
@@ -102,6 +108,20 @@ CANADA=https://www.canada.ca
 
 run pull_request; exits 0; lacks "NOT CHECKED" "not checked"; has "$ALL of $ALL questions"
 [ -z "$(grep "^ASKED" <<<"$OUT" | sort | uniq -d)" ] || fail "a page was asked twice"
+
+# No second page for a question from the Governor General's list: NOT CHECKED, never "found".
+# A pull request that takes one away does not pass.
+jq 'map(if .id == "lieutenant-governor-manitoba" then del(.also) else . end)' "$E2E_TMP/seeded.json" \
+  > "$COPY/web/src/exam/questions/office.json"
+run pull_request; exits 3
+has "NOT CHECKED: office/lieutenant-governor-manitoba: no second official page" "$((ALL - 1)) of $ALL questions" \
+  "1 not checked" "office/lieutenant-governor-manitoba is new or changed"
+g commit -qam one-source
+g update-ref refs/remotes/origin/main HEAD
+run pull_request; exits 0; has "NOT CHECKED: office/lieutenant-governor-manitoba" "1 not checked"
+g reset -q --hard "$BASE_SHA"
+g update-ref refs/remotes/origin/main "$BASE_SHA"
+cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
 
 # 3 tries: 2 refusals are enough to pass, 3 are not.
 run pull_request "$SITE 403 2"; exits 0; lacks "NOT CHECKED"
