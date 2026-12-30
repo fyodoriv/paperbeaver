@@ -1200,21 +1200,65 @@ pub struct SourceCheck {
     pub detail: String,
 }
 
-/// A fetched page: HTTP status and its text. Empty text means "not read" (a PDF).
+/// A fetched page: HTTP status and its text. Empty text on a 200 means a PDF.
 pub type Fetch<'a> = &'a dyn Fn(&str) -> Result<(u16, String), String>;
 
-/// The real fetcher: one plain GET of a public page through `core::http`. A
-/// PDF is never read as a page: its raw bytes may hold a quote by chance.
 /// Headers for the live check. No User-Agent of our own: canada.ca resets any
 /// custom one (2026-11-22) and accepts curl's default.
 pub fn page_headers() -> Vec<(String, String)> {
     vec![("Accept".to_string(), "text/html,*/*".to_string())]
 }
 
-pub fn fetch_page(url: &str) -> Result<(u16, String), String> {
-    let r = crate::http::get(url, &page_headers(), 20)?;
-    let pdf = url.to_ascii_lowercase().ends_with(".pdf") || r.body.starts_with(b"%PDF");
-    Ok((r.status, if pdf { String::new() } else { r.text() }))
+/// One plain GET, with one retry so a short outage does not fail the check.
+/// `Err` or a 429 or 5xx status means the host did not serve the page.
+fn get_page(url: &str) -> Result<crate::http::Response, String> {
+    let get = || crate::http::get(url, &page_headers(), 20);
+    let mut r = get();
+    if r.as_ref().map_or(true, host_failed) {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        r = get();
+    }
+    r
+}
+
+fn host_failed(r: &crate::http::Response) -> bool {
+    r.status == 429 || r.status >= 500
+}
+
+/// The real fetcher, for one run of the check. A PDF is never read as a page:
+/// its raw bytes may hold a quote by chance. A host that failed for two pages
+/// in a row is not asked again, so a dead site cannot stall the check.
+pub fn page_fetcher() -> impl Fn(&str) -> Result<(u16, String), String> {
+    // Failures in a row by host. Owned by the returned closure: one run.
+    let failed = std::cell::RefCell::new(std::collections::HashMap::<String, u8>::new());
+    move |url| {
+        let host = url.split('/').nth(2).unwrap_or(url).to_string();
+        if failed.borrow().get(&host).is_some_and(|n| *n >= 2) {
+            return Err(format!("not tried: {host} failed twice in a row"));
+        }
+        let r = get_page(url);
+        {
+            let mut failed = failed.borrow_mut();
+            let n = failed.entry(host).or_default();
+            *n = if r.as_ref().map_or(true, host_failed) {
+                *n + 1
+            } else {
+                0
+            };
+        }
+        let r = r?;
+        if r.status != 200 || r.body.starts_with(b"%PDF") {
+            return Ok((r.status, String::new()));
+        }
+        if url.to_ascii_lowercase().ends_with(".pdf") {
+            return Err("not a PDF at a PDF address".to_string());
+        }
+        let text = r.text();
+        if page_text(&text).trim().is_empty() {
+            return Err("blank page".to_string());
+        }
+        Ok((r.status, text))
+    }
 }
 
 /// Each cited page: offline, whether its check is older than 90 days; live,
@@ -1263,7 +1307,7 @@ pub fn check_sources(p: &Process, live: bool, today: NaiveDate, fetch: Fetch) ->
         }
         match fetch(url) {
             Ok((200, text)) if text.trim().is_empty() => {
-                // A PDF (or an empty page) cannot be searched here: it is not "ok".
+                // A PDF cannot be searched here: it is not "ok".
                 let detail = format!(
                     "reachable, but not read: open it and look for: {}",
                     quotes.join(" | ")
