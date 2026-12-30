@@ -28,7 +28,8 @@ Never ask for a UCI, an application number or any ID number. If one appears, do 
 ## Who holds office now (test week)
 
 1. Open each `source` in `office.json` and compare the name. A question with `place` is only
-   for people in Ontario or Toronto. Elsewhere, look up the same names on the province's official site.
+   for people who live there. Some offices have no question (the table in `CONTRIBUTING.md`):
+   say so, open the official page with the learner, and name nobody from memory.
 2. If a holder changed: say it first. Then fix `office.json` (answer, `why`, `checked`), run
    `node scripts/check-guide.mjs office` and `bin/paperbeaver build`.
 3. Set `checked` only for pages you really read.

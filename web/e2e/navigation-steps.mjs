@@ -34,16 +34,24 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
   const hash = () => new URL(p.url()).hash.slice(1);
   const h1 = () => p.locator("h1").first().innerText();
   const settle = () => p.waitForTimeout(200);
+  /** A slow phone handles Back after the press returns: gives the address up to 3 seconds to change. */
+  const moved = async (press) => {
+    const from = hash();
+    await press();
+    const start = Date.now();
+    for (let i = 0; i < 30 && hash() === from; i++) await p.waitForTimeout(100);
+    const waited = Date.now() - start;
+    if (waited > 1000) console.log(`${part}: the address took ${waited} ms to change from #${from}`);
+    await settle();
+    return hash() !== from;
+  };
   /** Longer than a double tap. */
   const beat = () => p.waitForTimeout(600);
   const back = async () => {
-    await (pressBack ? pressBack() : p.evaluate(() => history.back()));
-    await settle();
+    const from = hash();
+    check(await moved(pressBack ?? (() => p.evaluate(() => history.back()))), `Back: the address stayed #${from}`);
   };
-  const forward = async () => {
-    await p.evaluate(() => history.forward());
-    await settle();
-  };
+  const forward = () => moved(() => p.evaluate(() => history.forward()));
   /** An emulator is slow: gives the address up to 3 seconds to become the right one. */
   const reached = async (want) => {
     for (let i = 0; i < 30 && hash() !== want; i++) await p.waitForTimeout(100);
