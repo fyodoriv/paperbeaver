@@ -10,8 +10,11 @@ cd "$(dirname "$0")/.."
 shopt -s nullglob
 tests=(tests/e2e/us-*.sh)
 [ ${#tests[@]} -gt 0 ] || { echo "e2e: no tests/e2e/us-*.sh yet" >&2; exit 1; }
+# The weekly run has no one waiting on it: it runs every file, then fails. Else the first failure stops.
+failed=""
 for t in "${tests[@]}"; do
   echo "e2e: $t"
-  bash "$t"
+  bash "$t" || { [ "${GITHUB_EVENT_NAME:-}" = schedule ] || exit 1; failed="$failed $t"; }
 done
+[ -z "$failed" ] || { echo "e2e: failed:$failed" >&2; exit 1; }
 echo "e2e: ${#tests[@]} file(s) passed"

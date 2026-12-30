@@ -11,12 +11,12 @@
 // and its site is not asked again in this run. That is a warning. It fails with exit 3 when a question
 // there is new or changed against the base, when more than 20 questions were not checked, when no
 // site answered (saved pages can leave one site to ask, so up to 3 others are asked first), and in
-// the weekly run.
-import { execFileSync } from "node:child_process";
+// the weekly run. It stops with exit 3 after 8 minutes: then nothing counts as checked.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { askOthers, base, download, net, notChecked, weekly } from "./download.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIR = path.join(ROOT, "web/src/exam/questions");
@@ -40,17 +40,27 @@ const HOSTS = [
   "gnb.ca", "gov.nl.ca", "assembly.nl.ca",
   "premier.novascotia.ca", "lt.gov.ns.ca", "assembly.nu.ca", "assnat.qc.ca", "saskatchewan.ca",
   "legassembly.sk.ca", "commissionerofyukon.ca",
+  "lieutenantgovernor.ab.ca", "manitobalg.ca", "ltgov.sk.ca", "commissioner.gov.nt.ca",
 ];
+/**
+ * The Governor General's list can be months late, and a page that nobody updated still passes.
+ * So a question that uses it names a second page in `also`.
+ */
+const LATE_LIST = "https://www.gg.ca/en/node/94";
+/** The questions with no second page, and why (as found on 2026-12-30). Each run prints them. */
+const ONE_SOURCE = {
+  "lieutenant-governor-quebec": "the office's own site answered 502",
+  "lieutenant-governor-prince-edward-island": "the office's own site stops scripts with a bot check",
+  "lieutenant-governor-newfoundland-and-labrador": "Government House has a page per person, which stays when a successor comes",
+};
 /** An office holder read longer ago than this must be looked up again. */
 const OFFICE_DAYS = 90;
 const PAGE_DAYS = 7;
 const DAY_MS = 86_400_000;
 /** More questions than this that were not checked is a failure, in every run. */
 const MAX_UNREAD = 20;
-const TRIES = 3;
-/** The wait before the second try; twice this before the third. Tests set 0. */
-const WAIT_MS = Number(process.env.CHECK_GUIDE_WAIT_MS ?? 5000);
-
+/** With every site silent a run would take over 20 minutes. Tests set less. */
+const LIMIT_MS = Number(process.env.CHECK_GUIDE_LIMIT_MS ?? 8 * 60_000);
 export function pageText(html) {
   const main = html.match(/<main[\s\S]*?<\/main>/)?.[0] ?? html;
   return main
@@ -67,10 +77,6 @@ export const norm = (s) =>
   s.toLowerCase().normalize("NFKC").replace(/[‘’`]/g, "'").replace(/[“”«»]/g, '"')
     .replace(/[‐-―]/g, "-").replace(/\s+/g, " ").replace(/ ([.,;:!?)])/g, "$1").replace(/\( /g, "(").trim();
 
-/** Sites that did not answer in this run: they are not asked again. */
-const silent = new Set();
-/** Whether any request was made, and whether any got an answer: none at all means no network. */
-const net = { asked: false, answered: false };
 /** A page that answered must have words that can be read. */
 function read(html) {
   try {
@@ -80,70 +86,39 @@ function read(html) {
     return { dead: `cannot be read: ${e.message}` };
   }
 }
-/**
- * No site answered so far. With saved pages, a run may ask only one site, and that site can be the
- * silent one. So up to 3 other sites are asked: any answer, also a refusal, means the network is up.
- */
-async function askOthers(urls) {
-  const others = new Map(urls.map((u) => [new URL(u).host, u]).filter(([host]) => !silent.has(host)));
-  for (const url of [...others.values()].slice(0, 3)) {
-    try {
-      await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(10_000) });
-      net.answered = true;
-      return;
-    } catch {
-      // Silent too: ask the next one.
-    }
-  }
-}
-/** The page's text, or `dead` (the page is gone or wrong) or `down` (the site refuses or is silent). */
-async function download(url, headers) {
-  const { host } = new URL(url);
-  if (silent.has(host)) return { down: `not asked again: ${host} did not answer` };
-  let why;
-  for (let i = 0; i < TRIES; i++) {
-    if (i) await new Promise((r) => setTimeout(r, i * WAIT_MS));
-    try {
-      net.asked = true;
-      const r = await fetch(url, { headers, signal: AbortSignal.timeout(40_000) });
-      net.answered = true;
-      if (r.ok) return read(await r.text());
-      why = `HTTP ${r.status}`;
-      if (![403, 429].includes(r.status) && r.status < 500) return { dead: why };
-    } catch (e) {
-      why = e.cause?.code ?? e.message;
-    }
-  }
-  silent.add(host);
-  return { down: why };
-}
+const saved = (file) => norm(fs.readFileSync(file, "utf8"));
 
-/** The saved copy, else a new one. `null` when the page was not read: `lost` then says why. */
-async function page(url, file, again, headers, lost) {
-  if (again) {
-    const got = await download(url, headers);
+/**
+ * The saved copy, else a new one. A saved copy that lacks some of the `words` is asked again: a
+ * login page saved on a bad network must not fail later runs. When that site refuses or is silent,
+ * the saved copy stays, and so does its problem.
+ * `null` when the page was not read: `lost` then says why.
+ */
+async function page(url, file, again, headers, lost, words) {
+  const stale = !again && words.some((w) => !saved(file).includes(norm(w)));
+  if (again || stale) {
+    const answer = await download(url, { headers }, (r) => r.text());
+    const got = answer.value === undefined ? answer : read(answer.value);
     if (got.text === undefined) {
+      if (stale && got.down) return saved(file);
       lost.push({ url, ...got });
-      // Printed at once: a run that is cut off still shows why.
-      if (got.down) {
-        const line = `NOT CHECKED: ${url} (${got.down})`;
-        console.log(line);
-        if (process.env.GITHUB_ACTIONS) console.log(`::warning title=check-guide::${line}`);
-      }
+      if (got.down) notChecked("check-guide", url, got.down);
       return null;
     }
     fs.writeFileSync(file, got.text);
   }
-  return norm(fs.readFileSync(file, "utf8"));
+  return saved(file);
 }
 
+const strings = (words) => words.flat().filter((w) => typeof w === "string");
 const chapterUrl = (c) => `${BASE}/${c}.html`;
-async function guide(refresh, lost) {
+async function guide(lists, refresh, lost) {
   fs.mkdirSync(CACHE, { recursive: true });
   const out = {};
   for (const c of CHAPTERS) {
     const f = path.join(CACHE, `${c}.txt`);
-    out[c] = await page(chapterUrl(c), f, refresh || !fs.existsSync(f), {}, lost);
+    const words = strings(lists.flat().filter((q) => q.chapter === c).map((q) => q.quote));
+    out[c] = await page(chapterUrl(c), f, refresh || !fs.existsSync(f), {}, lost, words);
   }
   return out;
 }
@@ -161,10 +136,11 @@ export function official(url) {
 async function officialPages(lists, refresh, lost) {
   fs.mkdirSync(OFFICIAL, { recursive: true });
   const out = {};
-  for (const url of new Set(lists.flat().flatMap((q) => [q.source, q.now?.source]).filter(official))) {
+  for (const url of new Set(lists.flat().flatMap((q) => [q.source, q.also?.source, q.now?.source]).filter(official))) {
     const f = path.join(OFFICIAL, `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.txt`);
     const fresh = fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < PAGE_DAYS * DAY_MS;
-    out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost);
+    const words = strings(lists.flat().flatMap((q) => [q, q.also, q.now].filter((x) => x?.source === url).map((x) => x.proof ?? [])));
+    out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost, words);
   }
   return out;
 }
@@ -185,6 +161,13 @@ function proven(fact, pages, today, maxDays) {
   return out;
 }
 
+/** What the proof must name: a whole party name, or a person's last name (proofs add initials). */
+const holder = (answer) =>
+  /\b(party|bloc)\b/i.test(answer) ? answer.replace(/^the /i, "") : (answer.split(" ").pop() ?? "");
+/** Whole words only: "II" is not in "Charles III". */
+const hasWords = (text, words) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${norm(words).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(norm(text));
+
 /** `text`: guide chapters. `pages`: official pages. Both hold text that went through `norm`; `null`: not read. */
 export function problems(topic, list, text, pages = {}, today = new Date().toISOString().slice(0, 10)) {
   const out = [];
@@ -201,8 +184,12 @@ export function problems(topic, list, text, pages = {}, today = new Date().toISO
     if (q.level !== 1 && q.level !== 2) say(q, "level is 1 (core) or 2 (detail)");
     if (topic === "office") {
       for (const m of proven(q, pages, today, OFFICE_DAYS)) say(q, m);
-      const surname = a[0]?.split(" ").pop();
-      if (surname && !norm((q.proof ?? []).join(" ")).includes(norm(surname))) say(q, `no proof names ${surname}`);
+      if (q.also) for (const m of proven({ ...q.also, checked: q.checked }, pages, today, OFFICE_DAYS)) say(q, `also: ${m}`);
+      if (q.source === LATE_LIST && !ONE_SOURCE[q.id] && (!q.also || q.also.source === LATE_LIST))
+        say(q, "needs a second source: the Governor General's list can be months late");
+      const name = holder(a[0] ?? "");
+      for (const fact of [q, q.also].filter(Boolean))
+        if (name && !hasWords((fact.proof ?? []).join(" "), name)) say(q, `no proof names ${name}`);
       continue;
     }
     if (!CHAPTERS.includes(q.chapter)) say(q, `unknown chapter ${q.chapter}`);
@@ -222,17 +209,11 @@ export const uncovered = (lists) =>
   CHAPTERS.filter((c) => c !== "study-questions" && !lists.flat().some((q) => q.chapter === c));
 
 /** What a page must show for a question: a change here needs a look at the page. */
-const claim = (q) => JSON.stringify([q.quote, q.proof, q.source, q.chapter, q.checked, q.now]);
-/**
- * The claims at the base: the pull request's base or the commit before the push in CI, else
- * origin/main. `null` when the base cannot be read.
- */
+const claim = (q) => JSON.stringify([q.quote, q.proof, q.source, q.chapter, q.checked, q.now, q.also]);
+/** The claims at the base. `null` when the base cannot be read. */
 function baseClaims() {
   try {
-    const file = process.env.GITHUB_EVENT_PATH;
-    const event = file ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-    const ref = event.pull_request?.base?.sha ?? event.before ?? "origin/main";
-    const git = (...a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const { ref, git } = base();
     const files = git("ls-tree", "--name-only", ref, "--", "web/src/exam/questions/").split("\n");
     const all = files.filter((f) => f.endsWith(".json")).flatMap((f) => JSON.parse(git("show", `${ref}:${f}`)));
     return new Map(all.map((q) => [q.id, claim(q)]));
@@ -254,18 +235,22 @@ function held(unread, down) {
   if (unread.length > MAX_UNREAD)
     out.push(`${unread.length} questions were not checked, more than the limit of ${MAX_UNREAD}`);
   if (net.asked && !net.answered) out.push("no site answered: is the network up?");
-  // The weekly run has no one waiting on it: there, a page that was not read is a failure.
-  if (down.size && process.env.GITHUB_EVENT_NAME === "schedule") out.push("the weekly run needs every page");
+  if (down.size && weekly()) out.push("the weekly run needs every page");
   return out;
 }
 
 async function main() {
+  // Never a pass: a run that is cut off has checked nothing for sure.
+  setTimeout(() => {
+    console.log(`STOP: the guide check ran longer than ${LIMIT_MS / 60_000} minutes. Nothing counts as checked: run it again.`);
+    process.exit(3);
+  }, LIMIT_MS).unref();
   const args = process.argv.slice(2);
   const only = args.filter((a) => !a.startsWith("--"));
   const files = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
   const lists = files.map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")));
   const lost = [];
-  const text = await guide(args.includes("--refresh"), lost);
+  const text = await guide(lists, args.includes("--refresh"), lost);
   const pages = await officialPages(lists, args.includes("--refresh"), lost);
   const down = new Set(lost.filter((x) => x.down).map((x) => x.url));
   const dead = new Set(lost.filter((x) => x.dead).map((x) => x.url));
@@ -273,7 +258,7 @@ async function main() {
     console.error("check-guide: no page could be read. Nothing was checked.");
     process.exit(3);
   }
-  const urls = (q) => [q.chapter && chapterUrl(q.chapter), q.source, q.now?.source];
+  const urls = (q) => [q.chapter && chapterUrl(q.chapter), q.also?.source, q.source, q.now?.source];
   const unread = [];
   const seen = new Map();
   const bad = uncovered(lists).map((c) => `no question covers the chapter ${c}`);
@@ -303,6 +288,9 @@ async function main() {
     console.log(`${topic}: ${list.length} questions${p.length ? `, ${p.length} problem(s)` : ""}`);
   }
   if (!n) bad.push(`no topic named ${only.join(", ")}: nothing was checked`);
+  for (const q of lists.flat())
+    if (q.source === LATE_LIST && !q.also && ONE_SOURCE[q.id])
+      console.log(`one source only: ${q.id}: ${ONE_SOURCE[q.id]}.`);
   for (const b of bad) console.log(`✗ ${b}`);
   if (net.asked && !net.answered) await askOthers([chapterUrl(CHAPTERS[0]), ...Object.keys(pages)]);
   const stop = held(unread, down);

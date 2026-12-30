@@ -23,6 +23,8 @@ it names no current office holder.
   holders and each "Changed since the guide" note. The learner sees the day it was checked.
 - `scripts/check-guide.mjs` reads those pages again after 7 days. An office holder checked more
   than 90 days ago fails. With no network and no saved page, the check fails.
+- A saved page that lacks a quote is asked again, so one bad network (a login page) does not fail
+  later runs. If the site then refuses or is silent, the saved page and its failure stay.
 - A missing page (404 or 410) or a missing quote always fails. A site that refuses (403, 429, 5xx)
   or does not answer is tried 3 times, then not asked again in that run. Its pages are listed as
   `NOT CHECKED`, and a refused page is never counted as checked.
@@ -30,6 +32,24 @@ it names no current office holder.
   base, when more than 20 questions were not checked, when no site answered (up to 3 other
   sites are asked before it says so), and in the weekly run.
   A newer `checked` date is a change too: it says that someone looked at the page.
+- The audio check (`scripts/make-feed.mjs --live`) follows the same rule for its chapters, with no
+  limit of 20. Its last line says how many checks were not done. Both checks share
+  `scripts/download.mjs`. The weekly run runs every step of the gate and every story file, and then
+  fails; a pull request gate stops at the first failure.
+- In CI the base is the last commit of a push to this repository's `main` that passed
+  (`scripts/last-green-main.jq`; a fork's run does not count), so a bad item that reached `main`
+  does not look old. The guide check stops after 8 minutes, and that is a failure.
+- `tests/e2e/us-04-broken-copies.sh` breaks the check on purpose, one named mistake at a time
+  (`tests/e2e/broken-copies.mjs`), and each mistake must be caught.
+
+- An office proof names the person, or the whole party name. A last name or a party counts only as
+  whole words.
+- The Governor General's list can be months late. A question that uses it names a second page
+  (`also`), read in the same checks. Lieutenant Governors of Quebec, Prince Edward Island, and
+  Newfoundland and Labrador have none yet; `scripts/check-guide.mjs` says why and prints it on each
+  run. The page tells the learner too, and sends them to the province's own website.
+- Where no question covers an opposition leader, the page links to the Saskatchewan Legislative
+  Library's list, which names one for every province with parties.
 
 ## Consequences
 

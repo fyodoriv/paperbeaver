@@ -112,7 +112,7 @@
     "why": "Danielle Smith leads the government of Alberta. Premier = province or territory, Prime Minister = Canada.",
     "level": 1,
     "source": "https://www.alberta.ca/premier",
-    "proof": ["Danielle Smith was sworn in as Alberta’s"],
+    "proof": ["Danielle Smith was sworn in as Alberta’s 19 th Premier"],
     "checked": "2026-12-29"
   },
   {
@@ -124,6 +124,10 @@
     "level": 1,
     "source": "https://www.gg.ca/en/node/94",
     "proof": ["Salma Lakhani, A.O.E., B.Sc. Lieutenant Governor of Alberta"],
+    "also": {
+      "source": "https://lieutenantgovernor.ab.ca/",
+      "proof": ["Lieutenant Governor of Alberta Salma Lakhani"]
+    },
     "checked": "2026-12-29"
   },
   {
@@ -179,6 +183,10 @@
     "level": 1,
     "source": "https://www.gg.ca/en/node/94",
     "proof": ["Anita Neville, P.C., O.M. Lieutenant Governor of Manitoba"],
+    "also": {
+      "source": "https://manitobalg.ca/",
+      "proof": ["Lieutenant Governor of Manitoba The Honourable Anita R. Neville"]
+    },
     "checked": "2026-12-29"
   },
   {
@@ -256,6 +264,10 @@
     "level": 1,
     "source": "https://www.gg.ca/en/node/94",
     "proof": ["Gerry Kisoun, O.N.W.T. Commissioner of the Northwest Territories"],
+    "also": {
+      "source": "https://www.commissioner.gov.nt.ca/",
+      "proof": ["Gerald W. Kisoun Commissioner of the Northwest Territories"]
+    },
     "checked": "2026-12-29"
   },
   {
@@ -366,6 +378,10 @@
     "level": 1,
     "source": "https://www.gg.ca/en/node/94",
     "proof": ["M. Bernadette McIntyre, S.O.M. Lieutenant Governor of Saskatchewan"],
+    "also": {
+      "source": "https://www.ltgov.sk.ca/lieutenant-governor",
+      "proof": ["Bernadette McIntyre was installed as Saskatchewan’s 24th Lieutenant Governor"]
+    },
     "checked": "2026-12-29"
   },
   {

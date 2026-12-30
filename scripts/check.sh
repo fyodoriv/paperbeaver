@@ -9,6 +9,7 @@
 # unchanged (hash of tracked, staged, unstaged, and untracked files, like the
 # nx cache). Any change re-runs every step. NO_CACHE=1 forces a full run (do it
 # after a tool upgrade). CHECK_OFFLINE=1 skips the tasks lint. The guide check always needs the network.
+# A failed step stops the gate. The weekly run (GITHUB_EVENT_NAME=schedule) runs every step first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-full}"
@@ -66,9 +67,16 @@ step() {
   secs=$(( $(date +%s) - start ))
   printf '{"ts":"%s","event":"check.step","name":"%s","seconds":%s,"ok":%s}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$secs" "$okv" >> .metrics/events.jsonl
-  [ "$okv" = true ] || { echo "check.sh: step '$name' failed" >&2; exit 1; }
+  if [ "$okv" != true ]; then
+    echo "check.sh: step '$name' failed" >&2
+    # The weekly run goes on, so one refused page does not hide the other steps. It fails at the end.
+    [ "${GITHUB_EVENT_NAME:-}" = schedule ] || exit 1
+    failed="$failed $name"
+    return
+  fi
   [ -z "$key" ] || echo "$key" > ".metrics/cache/$name"
 }
+failed=""
 
 step docs scripts/check-docs.sh
 if [ "${CHECK_FILENAME_CASE:-0}" = 1 ]; then
@@ -120,4 +128,5 @@ if [ "$mode" != fast ]; then
 fi
 
 if [ "$mode" != fast ]; then step e2e scripts/e2e.sh; fi
+[ -z "$failed" ] || { echo "check.sh: $mode gate failed:$failed" >&2; exit 1; }
 echo "check.sh: $mode gate passed"

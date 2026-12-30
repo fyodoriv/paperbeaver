@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# US-04 (error): mutation testing of the guide check. Each case passes on the real script. Then one
+# named mistake is made in a copy of the script (tests/e2e/broken-copies.mjs), and the case must fail.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+COPY="$E2E_TMP/copy"
+mkdir -p "$COPY/web/src/exam"
+cp -R "$ROOT/scripts" "$COPY/"
+cp -R "$ROOT/web/src/exam/questions" "$COPY/web/src/exam/"
+cp -R "$COPY/scripts" "$E2E_TMP/good-scripts"
+
+# A fake of every website: a page holds all the words that the questions quote now.
+# FAULT="<words in an address>": those addresses answer 503. HANG=1: the first answer takes 3 s.
+cat > "$E2E_TMP/fake.mjs" <<'JS'
+import fs from "node:fs";
+const dir = `${process.env.COPY}/web/src/exam/questions`;
+const all = fs.readdirSync(dir).flatMap((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")));
+const facts = [...all, ...all.map((q) => q.now), ...all.map((q) => q.also)].filter(Boolean);
+let hang = Boolean(process.env.HANG);
+globalThis.fetch = async (url) => {
+  if (hang) {
+    hang = false;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  if (process.env.FAULT && url.includes(process.env.FAULT)) return new Response(null, { status: 503 });
+  const words = facts.flatMap((q) =>
+    q.source === url ? (q.proof ?? []) : q.chapter && url.endsWith(`/${q.chapter}.html`) ? [q.quote] : [],
+  );
+  return new Response(`<main>${words.join("\n")}</main>`);
+};
+JS
+
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+g() { git -C "$COPY" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+g init -q
+g add web scripts
+g commit -qm base
+BASE_SHA="$(g rev-parse HEAD)"
+
+# run [FAULT]: sets OUT and CODE. EVENT, EVENT_PATH, CHECK_BASE, HANG and LIMIT come from the case.
+run() {
+  rm -rf "$COPY/.cache"
+  CODE=0
+  OUT="$(COPY="$COPY" FAULT="${1:-}" GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="${EVENT_PATH:-}" \
+    CHECK_BASE="${CHECK_BASE:-}" HANG="${HANG:-}" CHECK_GUIDE_LIMIT_MS="${LIMIT:-60000}" CHECK_GUIDE_WAIT_MS=0 \
+    node --import="file://$E2E_TMP/fake.mjs" "$COPY/scripts/check-guide.mjs" 2>&1)" || CODE=$?
+}
+# stops WORDS...: the run fails as "cannot pass" and says these words. Returns 1 when it does not.
+stops() {
+  [ "$CODE" -eq 3 ] || return 1
+  local n
+  for n in "$@"; do [[ "$OUT" == *"$n"* ]] || return 1; done
+}
+# change FILE JQ: one question file of the copy, changed.
+change() { jq "$2" "$COPY/web/src/exam/questions/$1.json" > "$E2E_TMP/new.json" && cp "$E2E_TMP/new.json" "$COPY/web/src/exam/questions/$1.json"; }
+
+QUOTE_ID="$(jq -r '.[0].id' "$COPY/web/src/exam/questions/economy.json")"
+NOW_ID="$(jq -r '[.[] | select(.now.source | . != null and contains("ourcommons.ca"))][0].id' "$COPY/web/src/exam/questions/elections.json")"
+[ "$NOW_ID" != null ] || fail "no question has a 'now' note from ourcommons.ca"
+
+# A changed quote. The case needs the words "new or changed": the limit alone is not enough.
+new_quote() { change economy '.[0].quote += " "'; }
+case_quote() { new_quote; run canadas-economy.html; stops "economy/$QUOTE_ID is new or changed"; }
+# The quote's chapter moved, and nothing else.
+case_chapter() {
+  change economy '.[0].chapter = "canadas-history"'
+  run canadas-history.html
+  stops "economy/$QUOTE_ID is new or changed"
+}
+# The second page must name the holder, also when its words are on the page.
+case_second_name() {
+  change office 'map(if .id == "lieutenant-governor-manitoba" then .also.proof = ["Lieutenant Governor of Manitoba"] else . end)'
+  run
+  [ "$CODE" -eq 1 ] && [[ "$OUT" == *"office/lieutenant-governor-manitoba: no proof names"* ]]
+}
+case_source() {
+  change office 'map(if .id == "lieutenant-governor-ontario" then .source += "?v=2" else . end)'
+  run lgontario.ca
+  stops "office/lieutenant-governor-ontario is new or changed"
+}
+case_now() {
+  change elections "map(if .id == \"$NOW_ID\" then .now.checked = \"2026-01-01\" else . end)"
+  run ourcommons.ca
+  stops "elections/$NOW_ID is new or changed"
+}
+# A refused "now" page: its question is not checked, although its chapter was read.
+case_now_page() {
+  run ourcommons.ca
+  local n
+  n="$(cat "$COPY"/web/src/exam/questions/*.json | jq -s 'add | map(select((.source // "") + (.now.source // "") | contains("ourcommons.ca"))) | length')"
+  [ "$CODE" -eq 0 ] && [[ "$OUT" == *", $n not checked"* ]]
+}
+# A refused second page: its question is not checked, although the Governor General's list was read.
+case_second_source() {
+  run manitobalg.ca
+  [ "$CODE" -eq 0 ] && [[ "$OUT" == *", 1 not checked"* ]]
+}
+# canadas-regions is a late chapter: a refusal there leaves more than 20 and fewer than 200 unread.
+case_limit() { run canadas-regions.html; stops "more than the limit of 20"; }
+# The change is on origin/main, and the event still names the commit before it.
+on_main() {
+  new_quote
+  g commit -qam changed
+  g update-ref refs/remotes/origin/main HEAD
+}
+case_before() {
+  on_main
+  printf '{"before":"%s"}' "$BASE_SHA" > "$E2E_TMP/event.json"
+  EVENT_PATH="$E2E_TMP/event.json" run canadas-economy.html
+  stops "is new or changed"
+}
+case_merge_group() {
+  on_main
+  printf '{"merge_group":{"base_sha":"%s"}}' "$BASE_SHA" > "$E2E_TMP/event.json"
+  EVENT_PATH="$E2E_TMP/event.json" run canadas-economy.html
+  stops "is new or changed"
+}
+# A bad question that reached main: CI names the last green commit, and it is still new.
+case_green_main() {
+  on_main
+  CHECK_BASE="$BASE_SHA" run canadas-economy.html
+  stops "is new or changed"
+}
+case_time_limit() {
+  HANG=1 LIMIT=300 run
+  stops "ran longer than" "Nothing counts as checked"
+}
+
+reset() {
+  rm -rf "$COPY/scripts"
+  cp -R "$E2E_TMP/good-scripts" "$COPY/scripts"
+  g reset -q --hard "$BASE_SHA"
+  g update-ref refs/remotes/origin/main "$BASE_SHA"
+}
+CAUGHT=0
+for pair in quote:claim-without-quote source:claim-without-source now:claim-without-now \
+  now_page:now-page-not-looked-at second_source:second-source-not-looked-at limit:limit-200 before:event-before-ignored \
+  merge_group:merge-group-ignored green_main:green-main-ignored time_limit:no-time-limit \
+  chapter:claim-without-chapter second_name:second-page-need-not-name; do
+  case="${pair%%:*}" broken="${pair#*:}"
+  reset
+  "case_$case" || fail "the good check fails the case $case"
+  reset
+  node "$ROOT/tests/e2e/broken-copies.mjs" "$broken" "$COPY" || fail "cannot make the broken copy $broken"
+  if "case_$case"; then fail "the broken copy '$broken' was not caught"; fi
+  CAUGHT=$((CAUGHT + 1))
+done
+echo "ok US-04 broken copies: $CAUGHT of 12 caught"
