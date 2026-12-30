@@ -387,6 +387,7 @@ pub fn run_as(
                     src.insert(k.clone(), Value::String("owner".into()));
                 }
                 next.insert("_sources".into(), Value::Object(src));
+                c::settle_rows(&mut next, &keys);
                 // The owner's own trips answer what the nomads files showed before.
                 if keys.iter().any(|k| k == "trips") {
                     settle_nomads(&before, &mut next, today);
@@ -700,6 +701,22 @@ struct Shown {
     stays: Vec<c::Stay>,
     unread: Vec<c::Unread>,
     noted: Vec<String>,
+    /// Lease and LinkedIn rows, by table.
+    rows: c::Unsaved,
+}
+
+fn file_name(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default()
+}
+
+fn say_unread(kind: &str, unread: &[c::Unread], out: &mut String) {
+    if !unread.is_empty() {
+        let rows: Vec<&str> = unread.iter().map(|u| u.note.as_str()).collect();
+        writeln!(out, "{kind}: not read: {}", rows.join("; ")).unwrap();
+    }
 }
 
 fn collect_part(
@@ -742,16 +759,16 @@ fn collect_part(
         "cra" => one(c::parse_cra(&joined)),
         "leases" => {
             // One CSV per file: joining them would read the second header as a row.
-            let mut rows: Vec<Value> = texts
-                .iter()
-                .flat_map(|t| {
-                    c::parse_leases(t)
-                        .get("addresses")
-                        .and_then(Value::as_array)
-                        .cloned()
-                        .unwrap_or_default()
-                })
-                .collect();
+            let (mut rows, mut unread) = (vec![], vec![]);
+            for (f, t) in files.iter().zip(&texts) {
+                let (part, u) = c::parse_leases(&file_name(f), t);
+                unread.extend(u);
+                if let Some(Value::Array(a)) = part.get("addresses") {
+                    rows.extend(a.iter().cloned());
+                }
+            }
+            say_unread(kind, &unread, out);
+            shown.rows.push(("leases", unread));
             rows.sort_by(|x, y| {
                 y.get("from")
                     .and_then(Value::as_str)
@@ -767,17 +784,13 @@ fn collect_part(
             let named: Vec<(String, String)> = files
                 .iter()
                 .zip(&texts)
-                .map(|(f, t)| {
-                    (
-                        Path::new(f)
-                            .file_name()
-                            .map(|n| n.to_string_lossy().to_string())
-                            .unwrap_or_default(),
-                        t.clone(),
-                    )
-                })
+                .map(|(f, t)| (file_name(f), t.clone()))
                 .collect();
-            one(c::parse_linkedin(&named))
+            let (part, unsaved) = c::parse_linkedin(&named);
+            let unread: Vec<c::Unread> = unsaved.iter().flat_map(|(_, u)| u.clone()).collect();
+            say_unread(kind, &unread, out);
+            shown.rows = unsaved;
+            one(part)
         }
         _ => {
             let mut stays = vec![];
@@ -855,7 +868,7 @@ fn collect_into(
     let read = collect_part(kind, files, &cur, today, &mut shown, out);
     let nomads = (kind == "nomads").then_some(&shown);
     match read {
-        Ok((part, valid)) => apply(file, kind, &part, valid, nomads, today, out),
+        Ok((part, valid)) => apply(file, kind, &part, valid, (nomads, &shown.rows), today, out),
         Err(e) => {
             if nomads.is_some_and(|s| !s.stays.is_empty() || !s.unread.is_empty()) {
                 let mut next = cur.clone();
@@ -871,7 +884,7 @@ fn collect_into(
 /// trips (`answers` fails while the saved trips do not cover one). `_unread`: rows not read
 /// (fail). `_settled` and `_settled_rows`: what a `put` answered (warns while the saved trips
 /// do not cover it). `_noted`: warns. `_seen`: every stay ever read. `_reader`: which reader read the
-/// saved trips.
+/// saved trips. `_rows`: lease and LinkedIn rows not read (see `collect::note_rows`).
 const LEDGER: &[&str] = &[
     "_shown",
     "_unread",
@@ -880,6 +893,7 @@ const LEDGER: &[&str] = &[
     "_settled_rows",
     "_seen",
     "_reader",
+    "_rows",
 ];
 
 fn entries(a: &Answers, k: &str) -> Vec<Value> {
@@ -1086,6 +1100,7 @@ fn union(mut a: Vec<Value>, b: Vec<Value>) -> Vec<Value> {
 /// `restore` takes the answers from the older draft and keeps both records. Only the older
 /// draft's own `put`s still answer: what only the current draft knows is open again.
 fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
+    c::keep_rows(current, restored);
     let settled = entries(restored, "_settled");
     let mut shown = shown_stays(current, today);
     for mut s in entries(current, "_settled") {
@@ -1126,7 +1141,7 @@ fn apply(
     kind: &str,
     part: &Partial,
     valid: Option<bool>,
-    nomads: Option<&Shown>,
+    (nomads, rows): (Option<&Shown>, &c::Unsaved),
     today: &str,
     out: &mut String,
 ) -> Result<(), String> {
@@ -1139,6 +1154,7 @@ fn apply(
     let derived = c::derive(&next, &[], today, &key);
     let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
     added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
+    c::note_rows(&mut next, rows);
     if let Some(now) = nomads {
         note_nomads(&before, &mut next, now, today, out);
         next.insert("_reader".into(), READER.into());

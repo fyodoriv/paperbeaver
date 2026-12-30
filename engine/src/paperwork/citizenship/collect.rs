@@ -36,9 +36,34 @@ pub fn csv(text: &str) -> Vec<Row> {
 /// The same rows with their row number in the file (the first line is row 1). A row with
 /// more filled cells than the header keeps the extra ones under an empty name.
 fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
+    csv_table(text)
+        .rows
+        .into_iter()
+        .map(|r| (r.number, r.cells))
+        .collect()
+}
+
+/// One CSV row and what its shape says.
+struct Line {
+    number: usize,
+    cells: Row,
+    /// A quote where the format allows none: cells or rows can be hidden in it.
+    stray_quote: bool,
+    /// Fewer cells than the header, or more filled ones.
+    ragged: bool,
+}
+
+/// The header and the rows under it. `header` is None when no line has two filled cells.
+struct Table {
+    header: Option<(usize, Vec<String>, bool)>,
+    rows: Vec<Line>,
+}
+
+fn csv_table(text: &str) -> Table {
     let t: Vec<char> = text.trim_start_matches('\u{feff}').chars().collect();
     let (mut rows, mut row, mut c, mut q) = (vec![], vec![], String::new(), false);
     let mut i = 0;
+    let (mut stray, mut strays) = (false, vec![]);
     while i < t.len() {
         let ch = t[i];
         if q {
@@ -47,10 +72,13 @@ fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
                 i += 1;
             } else if ch == '"' {
                 q = false;
+                let after = t[i + 1..].iter().find(|c| **c != ' ' && **c != '\t');
+                stray |= after.is_some_and(|c| !matches!(c, ',' | '\n' | '\r'));
             } else {
                 c.push(ch);
             }
         } else if ch == '"' {
+            stray |= !c.trim().is_empty();
             q = true;
         } else if ch == ',' {
             row.push(std::mem::take(&mut c));
@@ -60,6 +88,7 @@ fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
             }
             row.push(std::mem::take(&mut c));
             rows.push(std::mem::take(&mut row));
+            strays.push(std::mem::take(&mut stray));
         } else {
             c.push(ch);
         }
@@ -68,15 +97,22 @@ fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
     if !c.is_empty() || !row.is_empty() {
         row.push(c);
         rows.push(row);
+        strays.push(stray || q);
     }
     let Some(start) = rows
         .iter()
         .position(|r: &Vec<String>| r.iter().filter(|x| !x.trim().is_empty()).count() > 1)
     else {
-        return vec![];
+        return Table {
+            header: None,
+            rows: vec![],
+        };
     };
     let head: Vec<String> = rows[start].iter().map(|h| h.trim().to_string()).collect();
-    rows.iter()
+    // A spreadsheet can end every line with empty columns.
+    let width = head.len() - head.iter().rev().take_while(|h| h.is_empty()).count();
+    let lines = rows
+        .iter()
         .enumerate()
         .skip(start + 1)
         .filter(|(_, r)| r.iter().any(|x| !x.trim().is_empty()))
@@ -92,9 +128,19 @@ fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
                     .filter(|x| !x.is_empty())
                     .map(|x| (String::new(), x.to_string())),
             );
-            (n + 1, row)
+            let ragged = r.len() < width || r.iter().skip(width).any(|x| !x.trim().is_empty());
+            Line {
+                number: n + 1,
+                cells: row,
+                stray_quote: strays[n],
+                ragged,
+            }
         })
-        .collect()
+        .collect();
+    Table {
+        header: Some((start + 1, head, strays[start])),
+        rows: lines,
+    }
 }
 
 fn month_end(d: NaiveDate) -> NaiveDate {
@@ -416,6 +462,280 @@ pub fn temp_from_stays(stays: &[Stay], pr: &str) -> Vec<Value> {
         .collect()
 }
 
+// ---- Lists read row by row: leases and LinkedIn ----
+
+/// The rows of each table a collect read (`leases`, `positions`, `education`, `other`) that
+/// are not read. A table that is here with no row was read in full.
+pub type Unsaved = Vec<(&'static str, Vec<Unread>)>;
+
+/// The columns of one table and how its dates are read.
+struct Spec {
+    /// The start and end columns, each with the names it may have.
+    start: &'static [&'static str],
+    end: &'static [&'static str],
+    /// Columns that must be there besides the two dates.
+    more: &'static [&'static [&'static str]],
+    /// Columns of free text, which may hold a line break.
+    free: &'static [&'static str],
+    /// The export writes months and years; elsewhere a date is a whole day.
+    months: bool,
+    /// An empty end cell means "still there".
+    blank_end_is_present: bool,
+}
+
+const LEASES: Spec = Spec {
+    start: &["from", "From"],
+    end: &["to", "To"],
+    more: &[&["country", "Country"]],
+    free: &[],
+    months: false,
+    blank_end_is_present: false,
+};
+const POSITIONS: Spec = Spec {
+    start: &["Started On"],
+    end: &["Finished On"],
+    more: &[],
+    free: &["Description"],
+    months: true,
+    blank_end_is_present: true,
+};
+const EDUCATION: Spec = Spec {
+    start: &["Start Date"],
+    end: &["End Date"],
+    more: &[],
+    free: &["Notes", "Activities"],
+    months: true,
+    blank_end_is_present: false,
+};
+
+fn any_cell<'a>(r: &'a Row, names: &[&str]) -> &'a str {
+    names.iter().find_map(|n| cell(r, n)).unwrap_or("")
+}
+
+/// The days of a row, or why the row is not read. Nothing is guessed.
+fn row_days(line: &Line, spec: &Spec) -> Result<(String, String), &'static str> {
+    let hidden = line
+        .cells
+        .iter()
+        .any(|(k, v)| v.contains(['\n', '\r']) && !spec.free.contains(&k.as_str()));
+    if line.stray_quote || line.ragged || hidden {
+        return Err("the columns or quotes are broken");
+    }
+    let read = |v: &str, end: bool| {
+        if spec.months {
+            day(v, end).filter(|d| d.as_str() >= "1900")
+        } else {
+            full_day(Some(&Value::String(v.to_string())))
+        }
+    };
+    let from = read(any_cell(&line.cells, spec.start), false).ok_or("no start date it can read")?;
+    let end = any_cell(&line.cells, spec.end);
+    let to = if end.eq_ignore_ascii_case("present") || (end.is_empty() && spec.blank_end_is_present)
+    {
+        "present".to_string()
+    } else {
+        read(end, true).ok_or("no end date it can read")?
+    };
+    if to != "present" && to < from {
+        return Err("ends before it starts");
+    }
+    if spec
+        .more
+        .iter()
+        .any(|c| any_cell(&line.cells, c).is_empty())
+    {
+        return Err("no country");
+    }
+    Ok((from, to))
+}
+
+fn not_read(note: String, cells: &Row) -> Unread {
+    Unread {
+        id: row_id(&json!([note, cells])),
+        note,
+        ..Unread::default()
+    }
+}
+
+/// Every row of one file, either with its days or in `unread` with the file and the reason.
+fn rows_of(
+    file: &str,
+    text: &str,
+    spec: &Spec,
+    unread: &mut Vec<Unread>,
+) -> Vec<(Row, String, String)> {
+    let table = csv_table(text);
+    let Some((at, head, stray)) = table.header else {
+        if !text.trim_start_matches('\u{feff}').trim().is_empty() {
+            let note = format!("{file} (no line of column names it can read)");
+            unread.push(not_read(note, &vec![]));
+        }
+        return vec![];
+    };
+    let has = |names: &[&str]| head.iter().filter(|h| names.contains(&h.as_str())).count() == 1;
+    let known = has(spec.start) && has(spec.end) && spec.more.iter().all(|c| has(c));
+    if !known || stray {
+        // The line of column names can be a row of a file that has none.
+        let needs: Vec<&str> = [spec.start, spec.end]
+            .iter()
+            .chain(spec.more)
+            .map(|c| c[0])
+            .collect();
+        let note = format!(
+            "{file} row {at} (it needs the columns {})",
+            needs.join(", ")
+        );
+        unread.push(not_read(note, &vec![]));
+    }
+    let mut out = vec![];
+    for line in table.rows {
+        let days = if known && !stray {
+            row_days(&line, spec)
+        } else {
+            Err("its columns are not known")
+        };
+        match days {
+            Ok((from, to)) => out.push((line.cells, from, to)),
+            Err(why) => {
+                let note = format!("{file} row {} ({why})", line.number);
+                unread.push(not_read(note, &line.cells));
+            }
+        }
+    }
+    out
+}
+
+/// The owner's answer that a table's rows belong to.
+fn answer_of(table: &str) -> &'static str {
+    if table == "leases" {
+        "addresses"
+    } else {
+        "activities"
+    }
+}
+
+fn tables(a: &Answers) -> Map<String, Value> {
+    a.get("_rows")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn entry_id(v: &Value) -> Option<&str> {
+    sfield(v, "id")
+}
+
+/// Records what a collect did not read. A table read again replaces its rows; a row a `put`
+/// answered stays answered.
+pub fn note_rows(next: &mut Answers, read: &Unsaved) {
+    if read.is_empty() {
+        return;
+    }
+    let mut all = tables(next);
+    for (table, unread) in read {
+        let old = all.get(*table).and_then(Value::as_array).cloned();
+        let rows: Vec<Value> = unread
+            .iter()
+            .map(|u| {
+                let mut v = json!(u);
+                let answered = old
+                    .iter()
+                    .flatten()
+                    .any(|o| entry_id(o) == Some(u.id.as_str()) && truthy(o.get("put")));
+                if answered {
+                    v["put"] = Value::Bool(true);
+                }
+                v
+            })
+            .collect();
+        all.insert(table.to_string(), Value::Array(rows));
+    }
+    next.insert("_rows".into(), Value::Object(all));
+}
+
+/// A `put` of a list answers its rows.
+pub fn settle_rows(next: &mut Answers, put: &[String]) {
+    let mut all = tables(next);
+    for (table, rows) in &mut all {
+        if put.iter().any(|k| k == answer_of(table)) {
+            for v in rows.as_array_mut().into_iter().flatten() {
+                v["put"] = Value::Bool(true);
+            }
+        }
+    }
+    if !all.is_empty() {
+        next.insert("_rows".into(), Value::Object(all));
+    }
+}
+
+/// `restore` keeps the rows of both drafts. Only the older draft's own `put`s still answer.
+pub fn keep_rows(current: &Answers, restored: &mut Answers) {
+    let mut all = tables(restored);
+    for (table, rows) in tables(current) {
+        let mine = all.get(&table).and_then(Value::as_array).cloned();
+        let had = mine.is_some();
+        let mut mine = mine.unwrap_or_default();
+        for mut v in rows.as_array().cloned().unwrap_or_default() {
+            if !mine.iter().any(|m| entry_id(m) == entry_id(&v)) {
+                if let Some(o) = v.as_object_mut() {
+                    o.remove("put");
+                }
+                mine.push(v);
+            }
+        }
+        // A table read in full by the current draft alone says nothing about this one.
+        if had || !mine.is_empty() {
+            all.insert(table, Value::Array(mine));
+        }
+    }
+    if !all.is_empty() {
+        restored.insert("_rows".into(), Value::Object(all));
+    }
+}
+
+/// Why each list is not ready: (the answer, what to say).
+pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
+    let all = tables(a);
+    let mut out = vec![];
+    for (answer, kind, what, tables_of) in [
+        ("addresses", "leases", "a home", &["leases"][..]),
+        (
+            "activities",
+            "linkedin",
+            "a job or a school",
+            &["positions", "education", "other"][..],
+        ),
+    ] {
+        let open: Vec<&str> = tables_of
+            .iter()
+            .filter_map(|t| all.get(*t)?.as_array())
+            .flatten()
+            .filter(|v| !truthy(v.get("put")))
+            .filter_map(|v| sfield(v, "note"))
+            .collect();
+        if !open.is_empty() {
+            out.push((
+                answer,
+                format!(
+                    "{kind} rows not read, so {what} may be missing: {}; fix them in the file and `collect {kind}` again, or check the whole list and `put` {answer}",
+                    open.join("; ")
+                ),
+            ));
+        }
+        // An older reader skipped rows without a word, and kept no record of them.
+        let from_reader = a.get("_sources").and_then(|s| sfield(s, answer)) == Some(kind);
+        if from_reader && !tables_of.iter().any(|t| all.contains_key(*t)) {
+            out.push((
+                answer,
+                format!(
+                    "an older version read your {answer} and could skip rows, so they are not read in full: `collect {kind}` with the whole file again, or check every row and `put` {answer}"
+                ),
+            ));
+        }
+    }
+    out
+}
+
 // ---- LinkedIn data export ----
 
 fn place(loc: &str, o: &mut Map<String, Value>) {
@@ -442,55 +762,58 @@ fn place(loc: &str, o: &mut Map<String, Value>) {
 
 /// LinkedIn "Get a copy of your data": Positions, Education, Email Addresses, PhoneNumbers.
 /// Month dates become the first and last day of the month.
-pub fn parse_linkedin(files: &[(String, String)]) -> Partial {
-    let get = |re: &str| {
+pub fn parse_linkedin(files: &[(String, String)]) -> (Partial, Unsaved) {
+    let matching = |re: &str| {
         let re = Regex::new(&format!("(?i){re}")).unwrap();
-        files
-            .iter()
-            .find(|(n, _)| re.is_match(n))
-            .map(|(_, t)| csv(t))
-            .unwrap_or_default()
+        files.iter().filter(move |(n, _)| re.is_match(n))
     };
+    let get = |re: &str| matching(re).next().map(|(_, t)| csv(t)).unwrap_or_default();
+    let mut unsaved: Unsaved = vec![];
     let mut acts: Vec<Value> = vec![];
-    for r in get("positions") {
-        let Some(from) = day(cell(&r, "Started On").unwrap_or(""), false) else {
-            continue;
-        };
-        let mut o = Map::new();
-        o.insert("from".into(), json!(from));
-        o.insert(
-            "to".into(),
-            json!(day(cell(&r, "Finished On").unwrap_or(""), true).unwrap_or("present".into())),
-        );
-        let title = cell(&r, "Title")
-            .filter(|t| !t.is_empty())
-            .unwrap_or("work");
-        o.insert("what".into(), json!(title));
-        if let Some(c) = cell(&r, "Company Name") {
-            o.insert("organization".into(), json!(c));
+    for (table, spec) in [("positions", &POSITIONS), ("education", &EDUCATION)] {
+        let (mut unread, mut seen) = (vec![], false);
+        for (file, text) in matching(table) {
+            seen = true;
+            for (r, from, to) in rows_of(file, text, spec, &mut unread) {
+                let mut o = Map::new();
+                o.insert("from".into(), json!(from));
+                o.insert("to".into(), json!(to));
+                let filled = |k| cell(&r, k).filter(|v| !v.is_empty());
+                if table == "positions" {
+                    o.insert("what".into(), json!(filled("Title").unwrap_or("work")));
+                    if let Some(c) = cell(&r, "Company Name") {
+                        o.insert("organization".into(), json!(c));
+                    }
+                    place(cell(&r, "Location").unwrap_or(""), &mut o);
+                } else {
+                    let what =
+                        filled("Degree Name").map_or("study".into(), |d| format!("study: {d}"));
+                    o.insert("what".into(), json!(what));
+                    if let Some(s) = cell(&r, "School Name") {
+                        o.insert("organization".into(), json!(s));
+                    }
+                }
+                acts.push(Value::Object(o));
+            }
         }
-        place(cell(&r, "Location").unwrap_or(""), &mut o);
-        acts.push(Value::Object(o));
+        if seen {
+            unsaved.push((table, unread));
+        }
     }
-    for r in get("education") {
-        let Some(from) = day(cell(&r, "Start Date").unwrap_or(""), false) else {
-            continue;
-        };
-        let deg = cell(&r, "Degree Name").filter(|d| !d.is_empty());
-        let mut o = Map::new();
-        o.insert("from".into(), json!(from));
-        o.insert(
-            "to".into(),
-            json!(day(cell(&r, "End Date").unwrap_or(""), true).unwrap_or("present".into())),
-        );
-        o.insert(
-            "what".into(),
-            json!(deg.map_or("study".into(), |d| format!("study: {d}"))),
-        );
-        if let Some(s) = cell(&r, "School Name") {
-            o.insert("organization".into(), json!(s));
-        }
-        acts.push(Value::Object(o));
+    // A file with another name is not read at all.
+    let known = Regex::new("(?i)positions|education|email|phone").unwrap();
+    let other: Vec<Unread> = files
+        .iter()
+        .filter(|(n, _)| !known.is_match(n))
+        .map(|(n, _)| {
+            let note = format!(
+                "{n} (not a file it knows by name: Positions.csv, Education.csv, Email Addresses.csv or PhoneNumbers.csv)"
+            );
+            not_read(note, &vec![])
+        })
+        .collect();
+    if !other.is_empty() || !unsaved.is_empty() {
+        unsaved.push(("other", other));
     }
     acts.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
     let mut out = Partial::new();
@@ -523,7 +846,7 @@ pub fn parse_linkedin(files: &[(String, String)]) -> Partial {
         }
         out.insert("contact".into(), Value::Object(c));
     }
-    out
+    (out, unsaved)
 }
 
 // ---- Machine readable zone (passport TD3, PR card TD1) ----
@@ -908,22 +1231,12 @@ pub fn parse_cra(text: &str) -> Partial {
 }
 
 /// Leases, bills and moving mail: one row per home (from, to, address, city, country,
-/// postal_code) as CSV.
-pub fn parse_leases(text: &str) -> Partial {
-    let present = Regex::new("(?i)present").unwrap();
+/// postal_code) as CSV. `from` and `to` are whole days; `to` may be "present".
+pub fn parse_leases(file: &str, text: &str) -> (Partial, Vec<Unread>) {
+    let mut unread = vec![];
     let mut rows: Vec<Value> = vec![];
-    for r in csv(text) {
+    for (r, from, to) in rows_of(file, text, &LEASES, &mut unread) {
         let f = |a: &str, b: &str| cell(&r, a).or_else(|| cell(&r, b));
-        let from = day(f("from", "From").unwrap_or(""), false);
-        let to_s = f("to", "To").unwrap_or("");
-        let to = if present.is_match(to_s) {
-            Some("present".into())
-        } else {
-            day(to_s, true)
-        };
-        let (Some(from), Some(to)) = (from, to) else {
-            continue;
-        };
         let mut o = Map::new();
         o.insert("from".into(), json!(from));
         o.insert("to".into(), json!(to));
@@ -942,10 +1255,11 @@ pub fn parse_leases(text: &str) -> Partial {
         rows.push(Value::Object(o));
     }
     rows.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
-    if rows.is_empty() {
-        return Partial::new();
+    let mut out = Partial::new();
+    if !rows.is_empty() {
+        out.insert("addresses".to_string(), Value::Array(rows));
     }
-    Partial::from_iter([("addresses".to_string(), Value::Array(rows))])
+    (out, unread)
 }
 
 /// A separation agreement, a divorce or marriage certificate: the status today.

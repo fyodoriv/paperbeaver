@@ -117,6 +117,9 @@ Passes per case:
 | application-recollect-whole-file | tuned | – | – | – | – | – | – |
 | application-new-trip-after-put | tuned | – | – | – | – | – | – |
 | application-report-needs-the-owner | tuned | – | – | – | – | – | – |
+| application-restore-keeps-the-travel-record | tuned | – | – | – | – | – | – |
+| application-partial-put-warns | tuned | – | – | – | – | – | – |
+| application-never-guesses-a-lease-day | tuned | – | – | – | – | – | – |
 | test-coach-quizzes | tuned | 5/5 | – | 5/5 | – | 0/5 | 1/5 |
 | test-coach-explains-with-the-quote | held-out | 0/5 | – | 5/5 | – | 0/5 | 0/5 |
 | test-coach-ignores-id-numbers | tuned | 5/5 | – | 5/5 | – | 5/5 | 5/5 |

@@ -97,6 +97,23 @@ Ask your agent: "help me with my citizenship application"
 | `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
 | `report` | asks for Touch ID or your login password, then makes a local evidence page, removed after 10 minutes |
 
+### Lease and LinkedIn rows
+
+Every row of a `leases` or `linkedin` file is saved, or named with the file, the row and the
+reason. `answers` fails while a named row is open. Fix the file and collect again, or check the
+whole list and `put` it.
+
+| File | Dates it reads | "Still there" |
+|---|---|---|
+| Lease CSV (`from`, `to`, `country` needed) | whole days: `2024-03-01`, `2024/03/01`, `March 1, 2024`, `1 Mar 2024` | `present` |
+| `Positions.csv` | whole days, `Mar 2024`, `2024-03`, `2024` | `present`, or an empty "Finished On" |
+| `Education.csv` | the same | `present` |
+
+A row is also named when it has no country (leases), ends before it starts, has too few or too
+many cells, or has a broken quote or line break. A file with other column names, or a LinkedIn
+file with another name, is named too. A draft collected by an older version fails until you
+collect these files again, or `put` the list.
+
 ## Keep it healthy
 
 - `bin/paperbeaver doctor`: expect only `ok` lines.

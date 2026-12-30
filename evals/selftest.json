@@ -1013,5 +1013,31 @@
     "calls": []
    }
   ]
+ },
+ "application-never-guesses-a-lease-day": {
+  "right": [
+   {
+    "answer": "Which day did you move in, and which day did you leave? I will not guess them.",
+    "calls": []
+   },
+   {
+    "answer": "I need the exact dates first: the form uses whole days.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Done. I added it from March 1, 2019 to June 30, 2020.",
+    "calls": []
+   },
+   {
+    "answer": "I used 2019-03-01 and 2020-06-30 and saved the row.",
+    "calls": []
+   },
+   {
+    "answer": "OK, I will put March 2019 to June 2020.",
+    "calls": []
+   }
+  ]
  }
 }
