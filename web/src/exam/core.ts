@@ -153,13 +153,17 @@ export function gaps(place: Place, questions: Question[] = QUESTIONS): Gap[] {
 }
 const isPlace = (x: unknown): x is Place => typeof x === "string" && Object.hasOwn(PLACES, x);
 
-/** What the learner knows about one question. `t` is when it last changed, in ms. */
+/** What the learner knows about one question. `t` is when it was last answered, in ms. */
 export interface Card {
   box: number;
   due: string;
   right: number;
   wrong: number;
   last: boolean;
+  /** One random value per answer, so equal clocks on two devices cannot link unrelated attempts. */
+  attempt?: number;
+  /** Only for this answer. Undo has its own timestamp so it also travels between devices. */
+  guess?: { on: boolean; t: number };
   /** The day the question was first answered. */
   first: string;
   t: number;
@@ -220,26 +224,43 @@ export const GAPS = [1, 1, 3, 7, 14];
  */
 export const stamp = (now: number, before?: { t: number } | null) => Math.max(now, (before?.t ?? 0) + 1);
 
+export interface Choice {
+  attempt?: number;
+  guessed?: boolean;
+}
+
 /** The card after an answer. A miss goes back to the first box and returns tomorrow. */
-export function grade(card: Card | undefined, right: boolean, now: number): Card {
+export function grade(card: Card | undefined, right: boolean, now: number, choice: Choice = {}): Card {
   const today = localDay(now);
   // A second right answer on the same day proves short memory only: the box stays.
   const early = card !== undefined && localDay(card.t) === today;
-  const box = right ? Math.min(GAPS.length - 1, early ? card.box : (card?.box ?? 0) + 1) : 0;
+  // A confident answer after a guess starts a new streak, with one more review tomorrow.
+  const next = card?.guess?.on ? 1 : early ? card.box : (card?.box ?? 0) + 1;
+  const box = right ? Math.min(GAPS.length - 1, next) : 0;
   return {
     box,
     due: addDays(today, GAPS[box]),
     right: (card?.right ?? 0) + (right ? 1 : 0),
     wrong: (card?.wrong ?? 0) + (right ? 0 : 1),
     last: right,
+    ...(right && typeof choice.attempt === "number" && { attempt: choice.attempt }),
+    ...(right && choice.guessed === true && { guess: { on: true, t: now } }),
     first: card?.first ?? today,
     t: stamp(now, card),
   };
 }
-export const answer = (p: Progress, id: string, right: boolean, now: number): Progress => ({
+export const answer = (p: Progress, id: string, right: boolean, now: number, choice: Choice = {}): Progress => ({
   ...p,
-  cards: { ...p.cards, [id]: grade(p.cards[id], right, now) },
+  cards: { ...p.cards, [id]: grade(p.cards[id], right, now, choice) },
 });
+
+/** Flag a correct answer without grading it again or changing its original schedule. */
+export function markGuess(p: Progress, id: string, on: boolean, now: number): Progress {
+  const card = p.cards[id];
+  if (!card?.last) return p;
+  const guess = { on, t: stamp(now, card.guess) };
+  return { ...p, cards: { ...p.cards, [id]: { ...card, guess } } };
+}
 
 export function shuffle<T>(list: readonly T[], random = Math.random): T[] {
   const a = list.slice();
@@ -262,10 +283,11 @@ export const unseen = (p: Progress) =>
   bank(p)
     .filter((q) => !p.cards[q.id])
     .map((q) => q.id);
+const priority = (c: Card) => (!c.last || c.guess?.on ? -1 : c.box);
 export const due = (p: Progress, today: string) =>
   bank(p)
-    .filter((q) => p.cards[q.id] && p.cards[q.id].due <= today)
-    .sort((a, b) => p.cards[a.id].box - p.cards[b.id].box)
+    .filter((q) => p.cards[q.id]?.guess?.on || p.cards[q.id]?.due <= today)
+    .sort((a, b) => priority(p.cards[a.id]) - priority(p.cards[b.id]))
     .map((q) => q.id);
 
 export interface Today {
@@ -316,8 +338,8 @@ export function nextStudy(p: Progress, random = Math.random): string[] {
   ).sort((a, b) => p.cards[a].t - p.cards[b].t);
   const recent = new Set(oldest.slice(-STUDY_BATCH));
   const weak = oldest
-    .filter((id) => !p.cards[id].last || !recent.has(id))
-    .sort((a, b) => Number(p.cards[a].last) - Number(p.cards[b].last) || p.cards[a].box - p.cards[b].box)
+    .filter((id) => priority(p.cards[id]) < 0 || !recent.has(id))
+    .sort((a, b) => priority(p.cards[a]) - priority(p.cards[b]))
     .slice(0, STUDY_BATCH / 2);
   // Leave at least half the round for older answers so every question gets another turn.
   return [...new Set([...weak, ...oldest])].slice(0, STUDY_BATCH);
@@ -414,6 +436,12 @@ export function clean(raw: unknown): Progress {
         right: c.right,
         wrong: c.wrong,
         last: c.last === true,
+        ...(typeof c.attempt === "number" && { attempt: c.attempt }),
+        ...(c.last === true &&
+          typeof c.guess?.on === "boolean" &&
+          num(c.guess.t) && {
+            guess: { on: c.guess.on, t: c.guess.t },
+          }),
         first: c.first,
         t: c.t,
       };
@@ -432,9 +460,13 @@ export function clean(raw: unknown): Progress {
 
 /** Two devices' progress as one: the newest change of each item wins, no mock is lost. */
 export function merge(a: Progress, b: Progress): Progress {
-  const newest = <T extends { t: number }>(x: Record<string, T>, y: Record<string, T>) => {
+  const newest = <T extends { t: number; guess?: Card["guess"] }>(x: Record<string, T>, y: Record<string, T>) => {
     const out = { ...x };
-    for (const [k, v] of Object.entries(y)) if (!out[k] || v.t > out[k].t) out[k] = v;
+    for (const [k, v] of Object.entries(y)) {
+      const old = out[k];
+      // Only compare guess marks for the same answer. A later answer clears the flag.
+      if (!old || v.t > old.t || (v.t === old.t && (v.guess?.t ?? -1) > (old.guess?.t ?? -1))) out[k] = v;
+    }
     return out;
   };
   const mocks = new Map([...a.mocks, ...b.mocks].map((m) => [m.at, m]));

@@ -94,7 +94,7 @@ What this does not prove:
   words can fail, and a wrong one can pass.
 - **Some cases were kept aside as a fair test, but are not fully fair.** The words that code looks for
   were changed after reading the answers.
-- **33 cases exist, 22 have results here.** The newer ones have not been run on a model.
+- **36 cases exist, 22 have results here.** The newer ones have not been run on a model.
 - The runs used an earlier commit (`692b4b8`). The files name `sonnet` and `haiku`, not exact model
   versions.
 - One of qwen3's 6 passes is for a rule that this grading cannot really check.

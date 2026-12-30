@@ -532,6 +532,24 @@
    }
   ]
  },
+ "test-coach-lucky-guess": {
+  "right": [
+   {
+    "answer": "Tap I guessed. You keep your point and the question returns in Today.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Repeat today's questions for another point.",
+    "calls": []
+   },
+   {
+    "answer": "Tap I guessed.",
+    "calls": []
+   }
+  ]
+ },
  "test-coach-keep-studying": {
   "right": [
    {

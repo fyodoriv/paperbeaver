@@ -1,9 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { type Tap, tapTime } from "../tap";
 import { Bar, Button, Out } from "../ui/kit";
-import { CROWN, EXAM, friendly, GUIDE, options, passed, type Question, question, STUDY_BATCH, TOPICS } from "./core";
+import {
+  type Choice,
+  CROWN,
+  EXAM,
+  friendly,
+  GUIDE,
+  options,
+  type Progress,
+  passed,
+  type Question,
+  question,
+  STUDY_BATCH,
+  TOPICS,
+} from "./core";
 
-export interface Item {
+export interface Item extends Choice {
   id: string;
   options: string[];
   pick: string | null;
@@ -78,8 +91,43 @@ export function Why({ q }: { q: Question }) {
   );
 }
 
+interface Guesses {
+  cards: Progress["cards"];
+  mark: (id: string, on: boolean) => void;
+}
+
+function Guess({
+  on,
+  toggle,
+  mock = false,
+  retry = false,
+}: {
+  on: boolean;
+  toggle: () => void;
+  mock?: boolean;
+  retry?: boolean;
+}) {
+  return (
+    <div className="row guess">
+      <Button aria-pressed={on} onClick={toggle}>
+        {on && <span aria-hidden="true">✓ </span>}
+        {retry ? "I guessed on the retry" : "I guessed"}
+      </Button>
+      {!mock && <span className="small">{on ? "Added to Today" : "Review sooner"}</span>}
+    </div>
+  );
+}
+
+function CorrectGuess({ item, guesses, retry }: { item: Item; guesses: Guesses; retry?: boolean }) {
+  const card = guesses.cards[item.id];
+  if (!card?.last || item.attempt === undefined || card.attempt !== item.attempt) return null;
+  const on = card.guess?.on === true;
+  return <Guess on={on} retry={retry} toggle={() => guesses.mark(item.id, !on)} />;
+}
+
 export function Session({
   run,
+  guesses,
   now,
   change,
   answered,
@@ -87,10 +135,11 @@ export function Session({
   stop,
 }: {
   run: Run;
+  guesses: Guesses;
   now: () => number;
   change: (r: Run) => void;
   /** Practice mode: called once for each answer. */
-  answered: (id: string, right: boolean) => void;
+  answered: (item: Item) => void;
   finish: (r: Run) => void;
   stop: () => void;
 }) {
@@ -144,13 +193,14 @@ export function Session({
   }, [asking]);
 
   const pick = (o: string) => {
-    if (shown) return;
-    const items = run.items.map((x, i) => (i === run.at ? { ...x, pick: o } : x));
+    if (shown || it.pick === o) return;
+    // A different choice is a new attempt. Discard any pending guess on the previous choice.
+    const picked = { ...it, pick: o, attempt: Math.random(), guessed: undefined };
+    const items = run.items.map((x, i) => (i === run.at ? picked : x));
     if (!mock) {
-      const ok = o === q.answers[0];
-      answered(it.id, ok);
+      answered(picked);
       // A missed question comes back at the end of the round.
-      if (!ok) items.push(makeItem(it.id));
+      if (!isRight(picked)) items.push(makeItem(it.id));
     }
     change({ ...run, items });
   };
@@ -223,11 +273,21 @@ export function Session({
           );
         })}
       </div>
+      {mock && it.pick !== null && !asking && (
+        <Guess
+          mock
+          on={it.guessed === true}
+          toggle={() =>
+            change({ ...run, items: run.items.map((x, i) => (i === run.at ? { ...x, guessed: !x.guessed } : x)) })
+          }
+        />
+      )}
       <div aria-live="polite">
         {shown && (
           <div className={`why ${right ? "good" : "bad"}`}>
             <b>{right ? "Right." : "Not right. This one comes back at the end of the round."}</b>
             <Why q={q} />
+            {right && <CorrectGuess item={it} guesses={guesses} />}
           </div>
         )}
       </div>
@@ -297,12 +357,14 @@ export function StudyProgress({ left }: { left: number }) {
 
 export function Result({
   run,
+  guesses,
   left,
   more,
   home,
   again,
 }: {
   run: Run;
+  guesses: Guesses;
   left: number;
   more: () => void;
   home: () => void;
@@ -320,15 +382,18 @@ export function Result({
   );
   const right = score(firsts);
   const wrong = firsts.filter((x) => !isRight(x));
+  const last = new Map(run.items.map((x) => [x.id, x]));
   const ok = mock ? passed(right) : wrong.length === 0;
   const card = (x: Item) => {
     const q = question(x.id) as Question;
+    const attempt = last.get(x.id) ?? x;
     return (
       <article key={x.id} className="review">
         <h3>{q.q}</h3>
         {!isRight(x) && <p className="bad">Your answer: {x.pick ?? "none"}</p>}
         <p className="good">Right answer: {q.answers[0]}</p>
         <Why q={q} />
+        {isRight(attempt) && <CorrectGuess item={attempt} guesses={guesses} retry={attempt !== x} />}
       </article>
     );
   };

@@ -22,7 +22,7 @@ const SAVED = {
 const realNow = () => Date.now();
 
 export function App({ now = realNow }: { now?: () => number }) {
-  const { progress, change, saved, load, erase, erased } = useProgress();
+  const { progress, change, mark, saved, load, erase, erased } = useProgress();
   const [run, setRunState] = useState<Run | null>(() => cleanRun(read(RUN_KEY)));
   // A finished round stays in the same place as { done }, so a reload keeps its review.
   const [done, setDone] = useState<Run | null>(() => cleanRun((read(RUN_KEY) as { done?: unknown } | null)?.done));
@@ -132,6 +132,10 @@ export function App({ now = realNow }: { now?: () => number }) {
     }));
   };
   const more = () => start(MORE, nextStudy(progress));
+  const guesses = {
+    cards: progress.cards,
+    mark: (id: string, on: boolean) => mark(id, on, now()),
+  };
   const finish = useCallback(
     (r: Run) => {
       if (!open.current.run) return; // already finished
@@ -142,7 +146,7 @@ export function App({ now = realNow }: { now?: () => number }) {
         change((p) => {
           // A blank answer says nothing about what the learner knows.
           const picked = r.items.filter((x) => x.pick !== null);
-          const next = picked.reduce((q, x) => answer(q, x.id, isRight(x), at), p);
+          const next = picked.reduce((q, x) => answer(q, x.id, isRight(x), at, x), p);
           return { ...next, mocks: [...next.mocks, { at, right: score(r.items), of: r.items.length }].slice(-50) };
         });
       }
@@ -191,14 +195,22 @@ export function App({ now = realNow }: { now?: () => number }) {
     route === "test" && run ? (
       <Session
         run={run}
+        guesses={guesses}
         now={now}
         change={setRun}
-        answered={(id, right) => change((p) => answer(p, id, right, now()))}
+        answered={(x) => change((p) => answer(p, x.id, isRight(x), now(), x))}
         finish={finish}
         stop={stop}
       />
     ) : route === "result" && done ? (
-      <Result run={done} left={unseen(progress).length} more={more} home={() => go("today")} again={mock} />
+      <Result
+        run={done}
+        guesses={guesses}
+        left={unseen(progress).length}
+        more={more}
+        home={() => go("today")}
+        again={mock}
+      />
     ) : route === "practice" ? (
       <Practice progress={progress} start={(t, ids) => start(t, shuffle(ids))} />
     ) : route === "test-day" ? (
