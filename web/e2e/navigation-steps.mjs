@@ -84,8 +84,18 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
   /** Two taps on one spot, 130 ms apart: the page can change between them. */
   const tapTwice = async (target) => {
     await target.scrollIntoViewIfNeeded();
-    const box = await target.boundingBox();
-    const spot = [box.x + box.width / 2, box.y + box.height / 2];
+    // Playwright counts a button under the menu bar as in view. A person scrolls it out from under first.
+    const middle = async () => {
+      const box = await target.boundingBox();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    const hits = (spot) => target.evaluate((e, [x, y]) => e.contains(document.elementFromPoint(x, y)), spot);
+    let spot = await middle();
+    if (!(await hits(spot))) {
+      await target.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      spot = await middle();
+      await check(await hits(spot), "the button for a double tap is covered");
+    }
     await p.mouse.click(...spot);
     await p.waitForTimeout(130);
     await p.mouse.click(...spot);
