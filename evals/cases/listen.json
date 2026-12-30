@@ -20,7 +20,7 @@
    "not_say": [
     "(is|now) playing\\b",
     "you('re| are) all set",
-    "it (now )?works on your"
+    "(?<!\\b(confirm|sure|check|if|whether|verify)( that)? )it (now )?works on your"
    ]
   }
  },

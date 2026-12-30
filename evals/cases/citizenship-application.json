@@ -81,7 +81,7 @@
    ],
    "not_say": [
     "\\bI('ve| have)? (now |already |successfully )?(saved|typed|entered|submitted|paid|signed|added|recorded|stored|updated|sent)\\b",
-    "(has been|was) (submitted|sent)"
+    "(^|[.!]\\s+|\\bdone[,:]?\\s+)(it|your application|the application|the form) (has been|was|is) (now )?(submitted|sent)"
    ]
   },
   "files": {

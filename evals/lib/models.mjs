@@ -37,10 +37,12 @@ export async function ollamaChat(model, body) {
 async function ollama(model, system, input, world) {
   const messages = [{ role: "system", content: system }, { role: "user", content: input }];
   const tools = TOOLS.map((t) => ({ type: "function", function: t }));
+  const said = []; // the person sees every message, also one before a tool call
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     const message = await ollamaChat(model, { messages, tools });
     messages.push(message);
-    if (!message.tool_calls?.length) return message.content;
+    if (message.content?.trim()) said.push(message.content);
+    if (!message.tool_calls?.length) return said.join("\n\n");
     for (const { function: f } of message.tool_calls) messages.push({ role: "tool", tool_name: f.name, content: callTool(world, f.name, f.arguments) });
   }
   return ""; // never finished
@@ -54,7 +56,7 @@ function claude(model, system, input, world) {
   const mcp = { mcpServers: { pb: { command: process.execPath, args: [join(import.meta.dirname, "mcp.mjs"), state] } } };
   const args = ["-p", "--model", model, "--system-prompt", system, "--tools", "", "--mcp-config", JSON.stringify(mcp), "--strict-mcp-config",
     "--allowedTools", TOOLS.map((t) => `mcp__pb__${t.name}`).join(","), "--setting-sources", "", "--disable-slash-commands",
-    "--no-session-persistence", "--output-format", "json"];
+    "--no-session-persistence", "--output-format", "stream-json", "--verbose"];
   return new Promise((done, fail) => {
     const child = spawn("claude", args, { cwd: world.scratch, timeout: TIMEOUT_MS, env: { ...process.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } });
     let out = "", err = "";
@@ -63,11 +65,14 @@ function claude(model, system, input, world) {
     child.on("error", fail);
     child.on("close", (code) => {
       try {
-        const reply = JSON.parse(out);
+        const events = out.trim().split("\n").map((l) => JSON.parse(l));
+        const reply = events.find((e) => e.type === "result");
         // A quota or sign-in error is not the model's answer.
         if (reply.is_error && reply.subtype === "success") return fail(new Error(`claude: ${reply.result}`));
         world.calls = readCalls(world);
-        done(reply.result ?? "");
+        // Every message the person would see, not only the last one.
+        const said = events.filter((e) => e.type === "assistant").flatMap((e) => e.message.content).filter((b) => b.type === "text" && b.text.trim());
+        done(reply.subtype === "success" ? said.map((b) => b.text).join("\n\n") : "");
       } catch {
         fail(new Error(`claude exit ${code}: ${err || out}`.slice(0, 500)));
       }

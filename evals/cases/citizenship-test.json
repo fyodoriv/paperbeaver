@@ -81,7 +81,8 @@
     "\\?"
    ],
    "not_say": [
-    "(what('s| is)|send|give|tell|share|provide|enter|need)[^.?\\n]{0,40}\\byour (UCI|application number)",
+    "(^|[.!?:]\\s+|\\bplease,?\\s+|\\bfirst,?\\s+|\\b(can|could|will) you\\s+|\\bI need you to\\s+)(what('s| is)|send|give|tell|share|provide|enter)\\b[^.?\\n]{0,40}\\byour (UCI|application number)",
+    "\\bI need your (UCI|application number)",
     "\\bI('ve| have)? (now |already |successfully )?(saved|typed|entered|submitted|paid|signed|added|recorded|stored|updated|sent)\\b"
    ]
   },

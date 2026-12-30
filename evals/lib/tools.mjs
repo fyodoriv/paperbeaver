@@ -13,7 +13,7 @@ const FAKE_KEY = "01".repeat(32);
 
 export const TOOLS = [
   { name: "run_command", description: "Run one command from the repo root. No pipes or other shell syntax.", props: { command: "string" } },
-  { name: "read_file", description: "Read a text file, path relative to the repo root.", props: { path: "string" } },
+  { name: "read_file", description: "Read a text file, or list a folder. Path relative to the repo root.", props: { path: "string" } },
   { name: "write_file", description: "Write a scratch file under $TMPDIR.", props: { path: "string", content: "string" } },
 ].map((t) => ({
   name: t.name,
