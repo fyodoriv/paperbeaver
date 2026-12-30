@@ -19,7 +19,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { askOthers, base, download, net, notChecked, weekly } from "./download.mjs";
+import { askOthers, bare, base, download, net, notChecked, weekly } from "./download.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIR = path.join(ROOT, "web/src/exam/questions");
@@ -94,8 +94,9 @@ const flushed = () =>
 const FLUSH_MS = 2000;
 /** What was read, so that a person can tell an odd page from a changed fact. */
 function seen(response, html) {
-  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-  return `last answer: ${Buffer.byteLength(html)} bytes, title "${title}", from ${response.url}`;
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "")
+    .replace(/https?:\/\/[^\s"<>]+/gi, bare).replace(/\s+/g, " ").trim().slice(0, 80);
+  return `last answer: ${Buffer.byteLength(html)} bytes, title "${title}", from ${bare(response.url)}`;
 }
 
 /**
