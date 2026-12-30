@@ -23,6 +23,7 @@ let left = Number(tries ?? Infinity);
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://fake").searchParams.get("u");
   if (part && url.includes(part) && left-- > 0) {
+    if (answer === "silent") return req.socket.destroy();
     if (answer === "empty") return res.end("<main></main>");
     if (answer === "unreadable") return res.end("<main>&#99999999999;</main>");
     if (answer !== "wrong-words") return res.writeHead(Number(answer)).end();
@@ -105,6 +106,15 @@ run pull_request; exits 0
 find "$COPY/.cache/official" -type f -exec touch -t 202001010000 {} +
 for event in pull_request push ""; do
   KEEP=1 FAKE=offline run "$event"; exits 3; has "no site answered"
+done
+
+# One silent site is not "no network", also when every other page is saved and nothing else is asked.
+run pull_request; exits 0
+grep -lr "Leader, New Democratic Party of Ontario" "$COPY/.cache/official" | xargs rm -f
+for event in pull_request push "" schedule; do
+  KEEP=1 run "$event" "$SITE silent"
+  if [ "$event" = schedule ]; then exits 3; else exits 0; fi
+  has "NOT CHECKED: $PAGE" "1 not checked"; lacks "no site answered"
 done
 
 # A dead page, a wrong quote, an empty or unreadable page: always a problem.
