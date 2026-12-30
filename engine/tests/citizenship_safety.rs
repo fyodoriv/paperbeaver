@@ -204,6 +204,55 @@ fn status_prints_no_odd_source_word() {
 }
 
 #[test]
+fn put_refuses_a_folder_and_leaves_its_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let u = user("put-folder");
+    let d = std::path::PathBuf::from(scratch("put-folder.toml", "")).with_extension("d");
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let e = run(&u, &["put", d.to_str().unwrap()]).unwrap_err();
+    assert!(e.contains("not a file"), "{e}");
+    let mode = std::fs::metadata(&d).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o755);
+}
+
+#[test]
+fn put_through_a_link_removes_the_real_file_too() {
+    let u = user("put-link");
+    let real = scratch("put-link-real.toml", &format!("uci = \"{UCI}\""));
+    let link = Path::new(&real).with_file_name("put-link.toml");
+    let _ = std::fs::remove_file(&link);
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let (_, code) = run(&u, &["put", link.to_str().unwrap()]).unwrap();
+    assert_eq!(code, 0);
+    assert!(
+        !Path::new(&real).exists(),
+        "the plain ID number is still there"
+    );
+    assert!(link.symlink_metadata().is_err(), "the link is still there");
+}
+
+#[test]
+fn put_says_when_it_cannot_delete_the_scratch_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let u = user("put-stuck");
+    let d = std::path::PathBuf::from(scratch("put-stuck.toml", "")).with_extension("d");
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("answers.toml");
+    std::fs::write(&f, format!("uci = \"{UCI}\"")).unwrap();
+    std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let (o, code) = run(&u, &["put", f.to_str().unwrap()]).unwrap();
+    std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(code, 1, "{o}");
+    assert!(
+        o.contains("put: uci") && o.contains("Delete it yourself"),
+        "{o}"
+    );
+    assert!(o.contains(f.to_str().unwrap()) && !o.contains(UCI), "{o}");
+    assert_eq!(read(&u)["uci"], json!(UCI));
+}
+
+#[test]
 fn put_refuses_unknown_keys_and_wrong_shapes_without_the_value() {
     let u = user("put-odd");
     for (i, text) in [

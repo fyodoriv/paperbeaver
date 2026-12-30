@@ -295,7 +295,7 @@ fn the_launcher_builds_from_its_own_folder_not_the_callers() {
         &d,
         "cargo",
         &format!(
-            "pwd > '{}'\nmkdir -p '{out}'\nprintf '#!/bin/sh\\n' > '{out}/paperbeaver'\nchmod 755 '{out}/paperbeaver'",
+            "pwd > '{}'\necho \"$*\" >> '{0}'\nmkdir -p '{out}'\nprintf '#!/bin/sh\\n' > '{out}/paperbeaver'\nchmod 755 '{out}/paperbeaver'",
             seen.display(),
             out = root.join("engine/target/release").display()
         ),
@@ -309,8 +309,12 @@ fn the_launcher_builds_from_its_own_folder_not_the_callers() {
         .status()
         .unwrap();
     assert!(status.success());
-    let folder = std::fs::read_to_string(&seen).unwrap();
-    assert_eq!(Path::new(folder.trim()), root.join("engine"));
+    let seen = std::fs::read_to_string(&seen).unwrap();
+    let (folder, args) = seen.trim().split_once('\n').unwrap();
+    assert_eq!(Path::new(folder), root.join("engine"));
+    // Named, so a CARGO_TARGET_DIR of the caller cannot leave an old engine running.
+    let target = format!("--target-dir {}", root.join("engine/target").display());
+    assert!(args.contains(&target), "{args}");
 }
 
 #[test]

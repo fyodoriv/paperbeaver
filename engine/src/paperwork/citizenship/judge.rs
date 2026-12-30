@@ -353,6 +353,10 @@ pub fn run_as(
                     if in_dir { "refused a file in the citizenship folder" } else { "refused a sealed .sqv file" }
                 ));
             }
+            // A folder with mode 600 cannot be opened, so it is refused before that.
+            if p.exists() && !p.is_file() {
+                return Err(format!("put: {arg} is not a file"));
+            }
             // The scratch file holds ID numbers in plain text: removed once they are sealed. On an
             // error it may be the only copy of what the owner typed, so it stays, mode 600.
             let r = (|| -> Result<String, String> {
@@ -390,8 +394,18 @@ pub fn run_as(
             })();
             match r {
                 Ok(s) => {
-                    let _ = std::fs::remove_file(&p);
-                    Ok((s, 0))
+                    // Through a link: the real file holds the ID numbers, so it goes first.
+                    let mut gone = std::fs::remove_file(&real);
+                    if real != p && p.is_symlink() {
+                        gone = gone.and(std::fs::remove_file(&p));
+                    }
+                    Ok(match gone {
+                        Ok(()) => (s, 0),
+                        Err(e) => (
+                            format!("{s}\nThe answers are sealed, but {arg} could not be deleted ({e}). It holds them in plain text. Delete it yourself."),
+                            1,
+                        ),
+                    })
                 }
                 Err(e) if p.is_file() => {
                     let mode = if chmod600(&p).is_ok() { "mode 600" } else { "could not set mode 600" };

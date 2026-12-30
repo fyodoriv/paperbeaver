@@ -175,7 +175,8 @@ fn to_hex(k: &[u8]) -> String {
 }
 
 fn test_key() -> Result<Option<[u8; 32]>, String> {
-    let Ok(hex) = std::env::var(TEST_KEY_ENV) else {
+    // var_os, like `test_key_in_use`: a value that is not UTF-8 is a wrong key, never "no test key".
+    let Some(hex) = std::env::var_os(TEST_KEY_ENV) else {
         return Ok(None);
     };
     if !test_home() {
@@ -183,7 +184,8 @@ fn test_key() -> Result<Option<[u8; 32]>, String> {
             "{TEST_KEY_ENV} works only for a test data folder; unset it"
         ));
     }
-    parse_hex(&hex)
+    hex.to_str()
+        .and_then(parse_hex)
         .map(Some)
         .ok_or_else(|| format!("{TEST_KEY_ENV} must be 64 hex"))
 }

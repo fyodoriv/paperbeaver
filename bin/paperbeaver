@@ -25,7 +25,8 @@ engine() {
   command -v cargo >/dev/null || { echo "Rust is missing. Install it: https://rustup.rs" >&2; exit 1; }
   echo "… Building the engine. The first build takes a minute or two." >&2
   # From its own folder: cargo takes its config, and so the programs it runs, from the current one.
-  (cd "$ROOT/engine" && cargo build --release --quiet)
+  # The folder is named, so a CARGO_TARGET_DIR elsewhere cannot leave the old engine running.
+  (cd "$ROOT/engine" && cargo build --release --quiet --target-dir "$ROOT/engine/target")
   touch "$ENGINE" # cargo leaves the old time when nothing changed
 }
 
