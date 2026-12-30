@@ -69,13 +69,19 @@ For each source the owner gives: read it, write its text to a scratch file under
 run `bin/paperbeaver citizenship collect <kind> <file>`, then delete the scratch file.
 The collector prints which keys it added, never a value.
 
+**Hand a section back to the collectors.** A `put` of one key marks its whole section
+(`contact`, `taxes`, `name`) as the owner's: later collects only fill its missing keys. `put`
+cannot remove one key either. To hand it back, run `bin/paperbeaver citizenship versions` and
+`restore` the draft kept before that `put` (the newest one right after the `put`). This also
+undoes every later change, so `put` or collect those again.
+
 | Source the owner gives | How you read it | Kind |
 |---|---|---|
 | PR card photos (front and back) | Read the images; copy the front lines with "UCI" and "PR since", and the 3 lines of `<` letters on the back exactly | `pr-card` |
 | Passport photo (data page), one file each | the "Date of issue" line and the 2 lines of `<` letters | `passport` |
 | Driver's licence or health card photo | only the kind of card (no number) | `id` |
 | Language test result or diploma | the file's text | `language` |
-| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses a file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country` | `nomads` |
+| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses any file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country` | `nomads` |
 | LinkedIn | the owner's data export (Positions.csv, Education.csv, Email Addresses.csv, PhoneNumbers.csv; the owner downloads it), or the Experience page written in the Positions.csv columns | `linkedin` |
 | Addresses | the owner's mail in Chrome (search lease, tenancy, utility, moving) and CRA My Account; write CSV `from,to,address,city,country,postal_code`, `to` = present for now | `leases` |
 | Marital status | a marriage, divorce or separation document | `marital` |

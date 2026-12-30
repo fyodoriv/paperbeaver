@@ -546,10 +546,31 @@ fn country(code: &str) -> String {
         .map_or(code.to_string(), |(_, n)| n.to_string())
 }
 
-/// A day the way the card prints it: "01 JUN / JUIN 21" (month in two languages, a
-/// 2-digit year). A 2-digit year after today's is read as the last century.
+/// An English month (or its first 3 letters) or a French one, as cards shorten it.
+fn card_month(m: &str) -> Option<u32> {
+    let m = m.to_uppercase().replace('É', "E").replace('Û', "U");
+    match m.as_str() {
+        "JANV" | "JANVIER" => Some(1),
+        "FEV" | "FEVR" | "FEVRIER" => Some(2),
+        "AVR" | "AVRIL" => Some(4),
+        "MAI" => Some(5),
+        "JUIN" => Some(6),
+        "JUIL" | "JUILLET" => Some(7),
+        "AOUT" => Some(8),
+        // "JUI" alone is June or July: no match, never a guess.
+        _ => [
+            "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+        ]
+        .iter()
+        .position(|e| m.starts_with(e))
+        .map(|i| i as u32 + 1),
+    }
+}
+
+/// A day the way the card prints it: "01 JUN / JUIN 21" (month in two languages or French
+/// only, a 2-digit year). A 2-digit year after today's is read as the last century.
 fn card_day(s: &str, today: &str) -> Option<String> {
-    let c = Regex::new(r"^(\d{1,2}) ([A-Za-z]{3})[A-Za-z]*(?: ?/ ?\p{L}+)? (\d{4}|\d{2})$")
+    let c = Regex::new(r"^(\d{1,2}) (\p{L}{3,})(?: ?/ ?\p{L}+)? (\d{4}|\d{2})$")
         .unwrap()
         .captures(s.trim())?;
     let mut year: i32 = c[3].parse().ok()?;
@@ -560,9 +581,7 @@ fn card_day(s: &str, today: &str) -> Option<String> {
             year -= 100;
         }
     }
-    NaiveDate::parse_from_str(&format!("{} {} {year}", &c[1], &c[2]), "%d %b %Y")
-        .ok()
-        .map(iso)
+    NaiveDate::from_ymd_opt(year, card_month(&c[2])?, c[1].parse().ok()?).map(iso)
 }
 
 /// The PR card: the back's TD1 zone (name, birth); the front's "PR since" and UCI, which
@@ -574,7 +593,7 @@ pub fn parse_pr_card(text: &str, today: &str) -> (Partial, Option<bool>) {
         out.insert("uci".into(), json!(c[1].replace([' ', '-'], "")));
     }
     let since = Regex::new(
-        r"(?i)(?:PR since|RP depuis|permanent resident since|date of landing)[^\d]{0,20}(\d{4}[-/ ]\d{2}[-/ ]\d{2}|\d{1,2} [A-Za-z]{3,9}(?: ?/ ?\p{L}{3,9})? (?:\d{4}|\d{2})\b|[A-Za-z]{3,9} \d{1,2},? \d{4})",
+        r"(?i)(?:PR since|RP depuis|permanent resident since|date of landing)[^\d]{0,20}(\d{4}[-/ ]\d{2}[-/ ]\d{2}|\d{1,2} \p{L}{3,9}(?: ?/ ?\p{L}{3,9})? (?:\d{4}|\d{2})\b|[A-Za-z]{3,9} \d{1,2},? \d{4})",
     )
     .unwrap();
     if let Some(c) = since.captures(text) {

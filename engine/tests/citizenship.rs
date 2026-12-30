@@ -792,3 +792,86 @@ fn unchecked_nomads_border_days_are_warned_until_put() {
     run(&u, &["put", scratch.to_str().unwrap()]).unwrap();
     assert_eq!(warns(), Vec::<String>::new());
 }
+
+// ---- review nits (2026-11-22) ----
+
+#[test]
+fn pr_card_reads_a_french_only_month() {
+    let read = |line: &str| {
+        let card = PR_CARD.replace("PR since / RP depuis 2021 06 01", line);
+        C::parse_pr_card(&card, TODAY).0.get("pr_date").cloned()
+    };
+    for (line, want) in [
+        ("RP depuis 01 JANV 21", "2021-01-01"),
+        ("RP depuis 01 FÉVR 21", "2021-02-01"),
+        ("RP depuis 01 MARS 21", "2021-03-01"),
+        ("RP depuis 01 AVR 21", "2021-04-01"),
+        ("RP depuis 01 MAI 21", "2021-05-01"),
+        ("RP depuis 01 JUIN 21", "2021-06-01"),
+        ("RP depuis 01 JUIL 2021", "2021-07-01"),
+        ("RP depuis 01 AOÛT 21", "2021-08-01"),
+        ("RP depuis 01 DÉC 20", "2020-12-01"),
+    ] {
+        assert_eq!(read(line), Some(json!(want)), "{line}");
+    }
+    // "JUI" could be June or July: never guess.
+    assert_eq!(read("RP depuis 01 JUI 21"), None);
+}
+
+#[test]
+fn nomads_with_one_unreadable_file_keeps_the_saved_trips_and_says_so() {
+    let u = user("nomads-mixed");
+    let head = "start,end,city,country\n";
+    let good = env().join("mixed-good-nomads.csv");
+    std::fs::write(
+        &good,
+        format!("{head}2024-02-10,2024-02-20,Cancun,Mexico\n"),
+    )
+    .unwrap();
+    run(&u, &["collect", "nomads", good.to_str().unwrap()]).unwrap();
+    let trips = D::read_answers(&D::answers_file(&u)).unwrap()["trips"].clone();
+    std::fs::write(
+        &good,
+        format!("{head}2025-02-10,2025-02-20,Austin,United States\n"),
+    )
+    .unwrap();
+    let bad_file = env().join("mixed-bad-nomads.csv");
+    std::fs::write(&bad_file, "\"When\",\"Where\"\n\"2024-05-01\",\"Paris\"\n").unwrap();
+    let r = run(
+        &u,
+        &[
+            "collect",
+            "nomads",
+            good.to_str().unwrap(),
+            bad_file.to_str().unwrap(),
+        ],
+    );
+    let e = r.expect_err("a file was skipped with no note");
+    assert!(e.contains("mixed-bad-nomads.csv"), "{e}");
+    assert_eq!(
+        D::read_answers(&D::answers_file(&u)).unwrap()["trips"],
+        trips
+    );
+}
+
+// The section rule stays (issue #4): `restore` hands a section back to the collectors.
+#[test]
+fn restore_hands_a_section_back_to_the_collectors() {
+    let u = user("hand-back");
+    let f = env().join("hand-back-Email Addresses.csv");
+    let collect = |email: &str| {
+        std::fs::write(&f, format!("Email Address,Primary\n{email},Yes\n")).unwrap();
+        run(&u, &["collect", "linkedin", f.to_str().unwrap()]).unwrap();
+        D::read_answers(&D::answers_file(&u)).unwrap()["contact"]["email"].clone()
+    };
+    assert_eq!(collect("one@example.com"), json!("one@example.com"));
+    let scratch = env().join("hand-back.toml");
+    std::fs::write(&scratch, "[contact]\nphone = \"+1 555 010 0001\"\n").unwrap();
+    run(&u, &["put", scratch.to_str().unwrap()]).unwrap();
+    // The whole section is now the owner's.
+    assert_eq!(collect("two@example.com"), json!("one@example.com"));
+    let (v, _) = run(&u, &["versions"]).unwrap();
+    let before_put = v.lines().rfind(|l| l.ends_with(".sqv")).unwrap();
+    run(&u, &["restore", before_put]).unwrap();
+    assert_eq!(collect("two@example.com"), json!("two@example.com"));
+}

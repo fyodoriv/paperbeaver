@@ -632,14 +632,20 @@ fn collect_part(
         }
         _ => {
             let mut stays = vec![];
-            for t in &texts {
-                stays.extend(c::parse_nomads(t)?);
-            }
-            // No readable stay is a file this reader does not know, never "no trips".
-            if stays.is_empty() {
-                return Err(format!(
-                    "{NO_STAYS}, so the saved trips were kept; the file needs start, end and country columns (to say you took no trips, `put` a file with `trips = []`)"
-                ));
+            for (f, t) in files.iter().zip(&texts) {
+                let found = c::parse_nomads(t)?;
+                // No readable stay is a file this reader does not know, never "no trips":
+                // saving the other files alone could drop trips.
+                if found.is_empty() {
+                    let name = Path::new(f)
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy();
+                    return Err(format!(
+                        "{NO_STAYS} in {name}, so the saved trips were kept; the file needs start, end and country columns (to say you took no trips, `put` a file with `trips = []`)"
+                    ));
+                }
+                stays.extend(found);
             }
             stays.sort_by(|x, y| x.from.cmp(&y.from));
             let mut p = Partial::new();
