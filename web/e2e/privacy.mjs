@@ -11,6 +11,11 @@ import { browser } from "./browser.mjs";
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "../dist");
 const problems = [];
 const check = (ok, text) => ok || problems.push(text);
+const report = () => {
+  for (const m of problems) console.log(`✗ ${m}`);
+  console.log(`privacy: ${problems.length} problem(s)`);
+  process.exit(problems.length ? 1 : 0);
+};
 /** A server that writes down every request it gets. */
 async function serve(answer) {
   const got = [];
@@ -47,6 +52,10 @@ const policy = [
 ].join("; ");
 const written = [...html.matchAll(/http-equiv="Content-Security-Policy" content="([^"]*)"/g)].map((m) => m[1]);
 check(written.length === 1 && written[0] === policy, `the policy is not the expected one: ${written}`);
+// The published page is the copy people get, so it carries the licence notices.
+check(/@license React[\s\S]{0,200}Copyright \(c\)/.test(html), "the built page lost its licence notices");
+// Older phones skip "width>=720px", so media queries stay as min-width and max-width.
+check(!/@media[^{]*[<>]=/.test(inside("style")[0]), "the built page has a media range that older browsers skip");
 // One more byte in the script and the browser refuses to run it. The unchanged page is the control.
 const script = inside("script")[0];
 for (const [body, runs] of [
@@ -56,11 +65,25 @@ for (const [body, runs] of [
   const copy = await serve((_, res) => res.writeHead(200, { "content-type": "text/html" }).end(body));
   const page = await b.newPage();
   await page.goto(copy.url);
-  await page.waitForTimeout(500);
-  const ran = !(await page.locator("#root").innerText()).startsWith("Loading");
+  // A slow machine gets long to start. A page that must not run gets a shorter, fixed wait.
+  const ran = await page
+    .locator("#root")
+    .filter({ hasNotText: /^Loading/ })
+    .waitFor({ timeout: runs ? 30_000 : 5000 })
+    .then(
+      () => true,
+      () => false,
+    );
   check(ran === runs, runs ? "the built page does not start" : "a changed script still runs");
   await page.close();
   copy.close();
+}
+// Stop here when the seal is wrong: the steps below would only time out and hide the reason.
+if (problems.length) {
+  await b.close();
+  site.close();
+  other.close();
+  report();
 }
 const ctx = await b.newContext();
 const p = await ctx.newPage();
@@ -142,6 +165,4 @@ check(await p.getByText("Set your dates").isVisible(), "the old dates are still 
 await b.close();
 site.close();
 other.close();
-for (const m of problems) console.log(`✗ ${m}`);
-console.log(`privacy: ${problems.length} problem(s)`);
-process.exit(problems.length ? 1 : 0);
+report();

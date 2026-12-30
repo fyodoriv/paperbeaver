@@ -2,6 +2,11 @@
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
   // noDescendingSpecificity is off, as it was in Biome 1: reordering styles.css to suit it could change the page.
-  "linter": { "rules": { "preset": "recommended", "style": { "noDescendingSpecificity": "off" } } },
+  "linter": { "rules": { "preset": "recommended", "style": {
+    "noDescendingSpecificity": "off",
+    // Biome 2 only informs about these two by default. They failed the gate with Biome 1.
+    "useTemplate": "error",
+    "useExponentiationOperator": "error"
+  } } },
   "files": { "includes": ["**", "!**/dist", "!**/node_modules", "!**/src/test/fixture.json"] }
 }

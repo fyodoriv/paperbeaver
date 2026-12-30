@@ -47,6 +47,10 @@ export default defineConfig({
   build: {
     target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
     cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5"], // keeps light-dark() as written
+    // Keep the licence notices of React and the others: the page is the published copy.
+    rolldownOptions: { output: { comments: { legal: true } } },
   },
+  // cssTarget alone writes "width>=720px", which older browsers skip. 128 is Features.MediaRangeSyntax.
+  css: { lightningcss: { include: 128 } },
   test: { environment: "jsdom", globals: true },
 });
