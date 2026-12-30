@@ -28,6 +28,8 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | Windows and Android: the same steps in Edge, Chrome and Firefox, and with the Back button of an Android phone | `.github/workflows/devices.yml` |
 | an open mock test: no other round replaces it, and it counts once with two tabs | `web/src/test/app.test.tsx`: "an open mock test", "a test finished in another tab", "a test that another tab already closed", "a mock test whose time ran out" |
 | a reload keeps the score review; a mock test is dropped only after a second question; another round asks first when the open practice round has answers | `tests/e2e/us-02-navigation.sh` |
+| a small phone: both cards give their text 60 % of the width at 320, 360 and 390 px; the whole finish box is on a 360x640 screen | `tests/e2e/us-02-navigation.sh` |
+| a failed browser check saves a picture, the address, the messages, each Back press and what stood in the way of a click, and keeps the first error | `tests/e2e/us-02-record.sh`; CI keeps the record of a failed job for 5 days (`.github/workflows/devices.yml`) |
 | mock test: 20 questions, 45 minutes, 15 to pass, no hints until the end | `web/src/test/app.test.tsx`: "a full mock test" |
 | mock test: the timer ends the test on the last question | `web/src/test/app.test.tsx`: "the timer warns" |
 | spaced review: a right answer comes back later, a miss comes back tomorrow | `web/src/test/core.test.ts`: "a right answer comes back later" |

@@ -106,9 +106,14 @@ export function Session({
   const heading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
-  // A question moves the buttons: the rest of a double tap must not press one.
+  // A question moves the buttons: the rest of a double tap must not press one. Its buttons wait 0.5 s.
+  // The times are those of the taps themselves: a busy page can handle the second tap much later.
   const asked = useRef(Number.NEGATIVE_INFINITY);
-  const settled = () => performance.now() - asked.current > 500;
+  const settled = (tap: { timeStamp: number }) => tap.timeStamp - asked.current > 500;
+  const ask = (question: "finish" | "stop", tap: { timeStamp: number }) => {
+    asked.current = tap.timeStamp;
+    setAsking(question);
+  };
 
   useEffect(() => {
     if (!mock) return;
@@ -130,7 +135,10 @@ export function Session({
     if (shown) next.current?.focus({ preventScroll: true });
   }, [shown]);
   useEffect(() => {
-    if (asking) stay.current?.focus();
+    if (!asking) return;
+    stay.current?.focus({ preventScroll: true });
+    // The whole box, not only the focused button. Centred, though a button can still land under the finger.
+    stay.current?.closest(".ask")?.scrollIntoView?.({ block: "center" });
   }, [asking]);
 
   const pick = (o: string) => {
@@ -145,9 +153,9 @@ export function Session({
     change({ ...run, items });
   };
   const go = (at: number) => change({ ...run, at });
-  const forward = () => {
+  const forward = (tap: { timeStamp: number }) => {
     if (!lastOne) go(run.at + 1);
-    else if (mock) setAsking("finish");
+    else if (mock) ask("finish", tap);
     else finish(run);
   };
   const keys = useRef((_: KeyboardEvent) => {});
@@ -232,21 +240,21 @@ export function Session({
               : "Stop this test? Its answers are not saved."}
           </p>
           <div className="row">
-            <Button ref={stay} onClick={() => settled() && setAsking(null)}>
+            <Button ref={stay} onClick={(e) => settled(e) && setAsking(null)}>
               Keep going
             </Button>
             {asking === "finish" ? (
-              <Button kind="main" onClick={() => finish(run)}>
+              <Button kind="main" onClick={(e) => settled(e) && finish(run)}>
                 Finish and see the score
               </Button>
             ) : null}
             {/* From the Finish question, one more question before the test is dropped. */}
             <Button
               kind="quiet"
-              onClick={() => {
-                if (asking === "stop") return settled() && stop();
-                asked.current = performance.now();
-                setAsking("stop");
+              onClick={(e) => {
+                if (!settled(e)) return;
+                if (asking === "stop") return stop();
+                ask("stop", e);
               }}
             >
               Stop without a score
@@ -257,10 +265,9 @@ export function Session({
         <div className="row foot">
           <Button
             kind="quiet"
-            onClick={() => {
+            onClick={(e) => {
               if (!mock) return stop();
-              asked.current = performance.now();
-              setAsking("stop");
+              ask("stop", e);
             }}
           >
             {mock ? "Stop the test" : "Stop here"}
