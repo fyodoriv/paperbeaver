@@ -92,10 +92,10 @@ Ask your agent: "help me with my citizenship application"
 | `answers` | ready or not (exit 0 = ready) |
 | `police` | which countries need a police certificate |
 | `screen <screen.json>` | checks one form screen against your answers |
-| `show` | the answers, ID numbers hidden |
+| `show` | the answers, ID numbers hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |
 | `versions`, `restore <name>` | older drafts |
 | `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
-| `report` | a local evidence page, removed after 10 minutes |
+| `report` | asks for Touch ID or your login password, then makes a local evidence page, removed after 10 minutes |
 
 ## Keep it healthy
 

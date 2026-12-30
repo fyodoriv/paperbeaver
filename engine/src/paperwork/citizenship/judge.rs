@@ -5,14 +5,14 @@
 //!   screen <screen.json> [--answers file] [--json]   a typed form screen vs the answers
 //!   template [--out file]          a blank TOML answers file (--out: mode 600)
 //!   put <file.toml>                the owner's answers from a scratch file (then deleted)
-//!   show [file] [--reveal]         the answers, ID numbers hidden
+//!   show [file] [--reveal]         the answers, ID numbers hidden (--reveal: owner check)
 //!   collect <kind> <file...>       parse one source and merge it in
 //!   collect-all <dir>              every source file in a folder
 //!   status [--json]                each question: done, fix, open, confirm
 //!   police                         countries that need a certificate
 //!   versions | restore <name>
 //!   proof <question> <image> --source "<where>" [--url u] [--note n]
-//!   report                         the evidence page (mode 600), path printed
+//!   report                         the evidence page (mode 600), path printed (owner check)
 //! The draft is `<user dir>/paperwork/citizenship/answers.sqv`, sealed. The judges never
 //! print names, ID numbers or contact details: only dates, day counts and countries.
 //! Errors (usage included) come back as `Err`, exit 2.
@@ -24,6 +24,8 @@ use super::draft::{
     merge, open_scratch, read_answers, read_proof, sealed, status, versions_dir, write_answers,
 };
 use super::evidence::{EvidenceInput, evidence_page};
+use crate::paperwork::cli::{self, Owner};
+use crate::paperwork::presence;
 use chrono::NaiveDate;
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -121,6 +123,18 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// ID numbers leave the sealed draft only when macOS confirms the owner.
+fn confirm_owner(what: &str) -> Result<(), String> {
+    if presence::confirm(&format!(
+        "show your ID numbers (paperbeaver citizenship {what})"
+    )) {
+        return Ok(());
+    }
+    Err(format!(
+        "{what}: macOS did not confirm you (Touch ID or your login password), so nothing private was shown or written"
+    ))
+}
+
 /// The evidence page lives at most its time to live: any command removes an older one.
 pub fn remove_old_page(user_dir: &Path) {
     let page = citizenship_dir(user_dir).join("evidence.html");
@@ -135,6 +149,15 @@ pub fn remove_old_page(user_dir: &Path) {
 }
 
 pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String, i32), String> {
+    cli::at_terminal(|owner| run_as(args, user_dir, today, owner))
+}
+
+pub fn run_as(
+    args: &[String],
+    user_dir: &Path,
+    today: NaiveDate,
+    owner: &mut Owner,
+) -> Result<(String, i32), String> {
     let a = parse(args, today)?;
     let today = a.today.as_str();
     let dir = citizenship_dir(user_dir);
@@ -314,20 +337,19 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
             r.map(|s| (s, 0)).map_err(|e| format!("put: {e}"))
         }
         "show" => {
-            use std::io::IsTerminal;
             // Only --reveal, in the owner's own terminal, after the owner types "reveal".
-            let tty = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
-            if a.reveal && !tty {
+            if a.reveal && !owner.terminal {
                 return Err("show --reveal: only in your own terminal; nothing was shown".into());
+            }
+            if a.reveal {
+                confirm_owner("show --reveal")?;
             }
             let file = arg.map_or(default.clone(), PathBuf::from);
             let ans = load(&file)?.0;
             let mut reveal = false;
             if a.reveal {
-                eprint!("ID numbers will show on this screen. Type \"reveal\" to go on: ");
-                let mut line = String::new();
-                let _ = std::io::stdin().read_line(&mut line);
-                reveal = line.trim() == "reveal";
+                let line = (owner.ask)("ID numbers will show on this screen. Type \"reveal\" to go on");
+                reveal = line.is_some_and(|l| l.trim() == "reveal");
             }
             out = draft::to_toml(&if reveal { ans } else { masked(&ans) });
             if !reveal {
@@ -426,6 +448,8 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
             Ok((format!("{key}: proof kept ({name}); run report to see it"), 0))
         }
         "report" => {
+            // No terminal needed, so the agent can run it: the owner answers on screen.
+            confirm_owner("report")?;
             let file = file_of();
             let ans = read_answers(&file)?;
             let rows = status(&ans, today);

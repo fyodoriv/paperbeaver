@@ -80,6 +80,7 @@ private tracker progress.
 
 This is a trade-off you choose. To guide you, your agent reads your answers.
 `citizenship show` hides ID numbers, but prints names, dates, addresses, trips and jobs.
+`show --reveal` and `report` give out ID numbers only after Touch ID or your login password.
 Your agent's model provider receives what the agent reads, including screens and source files you share.
 If you do not want that, use only the tracker.
 

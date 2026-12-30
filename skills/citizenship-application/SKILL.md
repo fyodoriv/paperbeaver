@@ -154,6 +154,9 @@ After each collect, keep a screenshot of the source as proof, then rebuild the p
 3. `bin/paperbeaver citizenship report` writes `<data folder>/paperwork/citizenship/evidence.html`
    (mode 600): every question with its answer, source, the day it was collected and its
    screenshots, the police certificates and what is next. It prints only the path and counts.
+   macOS first asks the owner for Touch ID or the login password: say so before you run it, and
+   run it outside the agent sandbox. On "did not confirm you" (exit 2), stop and ask the owner;
+   never retry on your own.
    Tell the owner to open it on this Mac within 10 minutes: then it is removed (run `report`
    again). The screenshots stay sealed in `proofs/` (`<name>.sqv`). Never read, publish, upload or send the page: it
    holds every private value.

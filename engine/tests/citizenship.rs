@@ -3,6 +3,8 @@
 //! draft is sealed, and no canary (fake UCI, SIN, passport number, name) is ever printed.
 use chrono::NaiveDate;
 use paperbeaver::paperwork::citizenship::{answers as A, collect as C, draft as D, judge};
+use paperbeaver::paperwork::cli::Owner;
+use paperbeaver::paperwork::presence;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -618,6 +620,39 @@ fn show_reveal_outside_a_terminal_shows_nothing() {
         !o.contains(UCI) && !o.contains(SIN),
         "show printed an ID number"
     );
+}
+
+/// A terminal is not proof of the owner: macOS says no (or cannot ask), so no ID number
+/// comes out. `presence::replace` is for this thread only, so no real prompt can show.
+fn refused_without_the_owner(u: &Path, args: &[&str]) {
+    let a: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+    presence::replace(Some(Box::new(|_| false)));
+    let mut typed = |_: &str| Some("reveal".to_string());
+    let mut owner = Owner {
+        terminal: true,
+        ask: &mut typed,
+    };
+    let r = judge::run_as(&a, u, day(TODAY), &mut owner);
+    presence::replace(None);
+    // `Err` is exit 2 (`app::run`).
+    let e = r.expect_err("ran without the owner");
+    assert!(e.contains("did not confirm you"), "{e}");
+    for secret in [UCI, SIN, PASSNO, "Canaryson"] {
+        assert!(!e.contains(secret), "{secret} leaked in: {e}");
+    }
+}
+
+#[test]
+fn show_reveal_without_the_owner_shows_nothing() {
+    let u = with_draft("reveal-denied");
+    refused_without_the_owner(&u, &["show", "--reveal"]);
+}
+
+#[test]
+fn report_without_the_owner_writes_no_page() {
+    let u = with_draft("report-denied");
+    refused_without_the_owner(&u, &["report"]);
+    assert!(!D::citizenship_dir(&u).join("evidence.html").exists());
 }
 
 #[test]

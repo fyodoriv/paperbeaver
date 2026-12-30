@@ -12,7 +12,8 @@ guided application, ID numbers. A change to it updates this page in the same PR.
 - Agents get a redacted tracker view. Only you enter dates, trips and documents, in a terminal,
   after Touch ID or your login password.
 - The guided application is different: your agent reads your answers. ID numbers are hidden in
-  `citizenship show`, but other files can hold them (see "Not protected").
+  `citizenship show`. `show --reveal` and `citizenship report` give them out only after Touch ID or
+  your login password. Other files can hold them (see "Not protected").
 
 ## Assets
 
@@ -54,7 +55,7 @@ Test names are functions in `engine/tests/`.
 | T2 | Data leaves the Mac | No server, no upload code. `sources --live` only fetches public pages over HTTPS | `config_values_cannot_break_out_of_their_quotes` (`engine/src/http.rs`) |
 | T3 | Data reaches logs | The engine writes no log or event. Errors do not quote typed values | `bad_input_names_the_rule_not_the_value` |
 | T4 | An agent or hosted model reads tracker data | Output that is not a terminal is redacted. Day count says met or not, never how many (a count gives away the PR date). Private verbs, `--reveal`, `--sign` and `--add-note` exit 2 without a terminal. Values are typed at prompts, so `ps` and shell history never see them. The tracker always uses the real today | `the_agent_view_is_redacted`, `the_agent_view_gives_away_no_date`, `agents_and_pipes_cannot_change_dates_try_sign_days_or_move_documents`, `private_values_are_typed_at_a_prompt_never_after_the_command`, `tests/e2e/us-03-agent-refused.sh` |
-| T5 | A program fakes a terminal | Private verbs first ask macOS for Touch ID or the login password, only through `/usr/bin/swift`. A no or a failure shows and changes nothing | `a_terminal_with_no_owner_present_gets_exit_2_and_no_private_value`, `a_changed_tmpdir_does_not_make_a_real_folder_a_test_folder`, `a_temp_folder_that_links_to_real_files_is_not_a_test_folder`, `a_temp_folder_without_the_test_key_still_needs_the_owner` |
+| T5 | A program fakes a terminal | Private verbs, `citizenship show --reveal` and `citizenship report` first ask macOS for Touch ID or the login password, only through `/usr/bin/swift`. A no or a failure shows and changes nothing | `a_terminal_with_no_owner_present_gets_exit_2_and_no_private_value`, `a_changed_tmpdir_does_not_make_a_real_folder_a_test_folder`, `a_temp_folder_that_links_to_real_files_is_not_a_test_folder`, `a_temp_folder_without_the_test_key_still_needs_the_owner`, `show_reveal_without_the_owner_shows_nothing`, `report_without_the_owner_writes_no_page` |
 | T6 | The web page leaks private data | The page is built from public questions and `guides.json`; it has no way to read the sealed folder. Its content security policy lets it run only its own script and blocks forms, frames, files and connections to every address except the anonymous counter. The counts hold a fixed list of fields. Not covered: links and page changes, pictures from its own folder, other sites under the same `github.io` address, and browser extensions | `tests/e2e/us-02-private.sh`, `tests/e2e/us-02-study.sh`, `tests/e2e/us-04-facts.sh` |
 | T7 | Disk theft, lost backup, synced folder | Encryption; files 600. The doctor fails on links, hard links and a linked paperwork folder, and warns when the folder sits under a link | `doctor_fails_on_links_and_hard_links`, `doctor_fails_when_the_paperwork_folder_is_a_link` |
 | T8 | Someone edits a sealed file | GCM tag check; format version and purpose are bound, so a swapped file fails | `a_tampered_or_swapped_file_is_refused`, `wrong_purpose_or_key_or_tamper_reads_nothing` |
@@ -90,10 +91,11 @@ that variable for any other folder, and the doctor fails on it.
   A coding agent with full shell access could too. Skills forbid it: a rule, not a lock.
 - An agent that reads your own terminal screen.
 - **The guided application.** Any program of yours can run it. `citizenship show` hides ID numbers
-  only. `show --reveal` needs a terminal and the word "reveal", not Touch ID, so an agent driving a
-  fake terminal can get them. `citizenship report` needs no terminal and writes every answer, ID
-  numbers included, to a plain page for 10 minutes. Source files and screenshots you share with an
-  agent are in its transcript.
+  only. `show --reveal` (a terminal, Touch ID, then the word "reveal") and `citizenship report`
+  (Touch ID, no terminal) give out ID numbers. After your yes to `report`, any program of yours
+  can read the plain page for 10 minutes, ID numbers included. An agent can start `report`: say no
+  to a prompt you did not expect. Source files and screenshots you share with an agent are in its
+  transcript.
 - The paths given to `attach` and `export-file` show in `ps` and shell history. Keep private words
   out of file names.
 - Daily yes/no answers from the redacted view could, over time, reveal the day a rule flips.

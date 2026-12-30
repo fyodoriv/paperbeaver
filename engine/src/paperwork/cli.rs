@@ -41,6 +41,11 @@ pub const OWNER_ONLY_REASON: &str =
 /// Entry point: stdout text and exit code. Prompts go to stderr and answers
 /// come from stdin.
 pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String, i32), String> {
+    at_terminal(|owner| run_as(args, user_dir, today, owner))
+}
+
+/// Runs `f` with this process's own terminal as the owner's.
+pub fn at_terminal<T>(f: impl FnOnce(&mut Owner) -> T) -> T {
     let terminal = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
     let mut ask = |q: &str| -> Option<String> {
         eprint!("{q}: ");
@@ -51,15 +56,10 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
             Ok(_) => Some(line.trim_end_matches(['\n', '\r']).to_string()),
         }
     };
-    run_as(
-        args,
-        user_dir,
-        today,
-        &mut Owner {
-            terminal,
-            ask: &mut ask,
-        },
-    )
+    f(&mut Owner {
+        terminal,
+        ask: &mut ask,
+    })
 }
 
 #[derive(Default)]
