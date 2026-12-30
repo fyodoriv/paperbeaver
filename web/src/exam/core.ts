@@ -62,9 +62,85 @@ export const question = (id: string) => BY_ID.get(id);
 export const PLACES = {
   toronto: "Toronto",
   ontario: "Ontario, outside Toronto",
-  other: "Another province or territory",
+  alberta: "Alberta",
+  "british-columbia": "British Columbia",
+  manitoba: "Manitoba",
+  "new-brunswick": "New Brunswick",
+  "newfoundland-and-labrador": "Newfoundland and Labrador",
+  "northwest-territories": "Northwest Territories",
+  "nova-scotia": "Nova Scotia",
+  nunavut: "Nunavut",
+  "prince-edward-island": "Prince Edward Island",
+  quebec: "Quebec",
+  saskatchewan: "Saskatchewan",
+  yukon: "Yukon",
 };
 export type Place = keyof typeof PLACES;
+/** The offices every place should have a question about, and the question ids that cover each. */
+const OFFICES = {
+  premier: ["premier-"],
+  crown: ["lieutenant-governor-", "commissioner-"],
+  opposition: ["leader-opposition-", "party-official-opposition-"],
+};
+export type Office = keyof typeof OFFICES;
+const TERRITORIES: Place[] = ["northwest-territories", "nunavut", "yukon"];
+/** Members of these legislatures sit without parties, so there is no opposition leader. */
+export const NO_PARTIES: Place[] = ["northwest-territories", "nunavut"];
+/** Where a person looks up a premier or an opposition leader. */
+const LEGISLATURES: Record<Place, [label: string, href: string]> = {
+  toronto: ["Legislative Assembly of Ontario", "https://www.ola.org/en/members/current"],
+  ontario: ["Legislative Assembly of Ontario", "https://www.ola.org/en/members/current"],
+  alberta: ["Legislative Assembly of Alberta", "https://www.assembly.ab.ca/"],
+  "british-columbia": ["Legislative Assembly of British Columbia", "https://www.leg.bc.ca/members"],
+  manitoba: ["Legislative Assembly of Manitoba", "https://www.gov.mb.ca/legislature/"],
+  "new-brunswick": ["Legislative Assembly of New Brunswick", "https://www.legnb.ca/en"],
+  "newfoundland-and-labrador": ["House of Assembly", "https://www.assembly.nl.ca/"],
+  "northwest-territories": [
+    "Legislative Assembly of the Northwest Territories",
+    "https://www.ntlegislativeassembly.ca/",
+  ],
+  "nova-scotia": ["Nova Scotia Legislature", "https://nslegislature.ca/"],
+  nunavut: ["Legislative Assembly of Nunavut", "https://assembly.nu.ca/"],
+  "prince-edward-island": ["Legislative Assembly of Prince Edward Island", "https://www.assembly.pe.ca/"],
+  quebec: ["National Assembly of Québec", "https://www.assnat.qc.ca/en/"],
+  saskatchewan: ["Legislative Assembly of Saskatchewan", "https://www.legassembly.sk.ca/mlas/"],
+  yukon: ["Yukon Legislative Assembly", "https://yukonassembly.ca/"],
+};
+/** The federal list of Lieutenant Governors and territorial Commissioners. */
+const CROWN: [label: string, href: string] = ["Governor General’s list", "https://www.gg.ca/en/node/94"];
+/** Why an office has no checked question, as found on 2026-12-29. */
+const WHY: Partial<Record<`${Place}.${Office}`, string>> = {
+  "british-columbia.opposition": "Only one official page we could read names who holds it.",
+  "prince-edward-island.opposition": "Only one official page we could read names who holds it.",
+  "manitoba.opposition": "The official pages we read did not agree on who holds it.",
+  "new-brunswick.opposition": "We could not confirm who holds it now.",
+  "nunavut.crown": "We could not confirm who holds it now. The federal list may still show a former Commissioner.",
+};
+
+export interface Gap {
+  office: Office;
+  name: string;
+  why: string;
+  label: string;
+  href: string;
+}
+/** The main offices of a place that no question covers. Read from the questions, so it follows them. */
+export function gaps(place: Place, questions: Question[] = QUESTIONS): Gap[] {
+  const at = place === "toronto" ? "ontario" : place;
+  const names = {
+    premier: "Premier",
+    crown: TERRITORIES.includes(at) ? "Commissioner" : "Lieutenant Governor",
+    opposition: "opposition leader",
+  };
+  return (Object.keys(OFFICES) as Office[])
+    .filter((office) => !(office === "opposition" && NO_PARTIES.includes(at)))
+    .filter((office) => !questions.some((q) => q.place === at && OFFICES[office].some((x) => q.id.startsWith(x))))
+    .map((office) => {
+      const [label, href] = office === "crown" ? CROWN : LEGISLATURES[at];
+      const why = WHY[`${at}.${office}`] ?? "This app has no checked question for it yet.";
+      return { office, name: names[office], why, label, href };
+    });
+}
 const isPlace = (x: unknown): x is Place => typeof x === "string" && Object.hasOwn(PLACES, x);
 
 /** What the learner knows about one question. `t` is when it last changed, in ms. */
@@ -116,8 +192,9 @@ export function localDay(ms: number): string {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-export const friendly = (d: string) =>
+export const friendly = (d: string, year?: "numeric") =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-CA", {
+    year,
     weekday: "short",
     month: "short",
     day: "numeric",

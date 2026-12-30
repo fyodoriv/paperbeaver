@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Bar, Beaver, Button } from "../ui/kit";
 import { Listen } from "./Listen";
+import { OfficeGaps } from "./OfficeGaps";
 import {
   EXAM,
   PLACES,
@@ -11,6 +12,7 @@ import {
   daysBetween,
   estimate,
   friendly,
+  gaps,
   isDay,
   lastDay,
   localDay,
@@ -50,6 +52,12 @@ export function Today({
   const e = estimate(p);
   const count = work.review.length + work.fresh.length;
   const steps = ready(p);
+  const uncovered = p.place ? gaps(p.place.id) : [];
+  const missing = !p.place
+    ? "They include no office holders of your province or territory. Choose where you live above."
+    : uncovered.length
+      ? `They do not cover the ${uncovered.map((g) => g.name).join(" or the ")} of ${PLACES[p.place.id]}. Look it up before your test.`
+      : "";
   const all = steps.every((s) => s.done);
   const wrong = missed(p).length;
   const left = p.plan ? daysBetween(day, p.plan.test) : null;
@@ -146,18 +154,28 @@ export function Today({
             </label>
           ))}
         </div>
+        {p.place && <OfficeGaps id={p.place.id} />}
       </fieldset>
 
-      <h2>{all ? "You are ready for the real test" : "You are ready when all three are done"}</h2>
-      <ul className="ready">
-        {steps.map((s) => (
-          <li key={s.label} className={s.done ? "done" : ""}>
-            <span className="tick" aria-hidden="true" />
-            <span className="grow">{s.label}</span>
-            <b>{s.done ? "Done" : s.now}</b>
-          </li>
-        ))}
-      </ul>
+      <div className="readiness">
+        <h2>
+          {!all
+            ? "You are ready when all three are done"
+            : missing
+              ? "You are ready for the questions in this app"
+              : "You are ready for the real test"}
+        </h2>
+        {all && missing && <p>{missing}</p>}
+        <ul className="ready">
+          {steps.map((s) => (
+            <li key={s.label} className={s.done ? "done" : ""}>
+              <span className="tick" aria-hidden="true" />
+              <span className="grow">{s.label}</span>
+              <b>{s.done ? "Done" : s.now}</b>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {p.mocks.length > 0 && (
         <>

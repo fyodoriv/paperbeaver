@@ -1,5 +1,5 @@
 import { MotionConfig } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countRound, countVisit } from "./count";
 import { Practice } from "./exam/Practice";
 import { Result, type Run, Session, cleanRun, isRight, makeItem, score } from "./exam/Session";
@@ -22,7 +22,8 @@ const realNow = () => Date.now();
 export function App({ now = realNow }: { now?: () => number }) {
   const { progress, change, saved, load, erase, erased } = useProgress();
   const [run, setRunState] = useState<Run | null>(() => cleanRun(read(RUN_KEY)));
-  const [done, setDone] = useState<Run | null>(null);
+  // A finished round stays in the same place as { done }, so a reload keeps its review.
+  const [done, setDone] = useState<Run | null>(() => cleanRun((read(RUN_KEY) as { done?: unknown } | null)?.done));
   const open = useRef({ run, done });
   open.current = { run, done };
   const { route, go, replace, leave } = useRoute((r: Route) =>
@@ -74,26 +75,52 @@ export function App({ now = realNow }: { now?: () => number }) {
   }, [route, run?.title]);
 
   const goOn = useRef<HTMLButtonElement>(null);
+  /** A new round that waits for a yes: the open practice round is closed for it. */
+  const [swap, setSwap] = useState<{ title: string; make: () => Run } | null>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const tapped = useRef<HTMLButtonElement | null>(null);
+  const tap = (e: MouseEvent) => {
+    tapped.current = (e.target as Element).closest("button");
+  };
+  const asked = useRef(0);
+  useEffect(() => {
+    if (!swap) return;
+    asked.current = performance.now();
+    keep.current?.focus({ preventScroll: true });
+    // Safari does not scroll to a button that gets the focus.
+    keep.current?.scrollIntoView?.({ block: "center" });
+  }, [swap]);
+  // Another page, or the open round changed: the question is over.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these changes are what end it
+  useEffect(() => setSwap(null), [route, run]);
   const begin = (r: Run) => {
     setDone(null);
     setRun(r);
     // "Take another": the new test takes the place of the old score.
     route === "result" ? replace("test") : go("test");
   };
+  /** A practice round with answers is never replaced without a yes. */
+  const offer = (title: string, make: () => Run) => {
+    // The first tap moved the page under the finger: the rest of a double tap changes nothing.
+    if (swap && performance.now() - asked.current <= 500) return;
+    if (run?.title === title) return go("test");
+    if (!run?.items.some((x) => x.pick !== null)) return begin(make());
+    setSwap({ title, make });
+  };
   const start = (title: string, ids: string[]) => {
     // An open mock test has answers that are saved nowhere else: never replace it.
     if (run?.mode === "mock") return goOn.current?.focus();
-    begin({ mode: "practice", title, items: ids.map((id) => makeItem(id)), at: 0, ends: 0 });
+    offer(title, () => ({ mode: "practice", title, items: ids.map((id) => makeItem(id)), at: 0, ends: 0 }));
   };
   const mock = () => {
     if (run?.mode === "mock") return go("test");
-    begin({
+    offer("Mock test", () => ({
       mode: "mock",
       title: "Mock test",
       items: mockTest(progress).map((id) => makeItem(id)),
       at: 0,
       ends: now() + EXAM.minutes * 60_000,
-    });
+    }));
   };
   const finish = useCallback(
     (r: Run) => {
@@ -110,12 +137,14 @@ export function App({ now = realNow }: { now?: () => number }) {
         });
       }
       countRound(r.mode);
-      setRun(null);
+      // No room for the review: still remove the open round, or it would count again.
+      setRunSaved(write(RUN_KEY, { done: r }) || write(RUN_KEY, null));
+      setRunState(null);
       setDone(r);
       open.current = { run: null, done: r };
       replace("result");
     },
-    [change, now, setRun, replace, close, runSaved],
+    [change, now, replace, close, runSaved],
   );
   // The new questions are picked at random: keep one pick while the page shows it.
   const day = localDay(now());
@@ -194,7 +223,31 @@ export function App({ now = realNow }: { now?: () => number }) {
           </nav>
         )}
         {(saved === "off" || (run && !runSaved)) && <p className="notice">{SAVED.off}</p>}
-        {run && !testing && (
+        {run && !testing && swap && (
+          <div className="ask" role="alertdialog" aria-labelledby="swap-title">
+            <p id="swap-title">
+              <b>{run.title}</b> is still open. Close it and start <b>{swap.title}</b>? The answers you gave stay saved.
+            </p>
+            <div className="row">
+              <Button
+                ref={keep}
+                kind="main"
+                onClick={() => {
+                  setSwap(null);
+                  tapped.current?.focus({ preventScroll: true });
+                  tapped.current?.scrollIntoView?.({ block: "nearest" });
+                }}
+              >
+                Keep it open
+              </Button>
+              {/* Not within a double tap on the topic: the page has just moved under the finger. */}
+              <Button kind="quiet" onClick={() => performance.now() - asked.current > 500 && begin(swap.make())}>
+                Start the new round
+              </Button>
+            </div>
+          </div>
+        )}
+        {run && !testing && !swap && (
           <div className="card row open-round">
             <p className="grow">
               {over ? (
@@ -218,7 +271,10 @@ export function App({ now = realNow }: { now?: () => number }) {
             )}
           </div>
         )}
-        <main tabIndex={-1}>{body}</main>
+        {/* Remembers the tapped button: Safari does not focus one on a click. */}
+        <main tabIndex={-1} onClickCapture={tap}>
+          {body}
+        </main>
         {testing && <p className="small">Private: your answers stay in this browser.</p>}
         {!testing && (
           <footer className="small">
