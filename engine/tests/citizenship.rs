@@ -3174,6 +3174,26 @@ fn put_sign(u: &Path, tag: &str, sign: &str) -> String {
 }
 
 #[test]
+fn a_put_of_trips_that_share_a_day_says_so_at_once() {
+    let u = user("put-shared");
+    let said = put_as(&u, "put-shared", &SHARED);
+    assert!(
+        said.contains("two saved trips share these days: 2025-03-10"),
+        "{said}"
+    );
+}
+
+#[test]
+fn trips_saved_in_the_wrong_order_share_a_day_too() {
+    let u = user("shared-order");
+    let said = put_as(&u, "shared-order", &[SHARED[1], SHARED[0]]);
+    assert!(
+        said.contains("two saved trips share these days: 2025-03-10"),
+        "{said}"
+    );
+}
+
+#[test]
 fn a_same_day_trip_shares_no_day() {
     let u = user("same-day");
     let trip = |left, back| (left, back, "France");
@@ -3225,4 +3245,79 @@ fn a_typed_sign_day_before_the_safe_day_is_called_too_early() {
         assert!(out.contains("of the days counted"), "{out}");
         assert!(!out.contains("too early"), "{out}");
     }
+}
+
+#[test]
+fn a_put_of_trips_works_out_the_sign_day_again() {
+    let row = |left: &str, back: &str| format!("{left},{back},City,France\n");
+    // The joined absence: the sign day the tool must reach.
+    let joined = user("again-joined");
+    put_pr(&joined, "again-joined", "2024-02-01");
+    collect_on(
+        &joined,
+        "again-joined",
+        &row("2025-03-01", "2025-03-20"),
+        TODAY,
+    );
+    let want = sign_day_of(&joined);
+    // A file with a shorter trip gives an earlier day; then the owner puts two trips.
+    let u = user("again");
+    put_pr(&u, "again", "2024-02-01");
+    collect_on(&u, "again", &row("2025-03-01", "2025-03-05"), TODAY);
+    assert!(sign_day_of(&u) < want);
+    put_as(&u, "again", &SHARED);
+    assert_eq!(sign_day_of(&u), want);
+}
+
+#[test]
+fn a_saved_sign_day_that_needs_shared_days_is_named() {
+    let u = user("stale-sign");
+    put_pr(&u, "stale-sign", "2024-02-01");
+    put_as(&u, "stale-sign", &SHARED);
+    // As an older version saved it: worked out by the tool, with the shared day in Canada.
+    let file = D::answers_file(&u);
+    let mut a = D::read_answers(&file).unwrap();
+    assert_eq!(a["_sources"]["sign_date"], "derived");
+    a.insert("sign_date".into(), json!("2027-02-17"));
+    D::write_answers(&file, &a).unwrap();
+    let out = answers_of(&u);
+    assert!(
+        shared_warning(&out).contains("the saved sign day 2027-02-17 needs shared days"),
+        "{out}"
+    );
+}
+
+#[test]
+fn restore_keeps_the_newer_country_of_an_answered_stay() {
+    let row = |country: &str| format!("2024-03-01,2024-03-20,City,{country}\n");
+    let (u, _) = collect_nomads("newer-answered", &format!("{HEAD}{}", row("Freedonia")));
+    let trip = [("2024-03-01", "2024-03-20", "Freedonia")];
+    put_as(&u, "newer-answered", &trip);
+    // The second put keeps a draft in which the stay is answered as Freedonia.
+    put_as(&u, "newer-answered", &trip);
+    let kept = D::list_versions(&D::answers_file(&u)).pop().unwrap();
+    collect_on(&u, "newer-answered", &row("Sylvania"), TODAY);
+    run(&u, &["restore", &kept]).unwrap();
+    let out = answers_of(&u);
+    assert!(put_warnings(&out).contains("(Sylvania)"), "{out}");
+}
+
+#[test]
+fn restore_keeps_the_newer_country_of_a_shown_stay() {
+    let row = |country: &str| format!("2024-03-01,2024-03-20,City,{country}\n");
+    let (u, _) = collect_nomads("newer-shown", &format!("{HEAD}{}", row("Freedonia")));
+    // This put keeps a draft in which the stay is shown, and not answered.
+    put_sign(&u, "newer-shown", "2026-11-09");
+    let kept = D::list_versions(&D::answers_file(&u)).pop().unwrap();
+    collect_on(&u, "newer-shown", &row("Sylvania"), TODAY);
+    let trip = |country| [("2024-03-01", "2024-03-20", country)];
+    put_as(&u, "newer-shown", &trip("Sylvania"));
+    run(&u, &["restore", &kept]).unwrap();
+    // The old country again: the file said Sylvania last, so the put is told.
+    let said = put_as(&u, "newer-shown", &trip("Freedonia"));
+    assert!(said.contains("another country"), "{said}");
+    assert!(said.contains("(Sylvania)"), "{said}");
+    // The new country: nothing is left to say.
+    let said = put_as(&u, "newer-shown", &trip("Sylvania"));
+    assert!(!said.contains("another country"), "{said}");
 }

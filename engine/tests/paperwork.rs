@@ -1000,6 +1000,8 @@ fn enough_days_only_with_a_shared_day_is_not_certain() {
     unsure(&json(&owner(&u, &["show", P, "--reveal", "--json"], &[]).said)["presence"]);
     let shown = owner(&u, &["presence", P, "--reveal"], &[]).said;
     assert!(shown.contains("needed · not certain"), "{shown}");
+    let line = "two trips share a day: 1 of the days counted are shared days";
+    assert!(shown.contains(line), "{shown}");
     let day_count = item(&ps_of(&u).unwrap(), "presence");
     assert_eq!(day_count.status, "todo");
     let why = day_count.why.unwrap();
