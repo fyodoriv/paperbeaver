@@ -557,6 +557,14 @@ pub fn run_as(
                 ),
             ]
             .join("\n");
+            let text = if r.shared_counted > 0 || r.earliest != r.earliest_with_shared {
+                format!(
+                    "{text}\ntwo trips share a day: {} of the days counted are shared days, in Canada only if you came home that day; the earliest sign day does not count them",
+                    r.shared_counted
+                )
+            } else {
+                text
+            };
             Ok((
                 out(&f, serde_json::to_value(&r).unwrap_or(Value::Null), text),
                 code,

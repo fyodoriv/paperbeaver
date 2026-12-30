@@ -5,7 +5,7 @@
 //! `status` says, per question, what is filled, from which source, and what
 //! is still open. File parts take paths and never print a value.
 
-use super::answers::{Answers, Finding, get, judge_answers, questions};
+use super::answers::{Answers, Finding, get, judge_answers, questions, shared_day_warning};
 use super::judge::KINDS;
 use crate::paperwork::vault;
 use serde::Serialize;
@@ -290,6 +290,8 @@ pub fn status(a: &Answers, today: &str) -> Vec<Row> {
                 "confirm" => format!("usual answer: {}", p.3.unwrap()),
                 "open" if !p.2.is_empty() => format!("collect from: {}", p.2.join(", ")),
                 "open" => "the owner answers".into(),
+                // Done, but the owner still has to read it.
+                _ if k == "trips" => shared_day_warning(a, today).unwrap_or_default(),
                 _ => String::new(),
             };
             Row {
