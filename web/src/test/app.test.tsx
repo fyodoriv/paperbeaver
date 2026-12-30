@@ -1,7 +1,18 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
-import { answer, bank, EMPTY, EXAM, PLACES, type Place, type Progress, pack, QUESTIONS } from "../exam/core";
+import {
+  answer,
+  bank,
+  EMPTY,
+  EXAM,
+  PLACES,
+  type Place,
+  type Progress,
+  pack,
+  QUESTIONS,
+  type Question,
+} from "../exam/core";
 import { ACTIONS, GUIDES } from "../paperwork/Paperwork";
 
 const NOW = new Date(2028, 4, 2, 11).getTime();
@@ -24,13 +35,30 @@ const lateTap = (name: string | RegExp) => {
   lag = 570;
   click(name);
 };
-const right = () => {
+const asked = () => {
   const q = QUESTIONS.find((x) => x.q === screen.getByRole("heading", { level: 2 }).textContent);
   if (!q) throw new Error("no question on the page");
-  return q.answers;
+  return q;
 };
+const right = () => asked().answers;
 const choose = (text: string) =>
   fireEvent.click(screen.getAllByRole("button").find((b) => b.children[1]?.textContent === text) as HTMLElement);
+
+/** Each card holds its question and reason, in order. A right one shows its answer once. */
+const explains = (cards: Element[], questions: Question[], got = true) => {
+  expect(cards).toHaveLength(questions.length);
+  cards.forEach((card, i) => {
+    const q = questions[i];
+    expect(card.querySelector("h3")?.textContent).toBe(q.q);
+    expect(card.textContent).toContain(q.why);
+    if (q.quote) expect(card.textContent).toContain(q.quote);
+    expect(card.querySelector("a")?.href).toContain(q.quote ? `/${q.chapter}.html` : (q.source ?? "missing"));
+    expect(card.querySelector("p.good")?.textContent).toBe(`Right answer: ${q.answers[0]}`);
+    if (got) expect(card.textContent).not.toContain("Your answer");
+    else expect(card.querySelector("p.bad")?.textContent).toBe(`Your answer: ${q.answers[1]}`);
+  });
+};
+const headings = () => screen.queryAllByRole("heading", { name: /^Review what/ }).map((h) => h.textContent);
 
 beforeEach(() => {
   time = NOW;
@@ -51,10 +79,14 @@ afterEach(() => {
 test("a full mock test: no hints during it, pass mark and review after it", () => {
   render(<App now={now} />);
   click("Take a mock test");
+  const seen: Question[] = [];
   for (let i = 0; i < EXAM.questions; i++) {
-    const a = right();
-    choose(i < 15 ? a[0] : a[1]);
+    const q = asked();
+    seen.push(q);
+    choose(q.answers[i < 15 ? 0 : 1]);
     expect(screen.queryByText("Right answer")).toBeNull();
+    expect(screen.queryByText(q.why)).toBeNull();
+    expect(headings()).toEqual([]);
     click(i === EXAM.questions - 1 ? "Finish" : "Next");
   }
   beat();
@@ -62,6 +94,10 @@ test("a full mock test: no hints during it, pass mark and review after it", () =
   expect(screen.getByRole("heading", { name: "You passed this mock test" })).toBeTruthy();
   expect(screen.getByText("15 of 20")).toBeTruthy();
   expect(screen.getAllByText(/^Your answer:/)).toHaveLength(5);
+  expect(headings()).toEqual(["Review what you missed (5)", "Review what you got right (15)"]);
+  const cards = screen.getAllByRole("article");
+  explains(cards.slice(0, 5), seen.slice(15), false);
+  explains(cards.slice(5), seen.slice(0, 15));
   click("Back to today");
   expect(screen.getByText("15 of 20, pass")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Repeat 5 missed questions" })).toBeTruthy();
@@ -576,4 +612,45 @@ test("ready is never claimed while an office is not covered without saying so in
     expect(block?.textContent, String(id)).toContain(missing);
     cleanup();
   }
+});
+
+test("a perfect practice round: every answer is explained and nothing is listed as missed", () => {
+  render(<App now={now} />);
+  click("Practice");
+  click(/The economy/);
+  const seen: Question[] = [];
+  do {
+    if (seen.length) click("Next");
+    const q = asked();
+    seen.push(q);
+    choose(q.answers[0]);
+  } while (!screen.queryByRole("button", { name: "Finish" }));
+  click("Finish");
+  expect(headings()).toEqual([`Review what you got right (${seen.length})`]);
+  explains(screen.getAllByRole("article"), seen);
+});
+
+test("a right retry stays a miss: only first tries are listed as right", () => {
+  render(<App now={now} />);
+  click("Practice");
+  click(/The economy/);
+  const first = asked();
+  choose(first.answers[1]);
+  const later: Question[] = [];
+  const total = bank(EMPTY).filter((q) => q.topic === "economy").length;
+  for (let i = 1; i < total; i++) {
+    click("Next");
+    const q = asked();
+    later.push(q);
+    choose(q.answers[0]);
+  }
+  click("Next");
+  expect(asked().id).toBe(first.id);
+  choose(first.answers[0]);
+  click("Finish");
+  expect(screen.getByText(`${total - 1} of ${total}`)).toBeTruthy();
+  expect(headings()).toEqual(["Review what you missed (1)", `Review what you got right (${later.length})`]);
+  const [missed, ...got] = screen.getAllByRole("article");
+  explains([missed], [first], false);
+  explains(got, later);
 });
