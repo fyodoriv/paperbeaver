@@ -364,6 +364,59 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await settle();
       check(hash() === "test" && (await question()) === q, "the same topic does not continue the open round");
     },
+    "cards and the finish box on a small phone": async () => {
+      if (desktop || pressBack) return; // a real phone has one size
+      await fresh("practice");
+      await tap("Canada’s history");
+      await p.locator(".option").first().click();
+      await back();
+      // One missed question, and a topic name longer than any of ours.
+      await p.evaluate(() => {
+        const run = JSON.parse(localStorage.getItem("paperbeaver-run"));
+        run.title = "Rights and responsibilities of citizens, territories and municipalities";
+        localStorage.setItem("paperbeaver-run", JSON.stringify(run));
+        const card = { box: 0, due: "2000-01-01", right: 0, wrong: 1, last: false, first: "2000-01-01", t: 1 };
+        localStorage.setItem("paperbeaver-progress", JSON.stringify({ v: 1, cards: { [run.items[0].id]: card } }));
+      });
+      await p.reload();
+      for (const width of [320, 360, 390]) {
+        await p.setViewportSize({ width, height: 740 });
+        await settle();
+        const cards = await p.evaluate(() =>
+          [...document.querySelectorAll(".card.row")].map((card) => {
+            const text = card.querySelector("p");
+            return {
+              name: text.textContent.slice(0, 24),
+              share: text.getBoundingClientRect().width / card.getBoundingClientRect().width,
+              side:
+                document.documentElement.scrollWidth > innerWidth ||
+                [...card.querySelectorAll("*")].some((e) => e.getBoundingClientRect().right > innerWidth + 1),
+            };
+          }),
+        );
+        check(cards.length === 2, `${width} px: ${cards.length} cards, not 2`);
+        for (const c of cards) {
+          check(c.share >= 0.6, `${width} px: "${c.name}" uses ${Math.round(c.share * 100)} % of its card`);
+          check(!c.side, `${width} px: "${c.name}" runs off the side`);
+        }
+      }
+      await fresh("today");
+      await p.setViewportSize({ width: 360, height: 640 });
+      await tap("Take a mock test");
+      while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
+        await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
+      // A double tap on "Finish" must only ask.
+      await tapTwice(control("Finish"));
+      check(
+        (await p.getByText(/no answer\. A blank answer/).count()) === 1,
+        "a double tap on Finish does more than ask",
+      );
+      for (const name of ["Keep going", "Finish and see the score", "Stop without a score"]) {
+        const box = await p.getByRole("button", { name }).boundingBox();
+        const end = Math.round(box.y + box.height);
+        check(box.y >= 0 && end <= 640, `360x640: "${name}" ends at ${end} px, below the screen`);
+      }
+    },
     "two tabs": async () => {
       await fresh();
       await tap("Take a mock test");

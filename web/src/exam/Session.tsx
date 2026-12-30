@@ -130,7 +130,10 @@ export function Session({
     if (shown) next.current?.focus({ preventScroll: true });
   }, [shown]);
   useEffect(() => {
-    if (asking) stay.current?.focus();
+    if (!asking) return;
+    stay.current?.focus({ preventScroll: true });
+    // The whole box, not only the focused button. Centred, so it is not under the finger that asked.
+    stay.current?.closest(".ask")?.scrollIntoView?.({ block: "center" });
   }, [asking]);
 
   const pick = (o: string) => {

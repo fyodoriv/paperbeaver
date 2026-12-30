@@ -108,6 +108,10 @@ a {
 .card h2 {
   margin-top: 0;
 }
+/* Text beside a button: on a narrow screen the button goes under it, and does not squeeze it. */
+.card.row .grow {
+  flex-basis: 16rem;
+}
 .card .btn.quiet {
   margin-top: 8px;
 }
