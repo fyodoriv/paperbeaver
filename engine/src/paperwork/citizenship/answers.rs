@@ -677,6 +677,22 @@ fn left_out(from: &str, to: &str, trips: &[Value]) -> Vec<(String, String)> {
     out
 }
 
+/// One name for a country, so that "USA" and "United States" agree.
+fn country_name(name: &str) -> String {
+    let name = name.trim();
+    c::ICAO
+        .iter()
+        .find(|(code, _)| code.eq_ignore_ascii_case(name))
+        .map_or(name, |(_, full)| full)
+        .to_lowercase()
+}
+
+/// A trip's country may name one country or several ("France, Peru").
+fn names_country(trip: &str, country: &str) -> bool {
+    let want = country_name(country);
+    country_name(trip) == want || trip.split(',').any(|part| country_name(part) == want)
+}
+
 /// A saved trip answers a row not read when it covers the days the row gave, in the country
 /// it gave. A row that gave no day cannot be answered.
 fn row_answered(row: &Value, trips: &[Value]) -> bool {
@@ -693,35 +709,112 @@ fn row_answered(row: &Value, trips: &[Value]) -> bool {
             (None, None) => false,
         };
         let there = sfield(t, "country").unwrap_or("");
-        days && (country.is_empty() || country.eq_ignore_ascii_case(there))
+        days && (country.is_empty() || names_country(there, country))
     })
+}
+
+/// The days of the stays a `put` answered that have passed by `today`; none of a stay that
+/// ended before the 5-year window of the sign day. Why a day is not in the trips is not
+/// guessed.
+fn answered_stays(a: &Answers, today: &str) -> Vec<c::Stay> {
+    let start = vday(get(a, "sign_date")).map(|s| minus_months(s, 12 * WINDOW_YEARS as u32));
+    let mut stays: Vec<c::Stay> = list(a, "_settled")
+        .iter()
+        .filter_map(|s| {
+            let (from, to) = (sfield(s, "from")?, sfield(s, "to")?);
+            let end = to.min(today);
+            if end < from || start.as_deref().is_some_and(|start| end < start) {
+                return None;
+            }
+            Some(c::Stay {
+                from: from.into(),
+                to: end.into(),
+                city: None,
+                country: sfield(s, "country").unwrap_or("").into(),
+            })
+        })
+        .collect();
+    stays.sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
+    stays
+}
+
+/// The parts of the answered stays that no saved trip covers. Stays that share a border
+/// day are one absence, so that day is checked too.
+fn not_covered(stays: &[c::Stay], trips: &[Value]) -> Vec<c::Stay> {
+    let mut joined: Vec<(&str, &str, Vec<&c::Stay>)> = vec![];
+    for s in stays {
+        match joined.last_mut() {
+            Some((_, to, parts)) if s.from.as_str() <= *to => {
+                *to = (*to).max(&s.to);
+                parts.push(s);
+            }
+            _ => joined.push((&s.from, &s.to, vec![s])),
+        }
+    }
+    let mut out = vec![];
+    for (from, to, parts) in joined {
+        for (first, last) in left_out(from, to, trips) {
+            let piece = |s: &c::Stay| c::Stay {
+                from: s.from.clone().max(first.clone()),
+                to: s.to.clone().min(last.clone()),
+                city: None,
+                country: s.country.clone(),
+            };
+            let inside = parts.iter().filter(|s| s.from < last && s.to > first);
+            let before = out.len();
+            out.extend(inside.map(|s| piece(s)));
+            if out.len() == before {
+                out.extend(
+                    parts
+                        .iter()
+                        .filter(|s| s.from <= last && s.to >= first)
+                        .map(|s| piece(s)),
+                );
+            }
+        }
+    }
+    out
+}
+
+/// Stays whose days a saved trip covers, but under another country.
+fn other_country(stays: &[c::Stay], trips: &[Value]) -> Vec<c::Stay> {
+    stays
+        .iter()
+        .filter(|s| !s.country.is_empty())
+        .filter(|s| {
+            let mut over = trips
+                .iter()
+                .filter(|t| {
+                    let (Some(left), Some(back)) = (sfield(t, "left"), sfield(t, "returned"))
+                    else {
+                        return false;
+                    };
+                    left < s.to.as_str() && back > s.from.as_str()
+                })
+                .peekable();
+            over.peek().is_some()
+                && !over.any(|t| {
+                    let there = sfield(t, "country").unwrap_or("");
+                    there.is_empty() || names_country(there, &s.country)
+                })
+        })
+        .cloned()
+        .collect()
 }
 
 /// What a `put` answered that the saved trips do not cover, and the rows it answered unread
 /// that they do not. A `put` stays the answer, so these warn: a `put` of part of the list
 /// is never silent.
-pub fn answered_warnings(a: &Answers) -> Vec<String> {
+pub fn answered_warnings(a: &Answers, today: &str) -> Vec<String> {
     let trips = list(a, "trips");
-    let gone: Vec<c::Stay> = list(a, "_settled")
-        .iter()
-        .filter_map(|s| {
-            let (from, to) = (sfield(s, "from")?, sfield(s, "to")?);
-            Some((s, left_out(from, to, trips)))
-        })
-        .flat_map(|(s, spans)| {
-            let country = sfield(s, "country").unwrap_or("").to_string();
-            spans.into_iter().map(move |(from, to)| c::Stay {
-                from,
-                to,
-                city: None,
-                country: country.clone(),
-            })
-        })
-        .collect();
+    let stays = answered_stays(a, today);
+    let gone = not_covered(&stays, trips);
+    let elsewhere = other_country(&stays, trips);
     let mut rows: Vec<String> = vec![];
     for r in list(a, "_settled_rows") {
         let line = match sfield(r, "note") {
-            None => OLDER_ROW.to_string(),
+            // Its days were not kept, whatever it gave.
+            None | Some(OLDER_ROW) => OLDER_ROW.to_string(),
             Some(_) if row_answered(r, trips) => continue,
             Some(note) => {
                 let days: Vec<&str> = ["from", "to"].iter().filter_map(|k| sfield(r, k)).collect();
@@ -739,8 +832,14 @@ pub fn answered_warnings(a: &Answers) -> Vec<String> {
     let mut out = vec![];
     if !gone.is_empty() {
         out.push(format!(
-            "no trip of your `put` covers these days the nomads files showed: {}; if they are real, `put` the whole list with them",
+            "no trip of your `put` covers these days the nomads files showed: {}; if they are real, `put` the whole list with them; if they are not real, this warning can stay and is safe",
             stays_text(&gone)
+        ));
+    }
+    if !elsewhere.is_empty() {
+        out.push(format!(
+            "your `put` names another country than the nomads files showed for: {}; police certificates follow your trips, so check the country",
+            stays_text(&elsewhere)
         ));
     }
     if !rows.is_empty() {
@@ -802,7 +901,7 @@ fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
             },
         );
     }
-    for w in answered_warnings(a) {
+    for w in answered_warnings(a, today) {
         f.warn("trips", w);
     }
     // An older reader skipped rows without a word, and kept no record of them.
