@@ -95,8 +95,8 @@ stays on record, and it prints what the older trips miss. Fix that with a whole-
 | Driver's licence or health card photo | only the kind of card (no number) | `id` |
 | Language test result or diploma | the file's text | `language` |
 | nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses any file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country`. Every row needs two whole days and a country. A row that is not read (open end, "present", a month only) is named, and `answers` fails until the fixed row is read or the owner `put`s the trips. Another stay on the same start day does not clear it: the stay must be new and have every day, country and city the row gave. Never guess an end date. Always collect the whole file: a collect replaces every saved nomads trip | `nomads` |
-| LinkedIn | the owner's data export (Positions.csv, Education.csv, Email Addresses.csv, PhoneNumbers.csv; the owner downloads it), or the Experience page written in the Positions.csv columns. A row that is not read is named: fix it from the source, never guess a date | `linkedin` |
-| Addresses | the owner's mail in Chrome (search lease, tenancy, utility, moving) and CRA My Account; write CSV `from,to,address,city,country,postal_code` with whole days, `to` = present for now. If a source gives only a month, ask the owner for the day; never guess it. A row that is not read is named, and `answers` fails | `leases` |
+| LinkedIn | the owner's data export (Positions.csv, Education.csv, Email Addresses.csv, PhoneNumbers.csv; the owner downloads it), or the Experience page written in the Positions.csv columns. A row that is not read is named: fix it from the source, never guess a date (see "Lease and LinkedIn rows" below) | `linkedin` |
+| Addresses | the owner's mail in Chrome (search lease, tenancy, utility, moving) and CRA My Account; write CSV `from,to,address,city,country,postal_code` with whole days, `to` = present for now. If a source gives only a month, ask the owner for the day; never guess it. A row that is not read is named, and `answers` fails (see "Lease and LinkedIn rows" below) | `leases` |
 | Marital status | a marriage, divorce or separation document | `marital` |
 | Previous visitor visit | stays in Canada before the PR date come from nomads.com (`temp_periods`, status visitor); check the status against the visa or permit in the passport or the IRCC account and fix it in the file | `nomads` |
 | Taxes | CRA My Account (the owner signs in) > Tax returns, page text | `cra` |
@@ -150,6 +150,14 @@ since the PR date, because each wrong day moves the count by 1.
   `put` answered and no trip covers. Read them to the owner. If one is real, `put` the whole
   list. A row's warning goes when a trip covers the days it gave, in its country. A row with
   no day, or one an older version answered, may keep its warning: say so to the owner.
+- **Lease and LinkedIn rows stay with their file.** A collect replaces only the rows of the files
+  it reads. An open row closes in two ways only: its own file (same name and folder) is read again
+  and is fine, or the owner `put`s that list. A renamed or moved file is a new file, so then only
+  `put` closes the old rows. A file with no readable row keeps what it gave before. After a `put`,
+  a home, job or school that a file has and the list does not is named and blocks until the next
+  `put`: read it to the owner.
+- **Addresses or jobs from an older version** block until the owner checks the whole list and
+  `put`s it. Collecting the files again is not enough.
 - **A draft from an older version is not ready.** `answers` fails on nomads trips it read. Collect
   the whole file again, or check every trip and `put`. Every saved answer stays.
   A collect of only part of the list also ends this block, so always give the whole file.

@@ -14,6 +14,7 @@ use chrono::{DateTime, Duration, Months, NaiveDate};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub type Partial = Map<String, Value>;
 pub type Row = Vec<(String, String)>;
@@ -57,6 +58,8 @@ struct Line {
 struct Table {
     header: Option<(usize, Vec<String>, bool)>,
     rows: Vec<Line>,
+    /// Lines with text above the header.
+    above: Vec<usize>,
 }
 
 fn csv_table(text: &str) -> Table {
@@ -106,9 +109,14 @@ fn csv_table(text: &str) -> Table {
         return Table {
             header: None,
             rows: vec![],
+            above: vec![],
         };
     };
     let head: Vec<String> = rows[start].iter().map(|h| h.trim().to_string()).collect();
+    let above = (0..start)
+        .filter(|n| rows[*n].iter().any(|x| !x.trim().is_empty()))
+        .map(|n| n + 1)
+        .collect();
     // A spreadsheet can end every line with empty columns.
     let width = head.len() - head.iter().rev().take_while(|h| h.is_empty()).count();
     let lines = rows
@@ -140,6 +148,7 @@ fn csv_table(text: &str) -> Table {
     Table {
         header: Some((start + 1, head, strays[start])),
         rows: lines,
+        above,
     }
 }
 
@@ -217,8 +226,8 @@ pub struct Unread {
 }
 
 /// The same row always gives the same id (FNV-1a), unlike `draft::mark`, which needs the
-/// vault key and differs on each call. Not secret: hash only nomads rows, never an ID number.
-/// The id is kept in the sealed draft and is never printed.
+/// vault key and differs on each call. Not secret: hash only rows of travel, homes, jobs and
+/// schools, never an ID number. The id is kept in the sealed draft and is never printed.
 fn row_id(v: &Value) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in serde_json::to_string(v).unwrap_or_default().bytes() {
@@ -464,10 +473,6 @@ pub fn temp_from_stays(stays: &[Stay], pr: &str) -> Vec<Value> {
 
 // ---- Lists read row by row: leases and LinkedIn ----
 
-/// The rows of each table a collect read (`leases`, `positions`, `education`, `other`) that
-/// are not read. A table that is here with no row was read in full.
-pub type Unsaved = Vec<(&'static str, Vec<Unread>)>;
-
 /// The columns of one table and how its dates are read.
 struct Spec {
     /// The start and end columns, each with the names it may have.
@@ -563,7 +568,7 @@ fn rows_of(
     text: &str,
     spec: &Spec,
     unread: &mut Vec<Unread>,
-) -> Vec<(Row, String, String)> {
+) -> Vec<(usize, Row, String, String)> {
     let table = csv_table(text);
     let Some((at, head, stray)) = table.header else {
         if !text.trim_start_matches('\u{feff}').trim().is_empty() {
@@ -587,6 +592,11 @@ fn rows_of(
         );
         unread.push(not_read(note, &vec![]));
     }
+    // A row above the column names is a row too.
+    for n in table.above {
+        let note = format!("{file} row {n} (a line above the column names)");
+        unread.push(not_read(note, &vec![]));
+    }
     let mut out = vec![];
     for line in table.rows {
         let days = if known && !stray {
@@ -595,7 +605,7 @@ fn rows_of(
             Err("its columns are not known")
         };
         match days {
-            Ok((from, to)) => out.push((line.cells, from, to)),
+            Ok((from, to)) => out.push((line.number, line.cells, from, to)),
             Err(why) => {
                 let note = format!("{file} row {} ({why})", line.number);
                 unread.push(not_read(note, &line.cells));
@@ -605,130 +615,306 @@ fn rows_of(
     out
 }
 
-/// The owner's answer that a table's rows belong to.
-fn answer_of(table: &str) -> &'static str {
-    if table == "leases" {
-        "addresses"
-    } else {
-        "activities"
-    }
+/// What one lease or LinkedIn file gave.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct FileRead {
+    /// The full path. It can be private: it stays in the sealed draft.
+    pub path: String,
+    /// `leases` or `linkedin`.
+    pub kind: String,
+    /// Each readable row, with its row number.
+    #[serde(default)]
+    pub rows: Vec<Saved>,
+    #[serde(default)]
+    pub unread: Vec<Unread>,
 }
 
-fn tables(a: &Answers) -> Map<String, Value> {
-    a.get("_rows")
-        .and_then(Value::as_object)
-        .cloned()
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Saved {
+    pub row: usize,
+    pub entry: Value,
+}
+
+/// The `_files` ledger.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Ledger {
+    /// One record for each file read, by kind and full path.
+    #[serde(default)]
+    read: Vec<FileRead>,
+    /// Per answer: the rows a `put` answered.
+    #[serde(default)]
+    put: BTreeMap<String, BTreeSet<String>>,
+    /// Per answer: the list an older version saved, which kept no record of the files.
+    #[serde(default)]
+    older: BTreeMap<String, Vec<Value>>,
+}
+
+/// (the answer, the collect kind, what a row is)
+const LISTS: [(&str, &str, &str); 2] = [
+    ("addresses", "leases", "a home"),
+    ("activities", "linkedin", "a job or a school"),
+];
+
+fn ledger(a: &Answers) -> Ledger {
+    a.get("_files")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_default()
 }
 
-fn entry_id(v: &Value) -> Option<&str> {
-    sfield(v, "id")
+fn set_ledger(a: &mut Answers, l: &Ledger) {
+    if !l.read.is_empty() {
+        a.insert("_files".into(), json!(l));
+    }
 }
 
-/// Records what a collect did not read. A table read again replaces its rows; a row a `put`
-/// answered stays answered.
-pub fn note_rows(next: &mut Answers, read: &Unsaved) {
-    if read.is_empty() {
-        return;
-    }
-    let mut all = tables(next);
-    for (table, unread) in read {
-        let old = all.get(*table).and_then(Value::as_array).cloned();
-        let rows: Vec<Value> = unread
-            .iter()
-            .map(|u| {
-                let mut v = json!(u);
-                let answered = old
-                    .iter()
-                    .flatten()
-                    .any(|o| entry_id(o) == Some(u.id.as_str()) && truthy(o.get("put")));
-                if answered {
-                    v["put"] = Value::Bool(true);
+fn base_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// The same home, job or school, however it is spaced or capitalised.
+fn row_key(entry: &Value) -> String {
+    let plain: BTreeMap<&String, String> = entry
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(k, v)| (k, norm(v.as_str().unwrap_or(&v.to_string()))))
+        .collect();
+    serde_json::to_string(&plain).unwrap_or_default()
+}
+
+fn norm(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Is this row in the saved list? A list entry may leave out the street, city or organization.
+fn in_list(list: &[Value], row: &Value) -> bool {
+    list.iter().any(|e| {
+        row.as_object().into_iter().flatten().all(|(k, v)| {
+            let want = norm(v.as_str().unwrap_or(""));
+            let got = e.get(k).and_then(Value::as_str).map(norm);
+            match k.as_str() {
+                "postal_code" => true,
+                "address" | "city" | "organization" => {
+                    got.is_none_or(|g| g.is_empty() || g == want)
                 }
-                v
-            })
-            .collect();
-        all.insert(table.to_string(), Value::Array(rows));
-    }
-    next.insert("_rows".into(), Value::Object(all));
+                _ => got.unwrap_or_default() == want,
+            }
+        })
+    })
 }
 
-/// A `put` of a list answers its rows.
-pub fn settle_rows(next: &mut Answers, put: &[String]) {
-    let mut all = tables(next);
-    for (table, rows) in &mut all {
-        if put.iter().any(|k| k == answer_of(table)) {
-            for v in rows.as_array_mut().into_iter().flatten() {
-                v["put"] = Value::Bool(true);
-            }
+fn open_key(path: &str, id: &str) -> String {
+    format!("{path} {id}")
+}
+
+/// One order, however the files were collected.
+fn sort_files(l: &mut Ledger) {
+    l.read
+        .sort_by(|a, b| (&a.kind, &a.path).cmp(&(&b.kind, &b.path)));
+}
+
+fn has_records(l: &Ledger, kind: &str) -> bool {
+    l.read.iter().any(|f| f.kind == kind)
+}
+
+fn from_reader(a: &Answers, answer: &str, kind: &str) -> bool {
+    a.get("_sources").and_then(|s| sfield(s, answer)) == Some(kind)
+}
+
+/// Before the first record of a kind: keeps the list an older version saved.
+fn keep_older(a: &Answers, l: &mut Ledger, answer: &str, kind: &str) {
+    if !has_records(l, kind) && from_reader(a, answer, kind) {
+        l.older
+            .entry(answer.to_string())
+            .or_insert_with(|| list(a, answer).to_vec());
+    }
+}
+
+fn add_unread(into: &mut Vec<Unread>, more: &[Unread]) {
+    for u in more {
+        if !into.iter().any(|x| x.id == u.id) {
+            into.push(u.clone());
         }
     }
-    if !all.is_empty() {
-        next.insert("_rows".into(), Value::Object(all));
+}
+
+/// Records what a collect read. A file replaces only its own rows, and a file with no
+/// readable row replaces nothing. Returns every saved row of the kind, each once, newest
+/// first: the list to save.
+pub fn record(next: &mut Answers, kind: &str, files: &[FileRead]) -> Vec<Value> {
+    let Some((answer, ..)) = LISTS.iter().find(|x| x.1 == kind) else {
+        return vec![];
+    };
+    let mut l = ledger(next);
+    for f in files {
+        let at = l
+            .read
+            .iter()
+            .position(|x| x.kind == kind && x.path == f.path);
+        let nothing = f.rows.is_empty() && f.unread.is_empty();
+        match at {
+            Some(i) if !f.rows.is_empty() => l.read[i] = f.clone(),
+            Some(i) => add_unread(&mut l.read[i].unread, &f.unread),
+            None if !nothing => {
+                keep_older(next, &mut l, answer, kind);
+                l.read.push(f.clone());
+            }
+            None => {}
+        }
     }
+    sort_files(&mut l);
+    set_ledger(next, &l);
+    let mut rows: BTreeMap<String, Value> = BTreeMap::new();
+    for r in l
+        .read
+        .iter()
+        .filter(|f| f.kind == kind)
+        .flat_map(|f| &f.rows)
+    {
+        rows.entry(row_key(&r.entry))
+            .or_insert_with(|| r.entry.clone());
+    }
+    let mut rows: Vec<Value> = rows.into_values().collect();
+    rows.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
+    rows
+}
+
+/// A contact file that reads fine holds no rows: it drops the record of its earlier failure.
+pub fn forget(next: &mut Answers, kind: &str, paths: &[String]) {
+    let mut l = ledger(next);
+    let before = l.read.len();
+    l.read
+        .retain(|f| f.kind != kind || !paths.contains(&f.path));
+    if l.read.len() != before {
+        next.insert("_files".into(), json!(l));
+    }
+}
+
+/// A `put` of a list answers every row read until now.
+pub fn settle_rows(next: &mut Answers, put: &[String]) {
+    let mut l = ledger(next);
+    for (answer, kind, _) in LISTS {
+        if !put.iter().any(|k| k == answer) {
+            continue;
+        }
+        let mut answered = BTreeSet::new();
+        for f in l.read.iter().filter(|f| f.kind == kind) {
+            answered.extend(f.rows.iter().map(|r| row_key(&r.entry)));
+            answered.extend(f.unread.iter().map(|u| open_key(&f.path, &u.id)));
+        }
+        l.put.insert(answer.to_string(), answered);
+        l.older.remove(answer);
+    }
+    set_ledger(next, &l);
 }
 
 /// `restore` keeps the rows of both drafts. Only the older draft's own `put`s still answer.
 pub fn keep_rows(current: &Answers, restored: &mut Answers) {
-    let mut all = tables(restored);
-    for (table, rows) in tables(current) {
-        let mine = all.get(&table).and_then(Value::as_array).cloned();
-        let had = mine.is_some();
-        let mut mine = mine.unwrap_or_default();
-        for mut v in rows.as_array().cloned().unwrap_or_default() {
-            if !mine.iter().any(|m| entry_id(m) == entry_id(&v)) {
-                if let Some(o) = v.as_object_mut() {
-                    o.remove("put");
+    let now = ledger(current);
+    let mut l = ledger(restored);
+    for (answer, kind, _) in LISTS {
+        if has_records(&now, kind) {
+            keep_older(restored, &mut l, answer, kind);
+        }
+    }
+    for f in now.read {
+        match l
+            .read
+            .iter_mut()
+            .find(|x| x.kind == f.kind && x.path == f.path)
+        {
+            Some(mine) => {
+                for r in f.rows {
+                    if !mine
+                        .rows
+                        .iter()
+                        .any(|x| row_key(&x.entry) == row_key(&r.entry))
+                    {
+                        mine.rows.push(r);
+                    }
                 }
-                mine.push(v);
+                add_unread(&mut mine.unread, &f.unread);
             }
-        }
-        // A table read in full by the current draft alone says nothing about this one.
-        if had || !mine.is_empty() {
-            all.insert(table, Value::Array(mine));
+            None => l.read.push(f),
         }
     }
-    if !all.is_empty() {
-        restored.insert("_rows".into(), Value::Object(all));
-    }
+    sort_files(&mut l);
+    set_ledger(restored, &l);
 }
 
 /// Why each list is not ready: (the answer, what to say).
 pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
-    let all = tables(a);
+    let l = ledger(a);
     let mut out = vec![];
-    for (answer, kind, what, tables_of) in [
-        ("addresses", "leases", "a home", &["leases"][..]),
-        (
-            "activities",
-            "linkedin",
-            "a job or a school",
-            &["positions", "education", "other"][..],
-        ),
-    ] {
-        let open: Vec<&str> = tables_of
-            .iter()
-            .filter_map(|t| all.get(*t)?.as_array())
-            .flatten()
-            .filter(|v| !truthy(v.get("put")))
-            .filter_map(|v| sfield(v, "note"))
-            .collect();
+    for (answer, kind, what) in LISTS {
+        let saved = list(a, answer);
+        let answered = l.put.get(answer);
+        let done = |k: &String| answered.is_some_and(|s| s.contains(k));
+        let mut open: Vec<String> = vec![];
+        for f in l.read.iter().filter(|f| f.kind == kind) {
+            let name = base_name(&f.path);
+            open.extend(
+                f.unread
+                    .iter()
+                    .filter(|u| !done(&open_key(&f.path, &u.id)))
+                    .map(|u| u.note.clone()),
+            );
+            open.extend(
+                f.rows
+                    .iter()
+                    .filter(|r| !done(&row_key(&r.entry)) && !in_list(saved, &r.entry))
+                    .map(|r| {
+                        let day = |k| sfield(&r.entry, k).unwrap_or("");
+                        format!(
+                            "{name} row {} ({} to {}, not in your list)",
+                            r.row,
+                            day("from"),
+                            day("to")
+                        )
+                    }),
+            );
+        }
         if !open.is_empty() {
             out.push((
                 answer,
                 format!(
-                    "{kind} rows not read, so {what} may be missing: {}; fix them in the file and `collect {kind}` again, or check the whole list and `put` {answer}",
+                    "{kind} rows not read or not saved, so {what} may be missing: {}; fix a row that is not read in its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} (a renamed or moved file is a new file, so only `put` closes its old rows)",
                     open.join("; ")
                 ),
             ));
         }
-        // An older reader skipped rows without a word, and kept no record of them.
-        let from_reader = a.get("_sources").and_then(|s| sfield(s, answer)) == Some(kind);
-        if from_reader && !tables_of.iter().any(|t| all.contains_key(*t)) {
+        let older = l.older.get(answer);
+        if older.is_some() || (from_reader(a, answer, kind) && !has_records(&l, kind)) {
+            let read: Vec<Value> = l
+                .read
+                .iter()
+                .filter(|f| f.kind == kind)
+                .flat_map(|f| f.rows.iter().map(|r| r.entry.clone()))
+                .collect();
+            let gone: Vec<String> = older
+                .into_iter()
+                .flatten()
+                .filter(|e| !in_list(&read, e))
+                .map(|e| {
+                    let day = |k| sfield(e, k).unwrap_or("");
+                    format!("{} to {}", day("from"), day("to"))
+                })
+                .collect();
+            let gone = if gone.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " (saved before and in no file read since: {})",
+                    gone.join(", ")
+                )
+            };
             out.push((
                 answer,
                 format!(
-                    "an older version read your {answer} and could skip rows, so they are not read in full: `collect {kind}` with the whole file again, or check every row and `put` {answer}"
+                    "an older version read your {answer} and could skip rows, so they are not read in full{gone}: check every row and `put` {answer}"
                 ),
             ));
         }
@@ -760,66 +946,62 @@ fn place(loc: &str, o: &mut Map<String, Value>) {
     }
 }
 
-/// LinkedIn "Get a copy of your data": Positions, Education, Email Addresses, PhoneNumbers.
-/// Month dates become the first and last day of the month.
-pub fn parse_linkedin(files: &[(String, String)]) -> (Partial, Unsaved) {
-    let matching = |re: &str| {
-        let re = Regex::new(&format!("(?i){re}")).unwrap();
-        files.iter().filter(move |(n, _)| re.is_match(n))
-    };
-    let get = |re: &str| matching(re).next().map(|(_, t)| csv(t)).unwrap_or_default();
-    let mut unsaved: Unsaved = vec![];
-    let mut acts: Vec<Value> = vec![];
+/// The rows of one LinkedIn file that holds jobs or schools, or of a file with a name that is
+/// not known. None: a contact file, which holds no rows.
+pub fn linkedin_rows(file: &str, text: &str) -> Option<(Vec<Saved>, Vec<Unread>)> {
+    let is = |re: &str| Regex::new(&format!("(?i){re}")).unwrap().is_match(file);
+    let mut unread = vec![];
+    let mut out = vec![];
     for (table, spec) in [("positions", &POSITIONS), ("education", &EDUCATION)] {
-        let (mut unread, mut seen) = (vec![], false);
-        for (file, text) in matching(table) {
-            seen = true;
-            for (r, from, to) in rows_of(file, text, spec, &mut unread) {
-                let mut o = Map::new();
-                o.insert("from".into(), json!(from));
-                o.insert("to".into(), json!(to));
-                let filled = |k| cell(&r, k).filter(|v| !v.is_empty());
-                if table == "positions" {
-                    o.insert("what".into(), json!(filled("Title").unwrap_or("work")));
-                    if let Some(c) = cell(&r, "Company Name") {
-                        o.insert("organization".into(), json!(c));
-                    }
-                    place(cell(&r, "Location").unwrap_or(""), &mut o);
-                } else {
-                    let what =
-                        filled("Degree Name").map_or("study".into(), |d| format!("study: {d}"));
-                    o.insert("what".into(), json!(what));
-                    if let Some(s) = cell(&r, "School Name") {
-                        o.insert("organization".into(), json!(s));
-                    }
+        if !is(table) {
+            continue;
+        }
+        for (row, r, from, to) in rows_of(file, text, spec, &mut unread) {
+            let mut o = Map::new();
+            o.insert("from".into(), json!(from));
+            o.insert("to".into(), json!(to));
+            let filled = |k| cell(&r, k).filter(|v| !v.is_empty());
+            if table == "positions" {
+                o.insert("what".into(), json!(filled("Title").unwrap_or("work")));
+                if let Some(c) = cell(&r, "Company Name") {
+                    o.insert("organization".into(), json!(c));
                 }
-                acts.push(Value::Object(o));
+                place(cell(&r, "Location").unwrap_or(""), &mut o);
+            } else {
+                let what = filled("Degree Name").map_or("study".into(), |d| format!("study: {d}"));
+                o.insert("what".into(), json!(what));
+                if let Some(s) = cell(&r, "School Name") {
+                    o.insert("organization".into(), json!(s));
+                }
             }
+            let entry = Value::Object(o);
+            out.push(Saved { row, entry });
         }
-        if seen {
-            unsaved.push((table, unread));
-        }
+    }
+    if is("positions|education") {
+        return Some((out, unread));
+    }
+    if is("email|phone") {
+        return None;
     }
     // A file with another name is not read at all.
-    let known = Regex::new("(?i)positions|education|email|phone").unwrap();
-    let other: Vec<Unread> = files
-        .iter()
-        .filter(|(n, _)| !known.is_match(n))
-        .map(|(n, _)| {
-            let note = format!(
-                "{n} (not a file it knows by name: Positions.csv, Education.csv, Email Addresses.csv or PhoneNumbers.csv)"
-            );
-            not_read(note, &vec![])
-        })
-        .collect();
-    if !other.is_empty() || !unsaved.is_empty() {
-        unsaved.push(("other", other));
-    }
-    acts.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
+    let note = format!(
+        "{file} (not a file it knows by name: Positions.csv, Education.csv, Email Addresses.csv or PhoneNumbers.csv)"
+    );
+    Some((out, vec![not_read(note, &vec![])]))
+}
+
+/// LinkedIn "Get a copy of your data": the email and phone of Email Addresses and PhoneNumbers.
+pub fn parse_linkedin_contact(files: &[(String, String)]) -> Partial {
+    let get = |re: &str| {
+        let re = Regex::new(&format!("(?i){re}")).unwrap();
+        files
+            .iter()
+            .find(|(n, _)| re.is_match(n))
+            .map(|(_, t)| csv(t))
+            .unwrap_or_default()
+    };
     let mut out = Partial::new();
-    if !acts.is_empty() {
-        out.insert("activities".into(), Value::Array(acts));
-    }
     let yes = Regex::new("(?i)yes").unwrap();
     let mobile = Regex::new("(?i)mobile").unwrap();
     let emails = get("email");
@@ -846,7 +1028,7 @@ pub fn parse_linkedin(files: &[(String, String)]) -> (Partial, Unsaved) {
         }
         out.insert("contact".into(), Value::Object(c));
     }
-    (out, unsaved)
+    out
 }
 
 // ---- Machine readable zone (passport TD3, PR card TD1) ----
@@ -1192,7 +1374,7 @@ pub fn parse_cra(text: &str) -> Partial {
     let filed_re = Regex::new(r"(?i)assessed|filed|received|processed|reassessed").unwrap();
     let not_re = Regex::new(r"(?i)not filed|no return").unwrap();
     let not_any = Regex::new(r"(?i)not filed|no return|not on file").unwrap();
-    let mut years = std::collections::BTreeMap::<i64, bool>::new();
+    let mut years = BTreeMap::<i64, bool>::new();
     for line in text.lines() {
         let y = tax_year
             .captures(line)
@@ -1232,10 +1414,10 @@ pub fn parse_cra(text: &str) -> Partial {
 
 /// Leases, bills and moving mail: one row per home (from, to, address, city, country,
 /// postal_code) as CSV. `from` and `to` are whole days; `to` may be "present".
-pub fn parse_leases(file: &str, text: &str) -> (Partial, Vec<Unread>) {
+pub fn lease_rows(file: &str, text: &str) -> (Vec<Saved>, Vec<Unread>) {
     let mut unread = vec![];
-    let mut rows: Vec<Value> = vec![];
-    for (r, from, to) in rows_of(file, text, &LEASES, &mut unread) {
+    let mut out = vec![];
+    for (row, r, from, to) in rows_of(file, text, &LEASES, &mut unread) {
         let f = |a: &str, b: &str| cell(&r, a).or_else(|| cell(&r, b));
         let mut o = Map::new();
         o.insert("from".into(), json!(from));
@@ -1252,12 +1434,8 @@ pub fn parse_leases(file: &str, text: &str) -> (Partial, Vec<Unread>) {
         if let Some(p) = f("postal_code", "Postal").filter(|p| !p.is_empty()) {
             o.insert("postal_code".into(), json!(p));
         }
-        rows.push(Value::Object(o));
-    }
-    rows.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
-    let mut out = Partial::new();
-    if !rows.is_empty() {
-        out.insert("addresses".to_string(), Value::Array(rows));
+        let entry = Value::Object(o);
+        out.push(Saved { row, entry });
     }
     (out, unread)
 }

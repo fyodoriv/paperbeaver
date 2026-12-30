@@ -38,6 +38,7 @@ use std::path::{Path, PathBuf};
 
 /// How `collect nomads` starts its refusal of a file with no readable stay.
 const NO_STAYS: &str = "collect nomads: no stay could be read";
+const NO_ROWS: &str = "no readable row";
 pub const KINDS: &[&str] = &[
     "pr-card", "passport", "id", "marital", "language", "leases", "linkedin", "nomads", "cra",
 ];
@@ -478,8 +479,8 @@ pub fn run_as(
                 let files: Vec<String> = all.iter().filter(|f| matches_kind(kind, f)).cloned().collect();
                 if !files.is_empty() {
                     match collect_into(&file, kind, &files, today, &mut out) {
-                        // An unreadable trips file must not stop the kinds after it.
-                        Err(e) if e.starts_with(NO_STAYS) => writeln!(out, "note: {e}").unwrap(),
+                        // A file with nothing readable must not stop the kinds after it.
+                        Err(e) if e.starts_with(NO_STAYS) || e.starts_with(NO_ROWS) => writeln!(out, "note: {e}").unwrap(),
                         r => r?,
                     }
                 }
@@ -513,8 +514,13 @@ pub fn run_as(
                     writeln!(out, "{c}: needed (last stay ends {l}); issue after that day or within 6 months of signing").unwrap();
                 }
             }
-            if judge_answers(&ans, today).iter().any(|f| f.id == "trips" && f.level == "FAIL") {
-                out = format!("{}\nnot final: `answers` does not accept the trips yet", out.trim_end());
+            // Certificates follow from where the owner was, at home or on a trip.
+            let fails = judge_answers(&ans, today);
+            let open_home = c::row_fails(&ans).iter().any(|f| f.0 == "addresses");
+            for (id, open) in [("trips", false), ("addresses", open_home)] {
+                if open || (id == "trips" && fails.iter().any(|f| f.id == id && f.level == "FAIL")) {
+                    out = format!("{}\nnot final: `answers` does not accept the {id} yet", out.trim_end());
+                }
             }
             Ok((out.trim_end().to_string(), 0))
         }
@@ -545,7 +551,7 @@ pub fn run_as(
             out = match damaged {
                 None => format!("restored {name} (the draft before it is kept too)"),
                 Some(at) => format!(
-                    "restored {name}\nthe draft before it is damaged and its travel record could not be read; it is kept as {}. `collect nomads` with the whole file again",
+                    "restored {name}\nthe draft before it is damaged and its travel record could not be read; it is kept as {}. `collect nomads` with the whole file again. Its lease and LinkedIn rows are lost too: `collect leases` and `collect linkedin` with every file again",
                     at.display()
                 ),
             };
@@ -701,8 +707,10 @@ struct Shown {
     stays: Vec<c::Stay>,
     unread: Vec<c::Unread>,
     noted: Vec<String>,
-    /// Lease and LinkedIn rows, by table.
-    rows: c::Unsaved,
+    /// What each lease or LinkedIn file gave.
+    files: Vec<c::FileRead>,
+    /// Contact files that read fine.
+    contact: Vec<String>,
 }
 
 fn file_name(path: &str) -> String {
@@ -719,6 +727,89 @@ fn say_unread(kind: &str, unread: &[c::Unread], out: &mut String) {
     }
 }
 
+/// Lease and LinkedIn files, one by one: each keeps its own rows. A file that is not UTF-8
+/// text is named like a row that is not read, so the other files are still read.
+fn read_lists(
+    kind: &str,
+    files: &[String],
+    shown: &mut Shown,
+    out: &mut String,
+) -> Result<(Partial, Option<bool>), String> {
+    let mut contact = vec![];
+    for f in files {
+        let name = file_name(f);
+        let (text, problem) = match std::fs::read_to_string(f) {
+            Ok(t) => (t, None),
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => (
+                String::new(),
+                Some(c::Unread {
+                    note: format!("{name} (not UTF-8 text: save it as UTF-8 CSV)"),
+                    id: "utf8".into(),
+                    ..c::Unread::default()
+                }),
+            ),
+            Err(e) => return Err(format!("cannot read {f}: {e}")),
+        };
+        // The full path tells apart two files with one name.
+        let path = std::fs::canonicalize(f)
+            .map_or_else(|_| f.clone(), |p| p.to_string_lossy().to_string());
+        let read = match (problem, kind) {
+            (Some(u), _) => Some((vec![], vec![u])),
+            (None, "leases") => Some(c::lease_rows(&name, &text)),
+            (None, _) => c::linkedin_rows(&name, &text),
+        };
+        match read {
+            Some((rows, unread)) => shown.files.push(c::FileRead {
+                path,
+                kind: kind.into(),
+                rows,
+                unread,
+            }),
+            None => {
+                shown.contact.push(path);
+                contact.push((name, text));
+            }
+        }
+    }
+    let unread: Vec<c::Unread> = shown.files.iter().flat_map(|f| f.unread.clone()).collect();
+    say_unread(kind, &unread, out);
+    for f in shown.files.iter().filter(|f| f.rows.is_empty()) {
+        let name = file_name(&f.path);
+        if holds_rows(kind, &name) {
+            writeln!(
+                out,
+                "{kind}: no readable row in {name}, so what it gave before was kept"
+            )
+            .unwrap();
+        }
+    }
+    let part = if kind == "linkedin" {
+        c::parse_linkedin_contact(&contact)
+    } else {
+        Partial::new()
+    };
+    Ok((part, None))
+}
+
+/// The files that hold rows and gave none, when no other file gave one either.
+fn nothing_read(kind: &str, shown: &Shown) -> Vec<String> {
+    if shown.files.iter().any(|f| !f.rows.is_empty()) {
+        return vec![];
+    }
+    shown
+        .files
+        .iter()
+        .map(|f| file_name(&f.path))
+        .filter(|name| holds_rows(kind, name))
+        .collect()
+}
+
+/// A file with another name is named, but it is not one of the tables.
+fn holds_rows(kind: &str, name: &str) -> bool {
+    let n = name.to_lowercase();
+    kind == "leases" || n.contains("positions") || n.contains("education")
+}
+
 fn collect_part(
     kind: &str,
     files: &[String],
@@ -727,6 +818,9 @@ fn collect_part(
     shown: &mut Shown,
     out: &mut String,
 ) -> Result<(Partial, Option<bool>), String> {
+    if matches!(kind, "leases" | "linkedin") {
+        return read_lists(kind, files, shown, out);
+    }
     let texts: Vec<String> = files.iter().map(|f| read(f)).collect::<Result<_, _>>()?;
     let joined = texts.join("\n");
     let one = |p: Partial| Ok((p, None));
@@ -757,41 +851,6 @@ fn collect_part(
         "marital" => one(c::parse_marital(&joined)),
         "language" => one(c::parse_language(&joined)),
         "cra" => one(c::parse_cra(&joined)),
-        "leases" => {
-            // One CSV per file: joining them would read the second header as a row.
-            let (mut rows, mut unread) = (vec![], vec![]);
-            for (f, t) in files.iter().zip(&texts) {
-                let (part, u) = c::parse_leases(&file_name(f), t);
-                unread.extend(u);
-                if let Some(Value::Array(a)) = part.get("addresses") {
-                    rows.extend(a.iter().cloned());
-                }
-            }
-            say_unread(kind, &unread, out);
-            shown.rows.push(("leases", unread));
-            rows.sort_by(|x, y| {
-                y.get("from")
-                    .and_then(Value::as_str)
-                    .cmp(&x.get("from").and_then(Value::as_str))
-            });
-            one(if rows.is_empty() {
-                Partial::new()
-            } else {
-                Partial::from_iter([("addresses".into(), Value::Array(rows))])
-            })
-        }
-        "linkedin" => {
-            let named: Vec<(String, String)> = files
-                .iter()
-                .zip(&texts)
-                .map(|(f, t)| (file_name(f), t.clone()))
-                .collect();
-            let (part, unsaved) = c::parse_linkedin(&named);
-            let unread: Vec<c::Unread> = unsaved.iter().flat_map(|(_, u)| u.clone()).collect();
-            say_unread(kind, &unread, out);
-            shown.rows = unsaved;
-            one(part)
-        }
         _ => {
             let mut stays = vec![];
             let mut empty = None;
@@ -868,7 +927,18 @@ fn collect_into(
     let read = collect_part(kind, files, &cur, today, &mut shown, out);
     let nomads = (kind == "nomads").then_some(&shown);
     match read {
-        Ok((part, valid)) => apply(file, kind, &part, valid, (nomads, &shown.rows), today, out),
+        Ok((part, valid)) => {
+            let empty = nothing_read(kind, &shown);
+            let kept = part.is_empty() && !empty.is_empty();
+            apply(file, kind, &part, valid, (nomads, &shown), today, out)?;
+            if kept {
+                return Err(format!(
+                    "{NO_ROWS} in {}, so the saved list was kept; the rows that are not read are named above and by `answers`",
+                    empty.join(", ")
+                ));
+            }
+            Ok(())
+        }
         Err(e) => {
             if nomads.is_some_and(|s| !s.stays.is_empty() || !s.unread.is_empty()) {
                 let mut next = cur.clone();
@@ -884,7 +954,8 @@ fn collect_into(
 /// trips (`answers` fails while the saved trips do not cover one). `_unread`: rows not read
 /// (fail). `_settled` and `_settled_rows`: what a `put` answered (warns while the saved trips
 /// do not cover it). `_noted`: warns. `_seen`: every stay ever read. `_reader`: which reader read the
-/// saved trips. `_rows`: lease and LinkedIn rows not read (see `collect::note_rows`).
+/// saved trips. `_files`: the rows of each lease and LinkedIn
+/// file (see `collect::record`).
 const LEDGER: &[&str] = &[
     "_shown",
     "_unread",
@@ -893,7 +964,7 @@ const LEDGER: &[&str] = &[
     "_settled_rows",
     "_seen",
     "_reader",
-    "_rows",
+    "_files",
 ];
 
 fn entries(a: &Answers, k: &str) -> Vec<Value> {
@@ -1141,7 +1212,7 @@ fn apply(
     kind: &str,
     part: &Partial,
     valid: Option<bool>,
-    (nomads, rows): (Option<&Shown>, &c::Unsaved),
+    (nomads, shown): (Option<&Shown>, &Shown),
     today: &str,
     out: &mut String,
 ) -> Result<(), String> {
@@ -1150,11 +1221,22 @@ fn apply(
     }
     let before = read_answers(file)?;
     let key = vault::ensure_key()?;
-    let (next, mut added, kept) = merge(&before, part, kind, Some(today), &key);
+    let (mut base, mut part) = (before.clone(), part.clone());
+    if let Some(answer) = match kind {
+        "leases" => Some("addresses"),
+        "linkedin" => Some("activities"),
+        _ => None,
+    } {
+        c::forget(&mut base, kind, &shown.contact);
+        let rows = c::record(&mut base, kind, &shown.files);
+        if !rows.is_empty() {
+            part.insert(answer.into(), serde_json::Value::Array(rows));
+        }
+    }
+    let (next, mut added, kept) = merge(&base, &part, kind, Some(today), &key);
     let derived = c::derive(&next, &[], today, &key);
     let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
     added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
-    c::note_rows(&mut next, rows);
     if let Some(now) = nomads {
         note_nomads(&before, &mut next, now, today, out);
         next.insert("_reader".into(), READER.into());

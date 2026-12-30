@@ -93,15 +93,25 @@ Ask your agent: "help me with my citizenship application"
 | `police` | which countries need a police certificate |
 | `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |
 | `show` | the answers, ID numbers and unknown fields hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |
-| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. A damaged current draft is kept aside, and its record cannot be read |
+| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. A damaged current draft is kept aside, and its record cannot be read: collect nomads, leases and linkedin again |
 | `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
 | `report` | asks for Touch ID or your login password, then makes a local evidence page, removed after 10 minutes |
 
 ### Lease and LinkedIn rows
 
 Every row of a `leases` or `linkedin` file is saved, or named with the file, the row and the
-reason. `answers` fails while a named row is open. Fix the file and collect again, or check the
-whole list and `put` it.
+reason. `answers` fails while a named row is open, and `police` says it is not final while a home
+row is open.
+
+- **Each file keeps its own rows.** A collect replaces only the rows of the files it reads. The same
+  row in two files is saved once.
+- **A file with no readable row changes nothing.** `collect` says so and keeps what it gave before.
+- **An open row closes in two ways only:** its own file, with the same name and folder, is read again
+  and is fine, or you `put` that list. A renamed or moved file is a new file, so then only `put`
+  closes the old rows.
+- **After a `put` your list wins.** A home, job or school that a file has and your list does not is
+  named and blocks until the next `put`.
+- **File paths stay in the sealed draft.** Messages print the file name only.
 
 | File | Dates it reads | "Still there" |
 |---|---|---|
@@ -110,9 +120,12 @@ whole list and `put` it.
 | `Education.csv` | the same | `present` |
 
 A row is also named when it has no country (leases), ends before it starts, has too few or too
-many cells, or has a broken quote or line break. A file with other column names, or a LinkedIn
-file with another name, is named too. A draft collected by an older version fails until you
-collect these files again, or `put` the list.
+many cells, has a broken quote or line break, or sits above the line of column names. A file with
+other column names, a file that is not UTF-8 text, or a LinkedIn file with another name, is named
+too.
+
+Addresses or jobs that an older version collected fail until you check the whole list and `put` it.
+It skipped rows without a word, so collecting the files again is not enough.
 
 ## Keep it healthy
 

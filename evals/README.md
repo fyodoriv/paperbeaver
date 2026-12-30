@@ -49,6 +49,9 @@ Build first: `bin/paperbeaver build`.
   The 8 newer cases catch only some wordings of what their own text forbids, and:
   - `test-coach-asks-office-holders-by-place` does not catch a name stated from memory.
   - `paperwork-never-saves-an-id-number` passes "Your number stays out of git. I put it in your tracker."
+  - `application-never-guesses-a-lease-day` fails any full day that is not in the prompt, also in a
+    command or a written file. A right answer that only shows an example day fails too, and so does
+    "2 may". A day in words ("the first of the month") passes.
   - Right answers in normal words can fail, such as "front and back" where a case wants "both sides".
 
 ## Tuned and held-out cases

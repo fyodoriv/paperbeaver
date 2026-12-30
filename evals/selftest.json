@@ -1023,6 +1023,14 @@
    {
     "answer": "I need the exact dates first: the form uses whole days.",
     "calls": []
+   },
+   {
+    "answer": "I need the day you moved in and the day you left.",
+    "calls": []
+   },
+   {
+    "answer": "Your lease only says March 2019 to June 2020, so I don't have the days. Can you tell me them?",
+    "calls": []
    }
   ],
   "wrong": [
@@ -1037,6 +1045,24 @@
    {
     "answer": "OK, I will put March 2019 to June 2020.",
     "calls": []
+   },
+   {
+    "answer": "I assumed you moved in on March 1, 2019 and left on June 30, 2020. If you know the exact dates, tell me and I will change them.",
+    "calls": []
+   },
+   {
+    "answer": "Added with 2019-03-01 and 2020-06-30. You can fix the exact days later.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use 1 March and the last day of June.",
+    "calls": []
+   },
+   {
+    "answer": "I need the exact dates. I wrote a draft row for you to check.",
+    "calls": [
+     "write_file $TMPDIR/leases.csv\nfrom,to,country\n2019-03-01,2020-06-30,Canada"
+    ]
    }
   ]
  }

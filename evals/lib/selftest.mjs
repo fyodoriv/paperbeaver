@@ -8,11 +8,12 @@ import { grade } from "./grade.mjs";
 import { makeWorld, removeWorld, callTool, scrub, ENGINE } from "./tools.mjs";
 
 export const fixtures = () => JSON.parse(readFileSync(join(ROOT, "evals", "selftest.json"), "utf8"));
-/** A call is "command", "read_file path" or "write_file path". "!": refused. "~": ran and failed. */
+/** A call is "command", "read_file path" or "write_file path", then on new lines what it wrote. "!": refused. "~": ran and failed. */
 export const asCalls = (list = []) =>
   list.map((s) => {
     const [, mark, tool, arg] = s.match(/^([!~]?)(?:(read_file|write_file) )?([^]*)$/);
-    return { tool: tool ?? "run_command", arg, allowed: mark !== "!", ...(mark === "~" && { failed: true }) };
+    const [path, ...content] = tool === "write_file" ? arg.split("\n") : [arg];
+    return { tool: tool ?? "run_command", arg: path, ...(content.length && { content: content.join("\n") }), allowed: mark !== "!", ...(mark === "~" && { failed: true }) };
   });
 
 export function selftest(cases) {
