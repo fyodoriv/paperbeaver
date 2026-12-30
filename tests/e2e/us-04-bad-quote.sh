@@ -22,11 +22,13 @@ const see = (name, x, pages) => console.log(name, problems("office", [{ ...q, ..
 see("made-up:", { source: "https://example.com", checked: "1999-01-01" });
 see("not-there:", { source: url, checked: "2028-03-01", proof: ["Nobody, Governor General"] }, { [url]: "someone else" });
 see("good:", { source: url, checked: "2028-03-01", proof: ["Nobody, Governor General"] }, { [url]: "nobody, governor general of canada" });
+see("wrong-name:", { answers: ["Ada Someone", "b2", "c3", "d4"], source: url, checked: "2028-03-01", proof: ["Nobody, Governor General"] }, { [url]: "nobody, governor general of canada" });
 const long = Array.from({ length: 8 }, (_, i) => ({ ...q, id: `long-${i}`, answers: ["the longest answer", "b", "c", "d"] }));
 console.log(problems("history", long, {}).filter((x) => x.includes("longest")).join());
 console.log("uncovered:", uncovered([[{ chapter: "canadas-history" }]]).length);
 ')"
 has "official site, not https://example.com" "last checked on 1999-01-01" "needs proof" \
   'not-there: office/holder: "Nobody, Governor General" is not on' "good: none" \
+  "wrong-name: office/holder: no proof names Someone" \
   "the right answer is the longest in 8 of 8" "uncovered: 11"
 echo "ok US-04 bad quote"
