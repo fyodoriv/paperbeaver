@@ -26,7 +26,16 @@ Local questions are the entries with `place` in `web/src/exam/questions/office.j
 one, use the government's or legislature's own page as `source` and copy the words that prove the name.
 A new host goes into `HOSTS` in `scripts/check-guide.mjs`. Then run `node scripts/check-guide.mjs office`.
 
-The proof must name the holder's surname. Confirm each new name on a second official page.
+The proof must say the holder's whole name (or the whole party name), the office, and the place. A
+question that uses the Governor General's list also needs a second page (`also`, with its own
+`source` and `proof`). Confirm each new name on a second page.
+
+The check cannot tell that a page is out of date. These answers rest on one page:
+
+- The Lieutenant Governors of Quebec, Prince Edward Island, and Newfoundland and Labrador, on the
+  Governor General's list. The check says NOT CHECKED for them.
+- The Commissioner of the Northwest Territories, on the Commissioner's own site.
+- Every other question with no `also`.
 
 The app lists every main office with no question (`gaps` in `web/src/exam/core.ts`). Add a question and
 its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29:
@@ -34,7 +43,7 @@ its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29:
 | Missing | Why |
 |---|---|
 | Opposition leader of British Columbia and Prince Edward Island | Only one official page we could read names the holder. |
-| Opposition leader of Manitoba | The official pages we read did not agree. |
+| Opposition leader of Manitoba | The official pages we read did not agree. On 2026-12-30 the legislature's member list and the Saskatchewan library's list gave different parties. |
 | Opposition leader of New Brunswick | We could not confirm the holder. One official list looks out of date. |
 | Commissioner of Nunavut | We could not confirm the holder. The federal list may still show a former one. |
 
