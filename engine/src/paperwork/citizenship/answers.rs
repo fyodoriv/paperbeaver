@@ -630,43 +630,120 @@ pub fn uncovered_text(a: &Answers) -> Option<String> {
     (!gone.is_empty()).then(|| stays_text(&gone))
 }
 
-/// What a `put` answered that no saved trip touches, and the rows it answered unread. A
-/// `put` stays the answer, so these warn: a `put` of part of the list is never silent.
+/// Bump when an older draft's trips can no longer be trusted as read in full.
+pub const READER: u64 = 1;
+
+/// What stands for a row whose older version kept only its id.
+pub const OLDER_ROW: &str = "a row an older version's `put` answered: its days were not kept, so check your trips against the whole file";
+
+/// The days of a stay a `put` answered that no saved trip covers, as the trips that would
+/// cover them. The day at each end is a border day, so it may differ. A stay with no full
+/// day inside loses none, but some trip must still touch it.
+fn left_out(from: &str, to: &str, trips: &[Value]) -> Vec<(String, String)> {
+    let spans: Vec<(&str, &str)> = trips
+        .iter()
+        .filter_map(|t| Some((sfield(t, "left")?, sfield(t, "returned")?)))
+        .collect();
+    let touched = spans.iter().any(|(l, r)| *l <= to && *r >= from);
+    let whole = || vec![(from.to_string(), to.to_string())];
+    let day = |d: &str| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok();
+    let (Some(first), Some(last)) = (day(from), day(to)) else {
+        return if touched { vec![] } else { whole() };
+    };
+    let text = |d: chrono::NaiveDate| d.format("%Y-%m-%d").to_string();
+    let mut out: Vec<(String, String)> = vec![];
+    let mut open: Option<String> = None;
+    let mut before = first;
+    for d in first.iter_days().skip(1).take_while(|d| *d < last) {
+        let at = text(d);
+        if spans
+            .iter()
+            .any(|(l, r)| *l <= at.as_str() && at.as_str() <= *r)
+        {
+            if let Some(start) = open.take() {
+                out.push((start, at));
+            }
+        } else if open.is_none() {
+            open = Some(text(before));
+        }
+        before = d;
+    }
+    if let Some(start) = open {
+        out.push((start, to.to_string()));
+    }
+    if out.is_empty() && !touched {
+        return whole();
+    }
+    out
+}
+
+/// A saved trip answers a row not read when it covers the days the row gave, in the country
+/// it gave. A row that gave no day cannot be answered.
+fn row_answered(row: &Value, trips: &[Value]) -> bool {
+    let (from, to) = (sfield(row, "from"), sfield(row, "to"));
+    let country = sfield(row, "country").unwrap_or("");
+    trips.iter().any(|t| {
+        let (Some(left), Some(back)) = (sfield(t, "left"), sfield(t, "returned")) else {
+            return false;
+        };
+        let days = match (from, to) {
+            (Some(a), Some(b)) => left <= a.min(b) && back >= a.max(b),
+            (Some(a), None) => left <= a && back > a,
+            (None, Some(b)) => left < b && back >= b,
+            (None, None) => false,
+        };
+        let there = sfield(t, "country").unwrap_or("");
+        days && (country.is_empty() || country.eq_ignore_ascii_case(there))
+    })
+}
+
+/// What a `put` answered that the saved trips do not cover, and the rows it answered unread
+/// that they do not. A `put` stays the answer, so these warn: a `put` of part of the list
+/// is never silent.
 pub fn answered_warnings(a: &Answers) -> Vec<String> {
     let trips = list(a, "trips");
-    let untouched: Vec<c::Stay> = list(a, "_settled")
+    let gone: Vec<c::Stay> = list(a, "_settled")
         .iter()
         .filter_map(|s| {
             let (from, to) = (sfield(s, "from")?, sfield(s, "to")?);
-            let touched = trips.iter().any(|t| {
-                sfield(t, "left").is_some_and(|d| d <= to)
-                    && sfield(t, "returned").is_some_and(|d| d >= from)
-            });
-            (!touched).then(|| c::Stay {
-                from: from.into(),
-                to: to.into(),
+            Some((s, left_out(from, to, &trips)))
+        })
+        .flat_map(|(s, spans)| {
+            let country = sfield(s, "country").unwrap_or("").to_string();
+            spans.into_iter().map(move |(from, to)| c::Stay {
+                from,
+                to,
                 city: None,
-                country: sfield(s, "country").unwrap_or("").into(),
+                country: country.clone(),
             })
         })
         .collect();
-    let rows: Vec<String> = list(a, "_settled_rows")
-        .iter()
-        .filter_map(|r| {
-            let days: Vec<&str> = ["from", "to"].iter().filter_map(|k| sfield(r, k)).collect();
-            let note = sfield(r, "note")?;
-            Some(if days.is_empty() {
-                note.to_string()
-            } else {
-                format!("{note} [{}]", days.join(" to "))
-            })
-        })
-        .collect();
+    let mut rows: Vec<String> = vec![];
+    for r in list(a, "_settled_rows") {
+        let line = match sfield(&r, "note") {
+            None => OLDER_ROW.to_string(),
+            Some(_) if row_answered(&r, &trips) => continue,
+            Some(note) => {
+                let days: Vec<&str> = ["from", "to"]
+                    .iter()
+                    .filter_map(|k| sfield(&r, k))
+                    .collect();
+                if days.is_empty() {
+                    format!("{note} (it gave no day, so this warning stays)")
+                } else {
+                    format!("{note} [{}]", days.join(" to "))
+                }
+            }
+        };
+        if !rows.contains(&line) {
+            rows.push(line);
+        }
+    }
     let mut out = vec![];
-    if !untouched.is_empty() {
+    if !gone.is_empty() {
         out.push(format!(
-            "no trip of your `put` touches these days the nomads files showed: {}; if they are real, `put` the whole list with them",
-            stays_text(&untouched)
+            "no trip of your `put` covers these days the nomads files showed: {}; if they are real, `put` the whole list with them",
+            stays_text(&gone)
         ));
     }
     if !rows.is_empty() {
@@ -678,17 +755,19 @@ pub fn answered_warnings(a: &Answers) -> Vec<String> {
     out
 }
 
+/// Stays in date order, joined into trips for a message.
 fn stays_text(stays: &[c::Stay]) -> String {
-    let named: Vec<String> = trips_from_stays(stays)
+    let mut stays = stays.to_vec();
+    stays.sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
+    let named: Vec<String> = trips_from_stays(&stays)
         .iter()
         .map(|t| {
             let part = |k: &str| sfield(t, k).unwrap_or("");
-            format!(
-                "{} to {} ({})",
-                part("left"),
-                part("returned"),
-                part("country")
-            )
+            let days = format!("{} to {}", part("left"), part("returned"));
+            match part("country") {
+                "" => days,
+                country => format!("{days} ({country})"),
+            }
         })
         .collect();
     named.join("; ")
@@ -730,7 +809,11 @@ fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
         f.warn("trips", w);
     }
     // An older reader skipped rows without a word, and kept no record of them.
-    if source == Some("nomads") && !a.contains_key("_reader") {
+    if source == Some("nomads")
+        && a.get("_reader")
+            .and_then(Value::as_u64)
+            .is_none_or(|v| v < READER)
+    {
         f.fail(
             "trips",
             "an older version read these trips and could skip rows: `collect nomads` with the whole file again, or check every trip and `put` the trips",
@@ -750,6 +833,25 @@ fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
             format!(
                 "a planned end day has passed: {}; `collect nomads` again, or correct the end day",
                 past.join("; ")
+            ),
+        );
+    }
+    // The owner's `put` before a return day was a plan too, until a later `put`.
+    let put_day = a.get("_put_day").and_then(Value::as_str);
+    let unconfirmed: Vec<String> = list(a, "trips")
+        .iter()
+        .filter_map(|t| {
+            let (left, back) = (sfield(t, "left")?, sfield(t, "returned")?);
+            let ahead = put_day.is_some_and(|p| back > p) && source != Some("nomads");
+            (ahead && back <= today).then(|| format!("{left} to {back}"))
+        })
+        .collect();
+    if !unconfirmed.is_empty() {
+        f.warn(
+            "trips",
+            format!(
+                "you saved a trip with `put` before its return day, and that day has passed: {}; `put` the trips again with the day you got back",
+                unconfirmed.join("; ")
             ),
         );
     }

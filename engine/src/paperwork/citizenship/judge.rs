@@ -18,8 +18,8 @@
 //! Errors (usage included) come back as `Err`, exit 2.
 
 use super::answers::{
-    Answers, answered_warnings, judge_answers, judge_screen, police_countries, questions,
-    uncovered_text,
+    Answers, OLDER_ROW, READER, answered_warnings, judge_answers, judge_screen, police_countries,
+    questions, uncovered_text,
 };
 use super::collect::{self as c, Partial};
 use super::draft::{
@@ -390,6 +390,7 @@ pub fn run_as(
                 // The owner's own trips answer what the nomads files showed before.
                 if keys.iter().any(|k| k == "trips") {
                     settle_nomads(&before, &mut next, today);
+                    next.insert("_put_day".into(), today.into());
                 }
                 let v = keep_version(&file, 100)?;
                 write_answers(&file, &next)?;
@@ -527,10 +528,26 @@ pub fn run_as(
             let file = write_file()?;
             let name = arg.filter(|n| list_versions(&file).iter().any(|v| v == n)).ok_or("usage: restore <name from versions>")?;
             let mut old = read_answers(&versions_dir(&file).join(name))?;
-            keep_record(&read_answers(&file)?, &mut old, today);
-            keep_version(&file, 100)?;
+            let damaged = match read_answers(&file) {
+                Ok(current) => {
+                    keep_record(&current, &mut old, today);
+                    keep_version(&file, 100)?;
+                    None
+                }
+                // It may be the only copy of something: moved aside, never removed.
+                Err(_) => {
+                    keep_record(&Answers::default(), &mut old, today);
+                    Some(set_aside(&file)?)
+                }
+            };
             write_answers(&file, &old)?;
-            out = format!("restored {name} (the draft before it is kept too)");
+            out = match damaged {
+                None => format!("restored {name} (the draft before it is kept too)"),
+                Some(at) => format!(
+                    "restored {name}\nthe draft before it is damaged and its travel record could not be read; it is kept as {}. `collect nomads` with the whole file again",
+                    at.display()
+                ),
+            };
             // The record stays, so say at once what the older trips miss.
             for f in judge_answers(&old, today) {
                 if f.id == "trips" && f.level == "FAIL" {
@@ -852,8 +869,8 @@ fn collect_into(
 
 /// The nomads ledger. `_shown`: each stay abroad the files showed since the last `put` of
 /// trips (`answers` fails while the saved trips do not cover one). `_unread`: rows not read
-/// (fail). `_settled` and `_settled_rows`: what a `put` answered (warns while no trip touches
-/// it). `_noted`: warns. `_seen`: every stay ever read. `_reader`: which reader read the
+/// (fail). `_settled` and `_settled_rows`: what a `put` answered (warns while the saved trips
+/// do not cover it). `_noted`: warns. `_seen`: every stay ever read. `_reader`: which reader read the
 /// saved trips.
 const LEDGER: &[&str] = &[
     "_shown",
@@ -864,9 +881,6 @@ const LEDGER: &[&str] = &[
     "_seen",
     "_reader",
 ];
-
-/// Bump when an older draft's trips can no longer be trusted as read in full.
-const READER: u64 = 1;
 
 fn entries(a: &Answers, k: &str) -> Vec<Value> {
     a.get(k)
@@ -998,16 +1012,21 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
             answers_it(s, &known, days, &u.country, &u.city)
         })
     });
-    let answered = entries(before, "_settled_rows");
-    let mut noted = now.noted.clone();
+    let mut answered = entries(before, "_settled_rows");
+    let noted = now.noted.clone();
     for u in &now.unread {
-        if answered.iter().any(|v| answered_id(v) == u.id) {
-            noted.push(u.note.clone());
+        // A row a `put` answered stays answered; `answered_warnings` says if trips cover it.
+        if let Some(v) = answered.iter_mut().find(|v| answered_id(v) == u.id) {
+            // An older version kept the id alone: the row is read again, so keep it whole.
+            if v.is_string() {
+                *v = json!(u);
+            }
             continue;
         }
         unread.retain(|x| x.id != u.id);
         unread.push(u.clone());
     }
+    set_entries(next, "_settled_rows", answered);
 
     set_entries(next, "_shown", shown);
     set_entries(next, "_unread", unread.iter().map(|u| json!(u)).collect());
@@ -1044,8 +1063,28 @@ fn settle_nomads(before: &Answers, next: &mut Answers, today: &str) {
     next.insert("_reader".into(), READER.into());
 }
 
-/// `restore` takes the answers from the older draft and the record from the current one.
-/// Only the older draft's own `put`s still answer: everything else is open again.
+/// Moves a damaged draft to a new name beside it.
+fn set_aside(file: &Path) -> Result<PathBuf, String> {
+    let to = (1..)
+        .map(|i| file.with_file_name(format!("damaged-answers-{i:02}.sqv")))
+        .find(|p| !p.exists())
+        .ok_or("no free name for the damaged draft")?;
+    std::fs::rename(file, &to).map_err(|e| format!("cannot keep the damaged draft: {e}"))?;
+    Ok(to)
+}
+
+/// Both lists, each entry once.
+fn union(mut a: Vec<Value>, b: Vec<Value>) -> Vec<Value> {
+    for v in b {
+        if !a.contains(&v) {
+            a.push(v);
+        }
+    }
+    a
+}
+
+/// `restore` takes the answers from the older draft and keeps both records. Only the older
+/// draft's own `put`s still answer: what only the current draft knows is open again.
 fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
     let settled = entries(restored, "_settled");
     let mut shown = shown_stays(current, today);
@@ -1056,25 +1095,30 @@ fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
         shown.push(s);
     }
     shown.retain(|s| !settled.iter().any(|v| same_days(v, s)));
+    let mut shown = union(shown_stays(restored, today), shown);
     shown.sort_by(|a, b| text(a, "from").cmp(text(b, "from")));
 
     let rows = entries(restored, "_settled_rows");
     let mut unread = entries(current, "_unread");
     for r in entries(current, "_settled_rows") {
         unread.push(match r {
-            Value::String(id) => serde_json::json!({
-                "id": id,
-                "note": "a row an older version's `put` answered (collect the whole file again)",
-            }),
+            Value::String(id) => serde_json::json!({"id": id, "note": OLDER_ROW}),
             row => row,
         });
     }
     unread.retain(|u| !rows.iter().any(|v| answered_id(v) == text(u, "id")));
+    for u in entries(restored, "_unread") {
+        if !unread.iter().any(|v| text(v, "id") == text(&u, "id")) {
+            unread.push(u);
+        }
+    }
 
+    for k in ["_noted", "_seen"] {
+        let both = union(entries(restored, k), entries(current, k));
+        set_entries(restored, k, both);
+    }
     set_entries(restored, "_shown", shown);
     set_entries(restored, "_unread", unread);
-    set_entries(restored, "_noted", entries(current, "_noted"));
-    set_entries(restored, "_seen", entries(current, "_seen"));
 }
 
 fn apply(

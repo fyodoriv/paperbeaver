@@ -142,15 +142,19 @@ since the PR date, because each wrong day moves the count by 1.
   not cover a stay shown since the last `put` of trips. That includes trips the owner `put`: a
   collect never changes them, so check the named stay, add it if it is real, and `put` again.
   The same file collected after that `put` does not block again.
-- **A `put` of part of the list warns.** `put` and `answers` name each shown stay that no trip
-  touches, and each row not read that the `put` answered. Read them to the owner. If one is real,
-  `put` the whole list.
+- **A `put` of part of the list warns.** `put` and `answers` name the days of each shown stay
+  that no trip covers (a border day at each end may differ), and each row not read that the
+  `put` answered and no trip covers. Read them to the owner. If one is real, `put` the whole
+  list. A row's warning goes when a trip covers the days it gave, in its country. A row with
+  no day, or one an older version answered, may keep its warning: say so to the owner.
 - **A draft from an older version is not ready.** `answers` fails on nomads trips it read. Collect
   the whole file again, or check every trip and `put`. Every saved answer stays.
+  A collect of only part of the list also ends this block, so always give the whole file.
 - **A trip still going on** has no return day yet. Write the sign day as its end day, and correct
   it when the owner is back. `answers` warns while a trip ends after today. An earlier end then
   needs no `put`. An end that was already past when collected, and now is shorter, does.
-  After the planned day passes, `answers` warns until a newer file or a corrected end.
+  After the planned day passes, `answers` warns until a newer file or a corrected end. A trip
+  `put` before its return day warns after that day until the trips are `put` again.
 - **These rows only warn:** a stay in Canada with a full start day but no usable end (only the
   start day is used), and a row the owner already answered with `put`.
 - **A short gap between two stays abroad is read as travel.** With no listed stay in Canada,
