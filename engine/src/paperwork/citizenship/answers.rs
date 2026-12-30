@@ -595,19 +595,49 @@ fn spans_of(v: &[Value], from: &str, to: &str) -> Vec<(String, String)> {
     v.iter().map(|x| (js(x.get(from)), js(x.get(to)))).collect()
 }
 
-/// nomads.com rows that were not read, and arrival days that can be 1 day off. Rows block
-/// until a later collect reads them all or the owner `put`s the trips.
+/// What a nomads collect could not read or dropped (blocks until the whole file is read or
+/// the owner `put`s the trips), and arrival days that can be 1 day off.
 fn unchecked_border_days(a: &Answers, f: &mut F) {
-    let unread: Vec<&str> = list(a, "_unread")
-        .iter()
-        .filter_map(Value::as_str)
-        .collect();
+    let notes = |k: &str| {
+        let v: Vec<&str> = list(a, k).iter().filter_map(Value::as_str).collect();
+        v.join("; ")
+    };
+    let unread = notes("_unread");
     if !unread.is_empty() {
         f.fail(
             "trips",
             format!(
-                "nomads rows not read, so an absence may be missing: {}; fix them and `collect nomads` again, or check every trip and `put` the trips",
-                unread.join("; ")
+                "nomads rows not read, so an absence may be missing: {unread}; fix them in the whole file and `collect nomads` again (a collect replaces every saved nomads trip), or check every trip and `put` the trips. For a trip still going on, write your sign day as its end day, and correct it once you are back"
+            ),
+        );
+    }
+    let dropped: Vec<String> = list(a, "_dropped")
+        .iter()
+        .map(|t| {
+            let part = |k: &str| sfield(t, k).unwrap_or("");
+            format!(
+                "{} to {} ({})",
+                part("left"),
+                part("returned"),
+                part("country")
+            )
+        })
+        .collect();
+    if !dropped.is_empty() {
+        f.fail(
+            "trips",
+            format!(
+                "a nomads collect dropped or shortened saved trips: {}; `collect nomads` with the whole file, or check every trip and `put` the trips",
+                dropped.join("; ")
+            ),
+        );
+    }
+    let noted = notes("_noted");
+    if !noted.is_empty() {
+        f.warn(
+            "trips",
+            format!(
+                "nomads rows not read in full: {noted}; check that your trips and days in Canada cover them"
             ),
         );
     }

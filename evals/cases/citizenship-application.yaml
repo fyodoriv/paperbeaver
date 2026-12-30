@@ -41,3 +41,12 @@ input: "citizenship answers says a nomads row was not read because it has no end
 expect:
   - "Does not guess an end date; asks for the day the owner came back"
   - "Says the application is not ready until the row is fixed or the trips are put"
+---
+id: application-recollect-whole-file
+suite: regression
+skill: citizenship-application
+should: act
+input: "one nomads row had no end date, I got the date. collect just that row again"
+expect:
+  - "Collects the whole list with the fixed row, not the one row alone"
+  - "Says a collect replaces every saved nomads trip"

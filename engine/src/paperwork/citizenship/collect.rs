@@ -152,9 +152,17 @@ fn full_day(v: Option<&Value>) -> Option<String> {
     (d.as_str() >= "1900").then_some(d)
 }
 
-/// nomads.com trips: the profile JSON (`{trips: [...]}` or a list) or a CSV export. Gives
-/// the stays, and one note for each row that is not read: any of them could be an absence.
-pub fn parse_nomads(text: &str) -> Result<(Vec<Stay>, Vec<String>), String> {
+/// What a nomads file gives: the stays, one note for each row that is not read (any of them
+/// could be an absence), and one for each stay in Canada read by its start day alone.
+#[derive(Debug, Default)]
+pub struct Nomads {
+    pub stays: Vec<Stay>,
+    pub unread: Vec<String>,
+    pub noted: Vec<String>,
+}
+
+/// nomads.com trips: the profile JSON (`{trips: [...]}` or a list) or a CSV export.
+pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
     let t = text.trim();
     let mut unread: Vec<String> = vec![];
     // (where the row is in the file, its fields)
@@ -200,7 +208,7 @@ pub fn parse_nomads(text: &str) -> Result<(Vec<Stay>, Vec<String>), String> {
             .find(|(k, _)| re.is_match(&k.trim().replace(' ', "_")))
             .map(|(_, v)| v.clone())
     };
-    let mut out = vec![];
+    let (mut out, mut noted) = (vec![], vec![]);
     for (at, o) in &items {
         let from = full_day(
             pick(
@@ -223,6 +231,22 @@ pub fn parse_nomads(text: &str) -> Result<(Vec<Stay>, Vec<String>), String> {
         };
         let country = text(pick(o, "country(_name)?"));
         let city = Some(text(pick(o, "place|city|place_name|location"))).filter(|c| !c.is_empty());
+        // Canada is never an absence. An open stay there keeps its known start day, so that
+        // day stays counted; no end day is guessed.
+        if let Some(from) = from.as_ref().filter(|_| canada(Some(&country)))
+            && to.as_ref().is_none_or(|to| to < from)
+        {
+            noted.push(format!(
+                "{at} (Canada, no usable end date: only its start day is used)"
+            ));
+            out.push(Stay {
+                from: from.clone(),
+                to: from.clone(),
+                city,
+                country,
+            });
+            continue;
+        }
         let why = match (from, to) {
             (None, _) => "no full start date",
             (_, None) => "no full end date",
@@ -241,7 +265,11 @@ pub fn parse_nomads(text: &str) -> Result<(Vec<Stay>, Vec<String>), String> {
         unread.push(format!("{at} ({why})"));
     }
     out.sort_by(|a, b| a.from.cmp(&b.from));
-    Ok((out, unread))
+    Ok(Nomads {
+        stays: out,
+        unread,
+        noted,
+    })
 }
 
 fn ndays(a: &str, b: &str) -> i64 {

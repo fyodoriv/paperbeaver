@@ -82,7 +82,7 @@ the draft, `versions` says "no versions yet" and there is nothing to restore.
 | Passport photo (data page), one file each | the "Date of issue" line and the 2 lines of `<` letters | `passport` |
 | Driver's licence or health card photo | only the kind of card (no number) | `id` |
 | Language test result or diploma | the file's text | `language` |
-| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses any file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country`. Every row needs two whole days and a country. A row that is not read (open end, "present", a month only) is named, and `answers` fails until it is fixed or the owner `put`s the trips. Never guess an end date | `nomads` |
+| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses any file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country`. Every row needs two whole days and a country. A row that is not read (open end, "present", a month only) is named, and `answers` fails until it is fixed or the owner `put`s the trips. Never guess an end date. Always collect the whole file: a collect replaces every saved nomads trip | `nomads` |
 | LinkedIn | the owner's data export (Positions.csv, Education.csv, Email Addresses.csv, PhoneNumbers.csv; the owner downloads it), or the Experience page written in the Positions.csv columns | `linkedin` |
 | Addresses | the owner's mail in Chrome (search lease, tenancy, utility, moving) and CRA My Account; write CSV `from,to,address,city,country,postal_code`, `to` = present for now | `leases` |
 | Marital status | a marriage, divorce or separation document | `marital` |
@@ -123,7 +123,13 @@ since the PR date, because each wrong day moves the count by 1.
   minutes before the kiosk) and a ride receipt from the airport with its pickup time. A
   declaration mail sent 1 to 3 days before the flight is an advance declaration, not a crossing.
 - **A row that is not read blocks ready.** `collect` names it by row number. Ask the owner for
-  the missing day, fix the file and collect again. A trip still going on has no return day yet.
+  the missing day, fix that row **in the whole file** and collect the whole file again. A collect
+  replaces every saved nomads trip. A scratch file is deleted after its collect, so build the
+  whole list again. A collect that drops or shortens a saved trip names it and blocks ready.
+- **A trip still going on** has no return day yet. Write the sign day as its end day, and correct
+  it when the owner is back.
+- **These rows only warn:** a stay in Canada with a full start day but no usable end (only the
+  start day is used), and any row once the owner has `put` the trips.
 - **A short gap between two stays abroad is read as travel.** With no listed stay in Canada,
   the collector joins stays up to 2 days apart into one trip (this can only lower the count).
   If the owner did come back to Canada then, split the trip with `put`.

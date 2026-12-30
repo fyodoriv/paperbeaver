@@ -304,7 +304,9 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
                 next.insert("_sources".into(), Value::Object(src));
                 // The owner's own trips settle the rows a collector could not read.
                 if keys.iter().any(|k| k == "trips") {
-                    next.remove("_unread");
+                    for k in ["_unread", "_noted", "_dropped"] {
+                        next.remove(k);
+                    }
                 }
                 let v = keep_version(&file, 100)?;
                 write_answers(&file, &next)?;
@@ -557,6 +559,7 @@ fn collect_part(
     cur: &Answers,
     today: &str,
     unread: &mut Vec<String>,
+    noted: &mut Vec<String>,
     out: &mut String,
 ) -> Result<(Partial, Option<bool>), String> {
     let texts: Vec<String> = files.iter().map(|f| read(f)).collect::<Result<_, _>>()?;
@@ -632,13 +635,16 @@ fn collect_part(
             let mut stays = vec![];
             let mut empty = None;
             for (f, t) in files.iter().zip(&texts) {
-                let (found, skipped) = c::parse_nomads(t)?;
+                let read = c::parse_nomads(t)?;
+                let found = read.stays;
                 let name = Path::new(f)
                     .file_name()
                     .unwrap_or_default()
                     .to_string_lossy()
                     .to_string();
-                unread.extend(skipped.iter().map(|s| format!("{name} {s}")));
+                let named = |s: &String| format!("{name} {s}");
+                unread.extend(read.unread.iter().map(named));
+                noted.extend(read.noted.iter().map(named));
                 // No readable stay is a file this reader does not know, never "no trips":
                 // saving the other files alone could drop trips.
                 if found.is_empty() {
@@ -646,8 +652,10 @@ fn collect_part(
                 }
                 stays.extend(found);
             }
-            if !unread.is_empty() {
-                writeln!(out, "nomads: not read: {}", unread.join("; ")).unwrap();
+            let rows: Vec<&String> = unread.iter().chain(noted.iter()).collect();
+            if !rows.is_empty() {
+                let rows: Vec<&str> = rows.iter().map(|s| s.as_str()).collect();
+                writeln!(out, "nomads: not read: {}", rows.join("; ")).unwrap();
             }
             if let Some(name) = empty {
                 return Err(format!(
@@ -668,8 +676,8 @@ fn collect_part(
     }
 }
 
-/// Reads the files of one kind into the draft. nomads rows that were not read are saved
-/// with it, also when the collect fails, so `answers` cannot say ready without them.
+/// Reads the files of one kind into the draft. What a nomads collect could not read, or
+/// dropped, is saved with it, so `answers` cannot say ready without it.
 fn collect_into(
     file: &Path,
     kind: &str,
@@ -678,20 +686,76 @@ fn collect_into(
     out: &mut String,
 ) -> Result<(), String> {
     let cur = read_answers(file)?;
-    let mut unread = vec![];
-    let read = collect_part(kind, files, &cur, today, &mut unread, out);
+    let (mut unread, mut noted) = (vec![], vec![]);
+    let read = collect_part(kind, files, &cur, today, &mut unread, &mut noted, out);
     let done = read.and_then(|(part, valid)| apply(file, kind, &part, valid, today, out));
     if kind == "nomads" && (done.is_ok() || !unread.is_empty()) {
-        let mut next = read_answers(file)?;
-        let before = next.remove("_unread");
-        if !unread.is_empty() {
-            next.insert("_unread".into(), serde_json::json!(unread));
-        }
-        if before.as_ref() != next.get("_unread") {
-            write_answers(file, &next)?;
-        }
+        note_nomads(file, &cur, unread, noted, out)?;
     }
     done
+}
+
+/// Saves `_unread` and `_dropped` (both block) and `_noted` (warns). Trips the owner `put`
+/// are never replaced, so with them no row can change a trip: it warns only.
+fn note_nomads(
+    file: &Path,
+    before: &Answers,
+    mut unread: Vec<String>,
+    mut noted: Vec<String>,
+    out: &mut String,
+) -> Result<(), String> {
+    use serde_json::json;
+    let mut next = read_answers(file)?;
+    let from_nomads =
+        |a: &Answers| a.get("_sources").and_then(|s| s.get("trips")) == Some(&json!("nomads"));
+    let list = |a: &Answers, k: &str| {
+        a.get(k)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let owned = next.contains_key("trips") && !from_nomads(&next);
+    let mut dropped = vec![];
+    if owned {
+        noted.append(&mut unread);
+    } else {
+        // A saved trip is kept only when one new trip covers all its days.
+        let new = list(&next, "trips");
+        let day = |t: &Value, k: &str| t.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        let mut old = list(before, "_dropped");
+        if from_nomads(before) {
+            old.extend(list(before, "trips"));
+        }
+        for t in old {
+            let (left, back) = (day(&t, "left"), day(&t, "returned"));
+            let covered = new
+                .iter()
+                .any(|n| day(n, "left") <= left && day(n, "returned") >= back);
+            let gone = json!({"left": left, "returned": back, "country": day(&t, "country")});
+            if !covered && !dropped.contains(&gone) {
+                writeln!(out, "nomads: dropped the saved trip {left} to {back}").unwrap();
+                dropped.push(gone);
+            }
+        }
+    }
+    let mut changed = false;
+    for (key, value) in [
+        ("_unread", json!(unread)),
+        ("_noted", json!(noted)),
+        ("_dropped", Value::Array(dropped)),
+    ] {
+        let old = next.remove(key);
+        if value.as_array().is_some_and(|v| !v.is_empty()) {
+            changed |= old.as_ref() != Some(&value);
+            next.insert(key.into(), value);
+        } else {
+            changed |= old.is_some();
+        }
+    }
+    if changed {
+        write_answers(file, &next)?;
+    }
+    Ok(())
 }
 
 fn apply(

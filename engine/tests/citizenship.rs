@@ -321,7 +321,7 @@ fn parsers_read_csv_months_mrz_and_pr_card() {
 
 #[test]
 fn stays_join_into_trips_and_cra_reads_years() {
-    let stays = C::parse_nomads(NOMADS).unwrap().0;
+    let stays = C::parse_nomads(NOMADS).unwrap().stays;
     let trips = C::trips_from_stays(&stays);
     assert_eq!(trips.len(), 2);
     assert_eq!(trips[1]["country"], json!("Mexico, United States"));
@@ -718,7 +718,7 @@ fn passport_reads_an_issue_date_written_with_dots() {
 #[test]
 fn nomads_reads_the_site_export_headers_and_refuses_an_empty_result() {
     let export = "\"Arrival date\",\"Departure date\",\"Duration in nights\",\"City\",\"Country\"\n\"2024-02-10\",\"2024-02-20\",\"10\",\"Cancun\",\"Mexico\"\n";
-    let stays = C::parse_nomads(export).unwrap().0;
+    let stays = C::parse_nomads(export).unwrap().stays;
     assert_eq!(stays.len(), 1);
     assert_eq!(
         (stays[0].from.as_str(), stays[0].country.as_str()),
@@ -744,7 +744,7 @@ fn nomads_reads_the_site_export_headers_and_refuses_an_empty_result() {
 
 #[test]
 fn nomads_joins_a_short_gap_between_stays_abroad() {
-    let trips = |csv: &str| C::trips_from_stays(&C::parse_nomads(csv).unwrap().0);
+    let trips = |csv: &str| C::trips_from_stays(&C::parse_nomads(csv).unwrap().stays);
     let head = "start,end,city,country\n";
     // A long flight with a stop: no stay in Canada in the 2-day gap.
     let flight =
@@ -1152,9 +1152,16 @@ fn random_rows_never_vanish_and_canada_days_stay_counted() {
             let country = ["Canada", "Mexico", "Japan"][rnd(3) as usize];
             let good = (day(from), day(at), country.to_string());
             let (a, b, c) = if dirty && rnd(5) == 0 {
-                bad.push(row);
                 let (a, b, c) = good;
-                match rnd(5) {
+                let kind = rnd(5);
+                // A stay in Canada with a full start day warns; everything else blocks.
+                let soft = c == "Canada" && matches!(kind, 0 | 1 | 4);
+                bad.push((row, if soft { "WARN trips" } else { "FAIL trips" }));
+                if soft {
+                    let start = day(from + u64::from(kind == 4));
+                    canada.push((start.clone(), start));
+                }
+                match kind {
                     0 => (a, String::new(), c),
                     1 => (a, "present".into(), c),
                     2 => (String::new(), b, c),
@@ -1170,14 +1177,14 @@ fn random_rows_never_vanish_and_canada_days_stay_counted() {
             csv.push_str(&format!("{a},{b},City,{c}\n"));
         }
         let (u, out) = collect_nomads(&format!("random{round}"), &csv);
-        for row in &bad {
+        for (row, level) in &bad {
             let named = out.lines().any(|l| {
-                l.starts_with("FAIL trips")
+                l.starts_with(level)
                     && (l.contains(&format!("row {row} ")) || l.contains(&format!("row {row};")))
             });
             assert!(named, "round {round}: row {row} vanished\n{csv}\n{out}");
         }
-        if !bad.is_empty() {
+        if bad.iter().any(|(_, level)| *level == "FAIL trips") {
             continue;
         }
         let a = D::read_answers(&D::answers_file(&u)).unwrap();
@@ -1197,4 +1204,90 @@ fn random_rows_never_vanish_and_canada_days_stay_counted() {
             }
         }
     }
+}
+
+// ---- second review of the nomads reader ----
+
+fn recollect(u: &Path, tag: &str, csv: &str) -> String {
+    let f = env().join(format!("{tag}-nomads.csv"));
+    std::fs::write(&f, csv).unwrap();
+    let _ = run(u, &["collect", "nomads", f.to_str().unwrap()]);
+    run(u, &["answers", D::answers_file(u).to_str().unwrap()])
+        .unwrap()
+        .0
+}
+
+fn lines<'a>(out: &'a str, start: &str) -> Vec<&'a str> {
+    out.lines().filter(|l| l.starts_with(start)).collect()
+}
+
+const FOUR: &str = "start,end,city,country\n2022-01-01,2022-06-20,Paris,France\n2022-06-20,2022-12-10,Madrid,Spain\n2022-12-10,2023-05-30,Porto,Portugal\n2023-05-30,2023-08-30,Rome,Italy\n";
+
+#[test]
+fn a_collect_that_drops_saved_trips_names_them_and_blocks() {
+    let open = format!("{FOUR}2026-05-15,,Cancun,Mexico\n");
+    let (u, out) = collect_nomads("dropped", &open);
+    let fail = lines(&out, "FAIL trips").join("\n");
+    assert!(
+        fail.contains("whole file") && fail.contains("sign day"),
+        "{out}"
+    );
+    let only = "start,end,city,country\n2026-05-15,2026-06-15,Cancun,Mexico\n";
+    // Twice: the second run must not forget what the first one dropped.
+    for _ in 0..2 {
+        let out = recollect(&u, "dropped", only);
+        let fail = lines(&out, "FAIL trips").join("\n");
+        assert!(fail.contains("2022-01-01 to 2023-08-30"), "{out}");
+    }
+    let whole = format!("{FOUR}2026-05-15,2026-06-15,Cancun,Mexico\n");
+    let out = recollect(&u, "dropped", &whole);
+    assert!(lines(&out, "FAIL trips").is_empty(), "{out}");
+    // A put confirms too.
+    recollect(&u, "dropped", only);
+    let toml = env().join("dropped-put.toml");
+    std::fs::write(&toml, "trips = []\n").unwrap();
+    run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+    let out = recollect(&u, "dropped", only);
+    assert!(lines(&out, "FAIL trips").is_empty(), "{out}");
+}
+
+#[test]
+fn harmless_unread_rows_warn_and_do_not_block() {
+    let head = "start,end,city,country\n2025-02-01,2025-02-10,Cancun,Mexico\n";
+    // A stay in Canada that is still open: its start day still splits the trips around it.
+    for (tag, end) in [("home", ""), ("home-now", "present")] {
+        let csv =
+            format!("{head}2025-02-11,{end},Toronto,Canada\n2025-02-12,2025-02-20,Tokyo,Japan\n");
+        let (u, out) = collect_nomads(tag, &csv);
+        assert!(lines(&out, "FAIL trips").is_empty(), "{out}");
+        assert!(
+            lines(&out, "WARN trips").join("\n").contains("row 3"),
+            "{out}"
+        );
+        let a = D::read_answers(&D::answers_file(&u)).unwrap();
+        assert_eq!(a["trips"].as_array().unwrap().len(), 2, "{tag}");
+    }
+    // Without a full start day it is unclear, so it blocks.
+    let (_, out) = collect_nomads("home-nostart", &format!("{head},,Toronto,Canada\n"));
+    assert!(!lines(&out, "FAIL trips").is_empty(), "{out}");
+    // The owner's trips are kept whatever the row says.
+    let open = format!("{head}2025-06-01,,Tokyo,Japan\n");
+    let (u, _) = collect_nomads("owned", &open);
+    let toml = env().join("owned-put.toml");
+    std::fs::write(&toml, "trips = []\n").unwrap();
+    run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+    let out = recollect(&u, "owned", &open);
+    assert!(lines(&out, "FAIL trips").is_empty(), "{out}");
+    assert!(
+        lines(&out, "WARN trips").join("\n").contains("row 3"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_stray_quote_that_swallows_rows_blocks() {
+    let csv = "start,end,city,country\n2025-02-01,2025-02-10,\"Cancun,Mexico\n2025-03-01,2025-09-20,\"Rome,Italy\n";
+    let (_, out) = collect_nomads("quote", csv);
+    let fail = lines(&out, "FAIL trips").join("\n");
+    assert!(fail.contains("quotes are broken"), "{out}");
 }
