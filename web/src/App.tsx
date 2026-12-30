@@ -9,6 +9,7 @@ import { Today } from "./exam/Today";
 import { Paperwork } from "./paperwork/Paperwork";
 import { guideOf, type Route, titleOf, useRoute, VIEWS, type View, viewOf } from "./route";
 import { read, useProgress, write } from "./store";
+import { tapTime } from "./tap";
 import { Button, Go, Out } from "./ui/kit";
 import { YourData } from "./ui/YourData";
 
@@ -83,7 +84,7 @@ export function App({ now = realNow }: { now?: () => number }) {
   /** When that tap happened. A busy page can handle the next one much later. */
   const tappedAt = useRef(0);
   const tap = (e: MouseEvent) => {
-    tappedAt.current = e.timeStamp;
+    tappedAt.current = tapTime(e);
     tapped.current = (e.target as Element).closest("button");
   };
   const asked = useRef(0);
@@ -244,7 +245,7 @@ export function App({ now = realNow }: { now?: () => number }) {
                   kind="main"
                   onClick={(e) => {
                     // Not within a double tap on the topic, as below.
-                    if (e.timeStamp - asked.current <= 500) return;
+                    if (tapTime(e) - asked.current <= 500) return;
                     setSwap(null);
                     tapped.current?.focus({ preventScroll: true });
                     tapped.current?.scrollIntoView?.({ block: "nearest" });
@@ -253,7 +254,7 @@ export function App({ now = realNow }: { now?: () => number }) {
                   Keep it open
                 </Button>
                 {/* Not within a double tap on the topic: the page has just moved under the finger. */}
-                <Button kind="quiet" onClick={(e) => e.timeStamp - asked.current > 500 && begin(swap.make())}>
+                <Button kind="quiet" onClick={(e) => tapTime(e) - asked.current > 500 && begin(swap.make())}>
                   Start the new round
                 </Button>
               </div>
