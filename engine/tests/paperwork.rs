@@ -955,6 +955,74 @@ fn presence_exit_code_says_met_or_not() {
     assert!(r.said.contains("enough days"));
 }
 
+/// Two trips share a day, and only that day makes the days enough (review of #59).
+#[test]
+fn enough_days_only_with_a_shared_day_is_not_certain() {
+    let u = home();
+    let set = |pr: &str, trips: &[(&str, &str)]| {
+        store::update(&u, P, |ps, _| {
+            store::set_field(ps, "pr_date", pr)?;
+            ps.trips.clear();
+            for (left, back) in trips {
+                store::add_trip(ps, left, back, "")?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    };
+    let touching = [("2028-03-01", "2028-03-10"), ("2028-03-10", "2028-03-20")];
+    // On the test's today: 1,095 days by the official count, 1,094 without the shared day.
+    set("2027-02-15", &touching);
+    let json = |said: &str| serde_json::from_str::<serde_json::Value>(said).unwrap();
+    let unsure = |v: &serde_json::Value| {
+        assert_eq!(v["met"], false, "{v}");
+        assert_eq!(v["needs_shared_day"], true, "{v}");
+    };
+
+    let text = agent(&u, &["presence", P]);
+    assert_eq!(text.code, 1, "{}", text.said);
+    assert!(text.said.contains("not certain"), "{}", text.said);
+    assert!(text.said.contains("two trips share a day"), "{}", text.said);
+    assert!(text.said.contains("untrip"), "{}", text.said);
+    assert!(!text.said.contains("enough days ("), "{}", text.said);
+    // No date and no count, only what the law asks for (T4).
+    let digits = text.said.replace("1095", "");
+    assert!(
+        !digits.contains(|c: char| c.is_ascii_digit()),
+        "{}",
+        text.said
+    );
+    unsure(&json(&agent(&u, &["presence", P, "--json"]).said));
+    unsure(&json(&agent(&u, &["show", P, "--json"]).said)["presence"]);
+    unsure(&json(
+        &owner(&u, &["presence", P, "--reveal", "--json"], &[]).said,
+    ));
+    unsure(&json(&owner(&u, &["show", P, "--reveal", "--json"], &[]).said)["presence"]);
+    let shown = owner(&u, &["presence", P, "--reveal"], &[]).said;
+    assert!(shown.contains("needed · not certain"), "{shown}");
+    let line = "two trips share a day: 1 of the days counted are shared days";
+    assert!(shown.contains(line), "{shown}");
+    let day_count = item(&ps_of(&u).unwrap(), "presence");
+    assert_eq!(day_count.status, "todo");
+    let why = day_count.why.unwrap();
+    assert!(why.contains("two trips share a day"), "{why}");
+
+    // One more day since PR: enough without the shared day.
+    set("2027-02-14", &touching);
+    let r = agent(&u, &["presence", P]);
+    assert_eq!(r.code, 0, "{}", r.said);
+    assert!(r.said.contains("enough days (1095 needed)"), "{}", r.said);
+    let v = json(&agent(&u, &["presence", P, "--json"]).said);
+    assert_eq!(
+        (&v["met"], &v["needs_shared_day"]),
+        (&true.into(), &false.into())
+    );
+    // One trip for the whole absence: simply not enough yet.
+    set("2027-02-15", &[("2028-03-01", "2028-03-20")]);
+    let r = agent(&u, &["presence", P]);
+    assert!(r.said.contains("not enough days yet"), "{}", r.said);
+}
+
 #[test]
 fn steps_and_sources_need_no_state() {
     let u = home();

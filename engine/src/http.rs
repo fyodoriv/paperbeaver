@@ -21,12 +21,22 @@ fn quoted(text: &str) -> String {
     format!("\"{}\"", clean.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+/// The `curl` the live page check starts: on a Mac, the system's own, never one picked by
+/// PATH. Only a test folder may put a fake first.
+pub fn curl_program() -> &'static str {
+    if cfg!(target_os = "macos") && !crate::paperwork::vault::test_home() {
+        "/usr/bin/curl"
+    } else {
+        "curl"
+    }
+}
+
 pub fn get(url: &str, headers: &[(String, String)], timeout: u32) -> Result<Response, String> {
     let mut cfg = format!("url = {}\n", quoted(url));
     for (k, v) in headers {
         cfg.push_str(&format!("header = {}\n", quoted(&format!("{k}: {v}"))));
     }
-    let out = Command::new("curl")
+    let out = Command::new(curl_program())
         .args(["-sSL", "--proto", "=https", "--proto-redir", "=https"])
         .args(["--max-filesize", "50M", "--max-time", &timeout.to_string()])
         .args(["-K", "-", "--write-out", "%{stderr}\n%{http_code}\n"])

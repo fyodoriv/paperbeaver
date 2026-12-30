@@ -74,15 +74,52 @@ pub fn open(key: &[u8; 32], blob: &[u8], purpose: &str) -> Result<Vec<u8>, Strin
 /// home needs no Touch ID.
 const TEMP_ROOTS: [&str; 3] = ["/private/var/folders", "/private/tmp", "/tmp"];
 
-/// True when the private root is in a system temp folder (a test home), and so is
-/// what its `paperwork` folder points to.
+/// True when the private root is in a system temp folder (a test home), and so is all
+/// that its `paperwork` folders, and each user's, hold or point to.
 pub fn test_home() -> bool {
     let root = crate::paths::private_root();
-    let temp = |p: &Path| {
-        let real = crate::paths::resolve_path(p);
-        TEMP_ROOTS.iter().any(|t| real.starts_with(t))
-    };
-    temp(&root) && temp(&root.join("paperwork"))
+    if !in_temp(&root) || !in_temp(&root.join("users")) {
+        return false;
+    }
+    let mut at = paperwork_folders();
+    while let Some(p) = at.pop() {
+        if !in_temp(&p) {
+            return false;
+        }
+        // A link is judged by its target above, and not walked.
+        if std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir()) {
+            at.extend(
+                std::fs::read_dir(&p)
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .map(|e| e.path()),
+            );
+        }
+    }
+    true
+}
+
+/// True when `p`, its links followed (to targets that do not exist, too), is in a system
+/// temp folder.
+fn in_temp(p: &Path) -> bool {
+    let mut p = p.to_path_buf();
+    // A bounded walk: a loop of links is no test home.
+    for _ in 0..16 {
+        let link = p
+            .ancestors()
+            .find_map(|a| std::fs::read_link(a).ok().map(|to| (a.to_path_buf(), to)));
+        let real = crate::paths::resolve_path(&p);
+        match link {
+            // `resolve_path` cannot follow a link to nothing, so follow it by hand.
+            Some((at, to)) if !p.exists() => {
+                let rest = p.strip_prefix(&at).unwrap_or(Path::new("")).to_path_buf();
+                p = at.parent().unwrap_or(Path::new("/")).join(to).join(rest);
+            }
+            _ => return TEMP_ROOTS.iter().any(|t| real.starts_with(t)),
+        }
+    }
+    false
 }
 
 /// Every `paperwork` folder in the data folder: the owner's and each `--user`'s.

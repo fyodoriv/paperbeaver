@@ -148,8 +148,8 @@ since the PR date, because each wrong day moves the count by 1.
   The same file collected after that `put` does not block again.
 - **A `put` of part of the list warns.** `put` and `answers` name the days of each shown stay
   that no trip covers, and each row not read that the `put` answered and no trip covers. A
-  border day at each end may differ, but a day between two stays that touch is checked too.
-  Read them to the owner. If one is real, `put` the whole list. A day still ahead is named once
+  border day at each end may differ. A day where two shown stays meet is checked too.
+  `restore` prints these warnings for the older trips. Read them to the owner. If one is real, `put` the whole list. A day still ahead is named once
   it has passed. A stay that ended before the 5-year window is not named. A row's warning goes
   when a trip covers the days it gave, in its country.
 - **Some warnings can stay, and are safe when the days are not real.** The tool does not guess
@@ -161,8 +161,16 @@ since the PR date, because each wrong day moves the count by 1.
   - a row with no day, or one an older version answered;
   - a row not read from before the 5-year window, or a one-day trip whose row had no start day
     or no end day.
-- **A `put` that changes a stay's country warns.** Police certificates follow the trips. Ask
-  the owner which country is right. If the file was wrong, the warning can stay.
+- **A trip in another country than the files showed warns.** A `put` can change a stay's
+  country, and so can a later file. `answers` and `police` name it. Police certificates follow
+  the trips. Ask the owner which country is right, then `put` it. If a file was wrong, the
+  warning can stay.
+- **A day that two saved trips share warns.** It counts as a day in Canada only if the owner
+  came home that day and left again. Ask the owner. If they did not, `put` one trip for the
+  whole absence. A true homecoming keeps this warning; it does not block. A trip that ends the
+  day it starts shares no day. A sign day that the tool works out counts these days as days
+  abroad. A sign day you `put` stays, and the warning says how many of its days are shared days.
+  If it needs them, the warning calls the day too early and names the first safe day.
 - **A draft from an older version is not ready.** `answers` fails on nomads trips it read. Collect
   the whole file again, or check every trip and `put`. Every saved answer stays.
   A collect of only part of the list also ends this block, so always give the whole file.
@@ -178,7 +186,9 @@ since the PR date, because each wrong day moves the count by 1.
   the collector joins stays up to 2 days apart into one trip (this can only lower the count).
   If the owner did come back to Canada then, split the trip with `put`.
 - **`answers` warns that trips come from the nomads list only** until `put` sets `trips`.
-  Put the checked rows (the whole list), never only to silence the warning.
+  Put the checked rows (the whole list), never only to silence the warning. **One trip is one
+  whole absence,** from leaving Canada to coming back. Tracker rows that touch become one
+  trip.
 - **Rate each leave day and return day** high, medium or low, and give the reason. High
   needs 2 sources that do not come from each other, one a record of that day. A return day
   also needs a record on the Canadian side. The owner's calendar is a plan, never enough alone.

@@ -18,8 +18,8 @@
 //! Errors (usage included) come back as `Err`, exit 2.
 
 use super::answers::{
-    Answers, OLDER_ROW, READER, answered_warnings, judge_answers, judge_screen, police_countries,
-    questions, uncovered_text,
+    Answers, OLDER_ROW, READER, answered_warnings, country_name, country_warning, judge_answers,
+    judge_screen, police_countries, questions, shared_day_warning, uncovered_text,
 };
 use super::collect::{self as c, Partial};
 use super::draft::{
@@ -349,12 +349,15 @@ pub fn run_as(
             // put deletes its input, so the draft or anything in its folder is refused first.
             let real = std::fs::canonicalize(&p).unwrap_or(p.clone());
             let home = std::fs::canonicalize(&dir).unwrap_or(dir.clone());
-            let in_dir = real.starts_with(&home);
+            let in_dir = inside(&real, &home);
             if sealed(&p) || in_dir {
                 return Err(format!(
                     "put: {}; give a scratch TOML file outside it",
                     if in_dir { "refused a file in the citizenship folder" } else { "refused a sealed .sqv file" }
                 ));
+            }
+            if sealed(&real) {
+                return Err(format!("put: {arg} is a link to a .sqv file, which is already sealed; nothing to put"));
             }
             // A folder with mode 600 cannot be opened, so it is refused before that.
             if p.exists() && !p.is_file() {
@@ -391,6 +394,7 @@ pub fn run_as(
                 if keys.iter().any(|k| k == "trips") {
                     settle_nomads(&before, &mut next, today);
                     next.insert("_put_day".into(), today.into());
+                    rederive_sign_day(&mut next, today)?;
                 }
                 let v = keep_version(&file, 100)?;
                 write_answers(&file, &next)?;
@@ -399,10 +403,14 @@ pub fn run_as(
                     if keys.is_empty() { "nothing".into() } else { keys.join(", ") },
                     if v.is_some() { " (old draft kept)" } else { "" }
                 );
-                if keys.iter().any(|k| k == "trips") {
-                    for w in answered_warnings(&next, today) {
-                        write!(said, "\nwarning: {w}").unwrap();
-                    }
+                let put = |key: &str| keys.iter().any(|k| k == key);
+                let stays = if put("trips") { answered_warnings(&next, today) } else { Vec::new() };
+                // A new sign day can need the shared days too.
+                let shared = (put("trips") || put("sign_date"))
+                    .then(|| shared_day_warning(&next, today))
+                    .flatten();
+                for w in stays.into_iter().chain(shared) {
+                    write!(said, "\nwarning: {w}").unwrap();
                 }
                 Ok(said)
             })();
@@ -410,13 +418,16 @@ pub fn run_as(
                 Ok(s) => {
                     // Through a link: the real file holds the ID numbers, so it goes first.
                     let mut gone = std::fs::remove_file(&real);
-                    if real != p && p.is_symlink() {
-                        gone = gone.and(std::fs::remove_file(&p));
+                    // While the real file stays, the link stays too: it is how to find it.
+                    let through = real != p && p.is_symlink();
+                    let stays = if through && gone.is_err() { real.display().to_string() } else { arg.to_string() };
+                    if through && gone.is_ok() {
+                        gone = std::fs::remove_file(&p);
                     }
                     Ok(match gone {
                         Ok(()) => (s, 0),
                         Err(e) => (
-                            format!("{s}\nThe answers are sealed, but {arg} could not be deleted ({e}). It holds them in plain text. Delete it yourself."),
+                            format!("{s}\nThe answers are sealed, but {stays} could not be deleted ({e}). It holds them in plain text. Delete it yourself."),
                             1,
                         ),
                     })
@@ -512,6 +523,9 @@ pub fn run_as(
                     writeln!(out, "{c}: needed (last stay ends {l}); issue after that day or within 6 months of signing").unwrap();
                 }
             }
+            if let Some(w) = country_warning(&ans, today) {
+                out = format!("{}\n{w}", out.trim_end());
+            }
             if judge_answers(&ans, today).iter().any(|f| f.id == "trips" && f.level == "FAIL") {
                 out = format!("{}\nnot final: `answers` does not accept the trips yet", out.trim_end());
             }
@@ -555,6 +569,12 @@ pub fn run_as(
                 if f.id == "trips" && f.level == "FAIL" {
                     write!(out, "\ntrips: {}", f.msg).unwrap();
                 }
+            }
+            for w in answered_warnings(&old, today)
+                .into_iter()
+                .chain(shared_day_warning(&old, today))
+            {
+                write!(out, "\ntrips: {w}").unwrap();
             }
             Ok((out, 0))
         }
@@ -843,6 +863,19 @@ fn collect_part(
     }
 }
 
+/// A sign day the tool worked out may depend on a day that two new trips share: work it
+/// out again. A day the owner wrote is kept by `merge`.
+fn rederive_sign_day(next: &mut Answers, today: &str) -> Result<(), String> {
+    if shared_day_warning(next, today).is_none() {
+        return Ok(());
+    }
+    let key = vault::ensure_key()?;
+    let mut derived = c::derive(next, &[], today, &key);
+    derived.retain(|k, _| matches!(k.as_str(), "sign_date" | "police_certificates"));
+    *next = merge(next, &derived, "derived", Some(today), &key).0;
+    Ok(())
+}
+
 /// Reads the files of one kind into the draft. What the nomads files showed is saved with
 /// it, in the same write, so `answers` cannot say ready without it.
 fn collect_into(
@@ -905,6 +938,36 @@ fn text<'a>(v: &'a Value, k: &str) -> &'a str {
 
 fn same_days(a: &Value, b: &Value) -> bool {
     text(a, "from") == text(b, "from") && text(a, "to") == text(b, "to")
+}
+
+/// The answered stays, with the country the last file named. Days stay the key: where a
+/// newer record names a country these days did not have, its countries replace the old.
+fn latest_country(settled: Vec<Value>, newer: &[Value]) -> Vec<Value> {
+    let named = |v: &Value| country_name(text(v, "country"));
+    let mut out: Vec<Value> = vec![];
+    for old in &settled {
+        let now: Vec<&Value> = newer
+            .iter()
+            .filter(|n| same_days(n, old) && !text(n, "country").is_empty())
+            .collect();
+        let changed = now.iter().any(|n| {
+            !settled
+                .iter()
+                .any(|s| same_days(s, n) && named(s) == named(n))
+        });
+        if !changed {
+            out.push(old.clone());
+            continue;
+        }
+        for n in now {
+            let mut v = old.clone();
+            v["country"] = n["country"].clone();
+            if !out.contains(&v) {
+                out.push(v);
+            }
+        }
+    }
+    out
 }
 
 /// The id of a row a `put` answered. Older drafts kept the id alone.
@@ -1030,6 +1093,12 @@ fn note_nomads(before: &Answers, next: &mut Answers, now: &Shown, today: &str, o
     }
     set_entries(next, "_settled_rows", answered);
 
+    let read: Vec<Value> = now
+        .stays
+        .iter()
+        .map(|s| json!({"from": s.from, "to": s.to, "country": s.country}))
+        .collect();
+    set_entries(next, "_settled", latest_country(settled, &read));
     set_entries(next, "_shown", shown);
     set_entries(next, "_unread", unread.iter().map(|u| json!(u)).collect());
     set_entries(
@@ -1065,6 +1134,20 @@ fn settle_nomads(before: &Answers, next: &mut Answers, today: &str) {
     next.insert("_reader".into(), READER.into());
 }
 
+/// True when `file` sits in `folder`. Folders are compared by identity: macOS shows one
+/// folder under two paths (`/System/Volumes/Data/...`).
+fn inside(file: &Path, folder: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let id = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino()));
+        if let Ok(want) = id(folder) {
+            return file.ancestors().any(|a| id(a).is_ok_and(|x| x == want));
+        }
+    }
+    file.starts_with(folder)
+}
+
 /// Moves a damaged draft to a new name beside it.
 fn set_aside(file: &Path) -> Result<PathBuf, String> {
     let to = (1..)
@@ -1088,8 +1171,12 @@ fn union(mut a: Vec<Value>, b: Vec<Value>) -> Vec<Value> {
 /// `restore` takes the answers from the older draft and keeps both records. Only the older
 /// draft's own `put`s still answer: what only the current draft knows is open again.
 fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
-    let settled = entries(restored, "_settled");
     let mut shown = shown_stays(current, today);
+    // The older draft keeps its answers, under the countries the files showed last.
+    let mut newer = entries(current, "_settled");
+    newer.extend(shown.iter().cloned());
+    let settled = latest_country(entries(restored, "_settled"), &newer);
+    set_entries(restored, "_settled", settled.clone());
     // A reopened stay counts as read today: an old day would make a finished stay a plan
     // again, which a later shorter row may remove.
     for mut s in entries(current, "_settled") {
@@ -1097,7 +1184,8 @@ fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
         shown.push(s);
     }
     shown.retain(|s| !settled.iter().any(|v| same_days(v, s)));
-    let mut shown = union(shown_stays(restored, today), shown);
+    let older = latest_country(shown_stays(restored, today), &newer);
+    let mut shown = union(older, shown);
     shown.sort_by(|a, b| text(a, "from").cmp(text(b, "from")));
 
     let rows = entries(restored, "_settled_rows");
