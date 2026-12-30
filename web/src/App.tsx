@@ -82,8 +82,13 @@ export function App({ now = realNow }: { now?: () => number }) {
   const tap = (e: MouseEvent) => {
     tapped.current = (e.target as Element).closest("button");
   };
+  const asked = useRef(0);
   useEffect(() => {
-    if (swap) keep.current?.focus();
+    if (!swap) return;
+    asked.current = performance.now();
+    keep.current?.focus({ preventScroll: true });
+    // Safari does not scroll to a button that gets the focus.
+    keep.current?.scrollIntoView?.({ block: "center" });
   }, [swap]);
   // Another page, or the open round changed: the question is over.
   // biome-ignore lint/correctness/useExhaustiveDependencies: these changes are what end it
@@ -223,12 +228,14 @@ export function App({ now = realNow }: { now?: () => number }) {
                 kind="main"
                 onClick={() => {
                   setSwap(null);
-                  tapped.current?.focus();
+                  tapped.current?.focus({ preventScroll: true });
+                  tapped.current?.scrollIntoView?.({ block: "nearest" });
                 }}
               >
                 Keep it open
               </Button>
-              <Button kind="quiet" onClick={() => begin(swap.make())}>
+              {/* Not within a double tap on the topic: the page has just moved under the finger. */}
+              <Button kind="quiet" onClick={() => performance.now() - asked.current > 500 && begin(swap.make())}>
                 Start the new round
               </Button>
             </div>

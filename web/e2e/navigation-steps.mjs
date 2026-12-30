@@ -34,6 +34,8 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
   const hash = () => new URL(p.url()).hash.slice(1);
   const h1 = () => p.locator("h1").first().innerText();
   const settle = () => p.waitForTimeout(200);
+  /** Longer than a double tap. */
+  const beat = () => p.waitForTimeout(600);
   const back = async () => {
     await (pressBack ? pressBack() : p.evaluate(() => history.back()));
     await settle();
@@ -228,9 +230,11 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       check(Boolean(await question()), "a double tap in the Finish box drops the test");
       if (!(await question())) return;
       check((await p.getByText("Stop this test?").count()) === 1, "no second question before the test is dropped");
+      await beat();
       await tap("Keep going");
       await tap("Finish");
       await stop.click();
+      await beat();
       await stop.click();
       await settle();
       await at("today", VIEWS.Today[1], "stop after the second question");
@@ -275,6 +279,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await settle();
       check((await control("Start the new round").count()) === 0, "the question follows to another view");
       await tap("Canada’s history");
+      await beat();
       await tap("Start the new round");
       await settle();
       await at("test", /Canada’s history/, "Start the new round");

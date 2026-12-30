@@ -100,6 +100,9 @@ export function Session({
   const heading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
+  // The second question moves the buttons: the rest of a double tap must not press one.
+  const asked = useRef(Number.NEGATIVE_INFINITY);
+  const settled = () => performance.now() - asked.current > 500;
 
   useEffect(() => {
     if (!mock) return;
@@ -223,7 +226,7 @@ export function Session({
               : "Stop this test? Its answers are not saved."}
           </p>
           <div className="row">
-            <Button ref={stay} onClick={() => setAsking(null)}>
+            <Button ref={stay} onClick={() => settled() && setAsking(null)}>
               Keep going
             </Button>
             {asking === "finish" ? (
@@ -232,7 +235,14 @@ export function Session({
               </Button>
             ) : null}
             {/* From the Finish question, one more question before the test is dropped. */}
-            <Button kind="quiet" onClick={asking === "finish" ? () => setAsking("stop") : stop}>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                if (asking === "stop") return settled() && stop();
+                asked.current = performance.now();
+                setAsking("stop");
+              }}
+            >
               Stop without a score
             </Button>
           </div>
