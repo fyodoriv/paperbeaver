@@ -81,7 +81,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | happy: quotes, processes, web copy and action list agree | `tests/e2e/us-04-facts.sh` |
 | error: a made-up quote, a wrong or old office holder, a wrong party, a list-only office with no second page, or a chapter with no question is reported | `tests/e2e/us-04-bad-quote.sh` |
 | error: with no network nothing passes, and a process with no source fails | `tests/e2e/us-04-fail-closed.sh` |
-| error: an old question on a refused page is a warning; a new or changed one, more than 20, no network, a dead page or a missing quote fails | `tests/e2e/us-04-unreachable.sh` |
+| error: an old question on a refused page is a warning; a new or changed one, more than 20, no network, a dead page or a missing quote fails; one odd answer is asked again and passes | `tests/e2e/us-04-unreachable.sh` |
 | error: the audio check waits and tries again; a refusal stops a pull request only for a new or changed chapter; a missing file always fails | `tests/e2e/us-04-audio.sh` |
 | error: the weekly run runs every step and story file and then fails | `tests/e2e/us-04-weekly.sh` |
 | error: only a push run of this repository's `main` can be the base of the checks | `tests/e2e/us-04-green-main.sh` |

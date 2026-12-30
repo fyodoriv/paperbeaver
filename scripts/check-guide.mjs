@@ -7,6 +7,7 @@
 //   node scripts/check-guide.mjs history    one topic
 //   node scripts/check-guide.mjs --refresh  fetch every page again first
 // Exit 0: no problem found. Exit 1: problems, listed (a missing page, HTTP 404 or 410, is one).
+// A page that answers without a fact is asked 2 more times (60 seconds a run at most, in all).
 // A page that refuses (403, 429, 5xx) or does not answer is tried 3 times, then listed as NOT CHECKED,
 // and its site is not asked again in this run. That is a warning. It fails with exit 3 when a question
 // there is new or changed against the base, when more than 20 questions were not checked, when no
@@ -88,19 +89,51 @@ function read(html) {
 }
 const saved = (file) => norm(fs.readFileSync(file, "utf8"));
 
+/** Waits until the pipes took all the text: on macOS process.exit() drops what a full one still holds. */
+const flushed = () =>
+  Promise.all([process.stdout, process.stderr].map((s) => new Promise((r) => s.once("error", r).write("", r))));
+/** How long the time-limit stop waits for a reader, before it ends the run anyway. */
+const FLUSH_MS = 2000;
+/** What was read, so that a person can tell an odd page from a changed fact. */
+function seen(response, html) {
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  return `last answer: ${Buffer.byteLength(html)} bytes, title "${title}", from ${response.url}`;
+}
+
 /**
  * The saved copy, else a new one. A saved copy that lacks some of the `words` is asked again: a
  * login page saved on a bad network must not fail later runs. When that site refuses or is silent,
- * the saved copy stays, and so does its problem.
- * `null` when the page was not read: `lost` then says why.
+ * the saved copy stays, and so does its problem. A new answer that lacks a word is asked again.
+ * `null` when the page was not read: `lost` then says why. `notes[url]`: what was read of a page that
+ * lacks a word.
  */
-async function page(url, file, again, headers, lost, words) {
-  const stale = !again && words.some((w) => !saved(file).includes(norm(w)));
+async function page(url, file, again, headers, lost, words, notes) {
+  const lacks = (text) => words.some((w) => !text.includes(norm(w)));
+  const stale = !again && lacks(saved(file));
   if (again || stale) {
-    const answer = await download(url, { headers }, (r) => r.text());
-    const got = answer.value === undefined ? answer : read(answer.value);
+    let worded; // what was read in the last answer that had words
+    const answer = await download(
+      url,
+      { headers },
+      async (r) => {
+        const html = await r.text();
+        const got = { ...read(html), seen: seen(r, html) };
+        if (got.text !== undefined) worded = got.seen;
+        return got;
+      },
+      (got) => got.text === undefined || lacks(norm(got.text)),
+    );
+    const got = answer.value ?? answer;
+    if (answer.value && (got.text === undefined || lacks(norm(got.text)))) {
+      const tries = `${answer.tries} ${answer.tries === 1 ? "try" : "tries"}`;
+      notes[url] = `${tries}; ${got.seen}${answer.later ? `; later tries failed: ${answer.later}` : ""}`;
+      if (got.dead && worded) notes[url] += `; an earlier answer had words: ${worded}`;
+    }
     if (got.text === undefined) {
-      if (stale && got.down) return saved(file);
+      if (stale && got.down) {
+        notes[url] = `from the saved copy; the site was not read now: ${got.down}`;
+        return saved(file);
+      }
       lost.push({ url, ...got });
       if (got.down) notChecked("check-guide", url, got.down);
       return null;
@@ -112,13 +145,13 @@ async function page(url, file, again, headers, lost, words) {
 
 const strings = (words) => words.flat().filter((w) => typeof w === "string");
 const chapterUrl = (c) => `${BASE}/${c}.html`;
-async function guide(lists, refresh, lost) {
+async function guide(lists, refresh, lost, notes) {
   fs.mkdirSync(CACHE, { recursive: true });
   const out = {};
   for (const c of CHAPTERS) {
     const f = path.join(CACHE, `${c}.txt`);
     const words = strings(lists.flat().filter((q) => q.chapter === c).map((q) => q.quote));
-    out[c] = await page(chapterUrl(c), f, refresh || !fs.existsSync(f), {}, lost, words);
+    out[c] = await page(chapterUrl(c), f, refresh || !fs.existsSync(f), {}, lost, words, notes);
   }
   return out;
 }
@@ -133,14 +166,14 @@ export function official(url) {
 }
 
 /** Every page that proves a fact newer than the guide: `{ url: text }`. */
-async function officialPages(lists, refresh, lost) {
+async function officialPages(lists, refresh, lost, notes) {
   fs.mkdirSync(OFFICIAL, { recursive: true });
   const out = {};
   for (const url of new Set(lists.flat().flatMap((q) => [q.source, q.also?.source, q.now?.source]).filter(official))) {
     const f = path.join(OFFICIAL, `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.txt`);
     const fresh = fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < PAGE_DAYS * DAY_MS;
     const words = strings(lists.flat().flatMap((q) => [q, q.also, q.now].filter((x) => x?.source === url).map((x) => x.proof ?? [])));
-    out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost, words);
+    out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost, words, notes);
   }
   return out;
 }
@@ -194,7 +227,7 @@ export function problems(topic, list, text, pages = {}, today = new Date().toISO
     }
     if (!CHAPTERS.includes(q.chapter)) say(q, `unknown chapter ${q.chapter}`);
     else if (!q.quote || q.quote.length < 20) say(q, "quote needs 20 or more characters");
-    else if (text[q.chapter] !== null && !text[q.chapter].includes(norm(q.quote))) say(q, `quote not in ${q.chapter}: "${q.quote.slice(0, 70)}"`);
+    else if (text[q.chapter] !== null && !text[q.chapter].includes(norm(q.quote))) say(q, `quote not in ${q.chapter}: "${q.quote.slice(0, 70)}" (${chapterUrl(q.chapter)})`);
     if (q.now) for (const m of proven(q.now, pages, today, Infinity)) say(q, `now: ${m}`);
   }
   const four = list.filter((q) => q.answers?.length === 4);
@@ -241,21 +274,26 @@ function held(unread, down) {
 
 async function main() {
   // Never a pass: a run that is cut off has checked nothing for sure.
+  let over = false;
   setTimeout(() => {
+    over = true;
     console.log(`STOP: the guide check ran longer than ${LIMIT_MS / 60_000} minutes. Nothing counts as checked: run it again.`);
-    process.exit(3);
+    setTimeout(() => process.exit(3), FLUSH_MS);
+    flushed().then(() => process.exit(3));
   }, LIMIT_MS).unref();
   const args = process.argv.slice(2);
   const only = args.filter((a) => !a.startsWith("--"));
   const files = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
   const lists = files.map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")));
   const lost = [];
-  const text = await guide(lists, args.includes("--refresh"), lost);
-  const pages = await officialPages(lists, args.includes("--refresh"), lost);
+  const notes = {};
+  const text = await guide(lists, args.includes("--refresh"), lost, notes);
+  const pages = await officialPages(lists, args.includes("--refresh"), lost, notes);
   const down = new Set(lost.filter((x) => x.down).map((x) => x.url));
   const dead = new Set(lost.filter((x) => x.dead).map((x) => x.url));
   if (![...Object.values(text), ...Object.values(pages)].some((t) => t !== null) && down.size) {
     console.error("check-guide: no page could be read. Nothing was checked.");
+    await flushed();
     process.exit(3);
   }
   const urls = (q) => [q.chapter && chapterUrl(q.chapter), q.also?.source, q.source, q.now?.source];
@@ -292,6 +330,7 @@ async function main() {
     if (q.source === LATE_LIST && !q.also && ONE_SOURCE[q.id])
       console.log(`one source only: ${q.id}: ${ONE_SOURCE[q.id]}.`);
   for (const b of bad) console.log(`✗ ${b}`);
+  for (const [url, note] of Object.entries(notes)) console.log(`read ${url}: ${note}`);
   if (net.asked && !net.answered) await askOthers([chapterUrl(CHAPTERS[0]), ...Object.keys(pages)]);
   const stop = held(unread, down);
   for (const h of stop) console.log(`STOP: ${h}`);
@@ -299,6 +338,8 @@ async function main() {
     `${quoted + onPage} of ${n} questions have their quote found: ${quoted} in the guide, ` +
       `${onPage} on an official page${unread.length ? `, ${unread.length} not checked` : ""}. ${bad.length} problem(s)`,
   );
-  process.exit(bad.length ? 1 : stop.length ? 3 : 0);
+  await flushed();
+  // A run that the time limit stopped never passes.
+  process.exit(over ? 3 : bad.length ? 1 : stop.length ? 3 : 0);
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
