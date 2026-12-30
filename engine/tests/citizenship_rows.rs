@@ -888,7 +888,7 @@ fn utf16(text: &str) -> Vec<u8> {
     out
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Model {
     /// Each file as the owner has it now.
     disk: Vec<Disk>,
@@ -1092,6 +1092,25 @@ fn judge_state(u: &Path, m: &Model, clean: bool, rebuilt: &[&str]) -> Vec<String
                 .filter(|v| !good.iter().any(|(t, h)| is_row(*t, h, v)))
             {
                 wrong.push(format!("{list}: saved a row that no file gives now: {v}"));
+            }
+        }
+        // A `restore` can bring back a row that no file gives now. It is named.
+        if !good.is_empty()
+            && !m.older.contains_key(list)
+            && !m.covered.contains(&format!("older {list}"))
+        {
+            for v in saved
+                .iter()
+                .filter(|v| !good.iter().any(|(t, h)| is_row(*t, h, v)))
+            {
+                let days = format!(
+                    "{} to {} is in your list and in no file read since",
+                    v["from"].as_str().unwrap(),
+                    v["to"].as_str().unwrap()
+                );
+                if !out.contains(&days) {
+                    wrong.push(format!("{list}: a row no file gives is not named: {v}"));
+                }
             }
         }
         for (p, (table, path)) in PATHS.iter().enumerate() {
@@ -1384,6 +1403,56 @@ impl History<'_> {
         self.log.push(format!("put {list}: {toml:?}"));
     }
 
+    /// Damages or deletes the draft and restores a version, sometimes two. The record is
+    /// then the one the newest kept version holds: `newest` is the model of that draft.
+    fn lose_the_draft(
+        &mut self,
+        luck: &mut Rng,
+        newest: &Model,
+        at: &mut BTreeMap<String, BTreeSet<String>>,
+        held_by: &mut BTreeMap<String, Model>,
+    ) -> Vec<String> {
+        let file = D::answers_file(self.u);
+        if luck.chance(2) {
+            std::fs::write(&file, "damaged").unwrap();
+            self.log.push("the draft is damaged".into());
+        } else {
+            std::fs::remove_file(&file).unwrap();
+            self.log.push("the draft is deleted".into());
+        }
+        let disk = std::mem::take(&mut self.m.disk);
+        self.m = newest.clone();
+        self.m.disk = disk;
+        for turn in 0..2 {
+            if turn == 1 && luck.chance(2) {
+                break;
+            }
+            let before = versions(self.u);
+            let name = before[luck.n(before.len() as u64) as usize].clone();
+            let (covered, model) = (self.m.covered.clone(), self.m.clone());
+            let said = try_run(self.u, &["restore".to_string(), name.clone()]);
+            self.log.push(format!("restore {name}"));
+            if turn == 0 && !said.contains("with every file again") {
+                return vec![
+                    "restore does not say to collect every file again".into(),
+                    said,
+                ];
+            }
+            self.m.covered = at.get(&name).cloned().unwrap_or_default();
+            for v in versions(self.u) {
+                if !before.contains(&v) {
+                    at.insert(v.clone(), covered.clone());
+                    held_by.insert(v, model.clone());
+                }
+            }
+            let wrong = judge_state(self.u, &self.m, false, &[]);
+            if !wrong.is_empty() {
+                return wrong;
+            }
+        }
+        vec![]
+    }
+
     fn fail(&self, seed: u64, mut wrong: Vec<String>) -> Option<String> {
         if wrong.is_empty() {
             return None;
@@ -1480,10 +1549,19 @@ fn history(seed: u64, u: &Path) -> Option<String> {
     }
     // What the puts covered, in the draft each version keeps.
     let mut at: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // The whole model of that draft, when the step that kept it kept only that one.
+    let mut held_by: BTreeMap<String, Model> = BTreeMap::new();
+    // Losing the draft has its own dice: the other steps of a seed stay as they are, and
+    // the histories of `FOUND` stay whole.
+    let mut luck = Rng(seed.wrapping_mul(0x2545_f491_4f6c_dd1d) | 1);
     for _ in 0..3 + h.r.n(6) {
         let before = versions(u);
         let covered = h.m.covered.clone();
+        let model = h.m.clone();
         let mut rebuilt: Vec<&str> = vec![];
+        // `collect-all` reads one kind after another: a version it keeps can hold the state
+        // between two of them.
+        let mut between = false;
         match h.r.n(12) {
             0 | 1 => {
                 let list = LISTS[h.r.n(2) as usize].0;
@@ -1497,7 +1575,7 @@ fn history(seed: u64, u: &Path) -> Option<String> {
                 clean = false;
                 h.log.push(format!("restore {name}"));
             }
-            3 => rebuilt = h.collect_all(),
+            3 => (rebuilt, between) = (h.collect_all(), true),
             _ => {
                 let kind = h.r.n(2) as usize;
                 let mine: Vec<usize> = (0..PATHS.len())
@@ -1518,14 +1596,33 @@ fn history(seed: u64, u: &Path) -> Option<String> {
                 rebuilt.push(LISTS[PATHS[mine[0]].0].0);
             }
         }
-        for v in versions(u) {
-            if !before.contains(&v) {
-                at.insert(v, covered.clone());
-            }
+        let new: Vec<String> = versions(u)
+            .into_iter()
+            .filter(|v| !before.contains(v))
+            .collect();
+        if let [one] = &new[..]
+            && !between
+        {
+            held_by.insert(one.clone(), model);
+        }
+        for v in new {
+            at.insert(v, covered.clone());
         }
         let wrong = judge_state(u, &h.m, clean, &rebuilt);
         if !wrong.is_empty() {
             return h.fail(seed, wrong);
+        }
+        let newest = versions(u).pop().and_then(|v| held_by.get(&v).cloned());
+        if let Some(newest) = newest
+            && !FOUND.contains(&seed)
+            && D::answers_file(u).exists()
+            && luck.chance(6)
+        {
+            clean = false;
+            let wrong = h.lose_the_draft(&mut luck, &newest, &mut at, &mut held_by);
+            if !wrong.is_empty() {
+                return h.fail(seed, wrong);
+            }
         }
     }
     let wrong = h.follow(never_put);
@@ -2606,4 +2703,89 @@ fn an_unread_row_is_named_after_one_restore_over_a_lost_draft() {
         restore_after_loss(&u, &v1);
         open_row_is_named(&u);
     }
+}
+
+// ---- small rules of `restore` and `put` ----
+
+/// The record inside a readable draft is damaged: its note stays, and its files are gone.
+fn damage_the_record(u: &Path) {
+    let file = D::answers_file(u);
+    let mut a = D::read_answers(&file).unwrap();
+    a.remove("_files");
+    D::write_answers(&file, &a).unwrap();
+}
+
+#[test]
+fn a_restore_over_a_damaged_record_takes_the_restored_one_and_keeps_the_damage() {
+    let u = user("restore-over-damage");
+    ready_but_for_the_lists(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA, BAD]))]);
+    let v = kept_before(&u, || put_job(&u));
+    damage_the_record(&u);
+    run(&u, &["restore", &v]);
+    let (out, _) = answers(&u);
+    // The record of the restored draft is used.
+    assert!(
+        out.contains("leases.csv row 3 (no end date it can read)"),
+        "{out}"
+    );
+    // And the damage is still said.
+    assert!(out.contains("record of your leases files"), "{out}");
+}
+
+#[test]
+fn a_second_put_answers_only_what_was_there() {
+    let u = user("two-puts");
+    ready_but_for_the_lists(&u);
+    let both = leases(&[CANADA, SHORT]);
+    collect(&u, "leases", &[("leases.csv", &both)]);
+    put_home(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    put_home(&u);
+    // The second `put` did not see this row: the marks of the first one are gone.
+    collect(&u, "leases", &[("leases.csv", &both)]);
+    let (out, _) = answers(&u);
+    assert!(
+        held(&out, "addresses") && out.contains("leases.csv row 3"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_put_answers_the_row_of_one_file_not_of_another_with_the_same_text() {
+    let u = user("same-text");
+    let bad = leases(&[CANADA, BAD]);
+    collect_bytes(&u, "leases", "one/leases.csv", bad.as_bytes());
+    put_home(&u);
+    let (out, _) = answers(&u);
+    assert!(!held(&out, "addresses"), "{out}");
+    collect_bytes(&u, "leases", "two/leases.csv", bad.as_bytes());
+    let (out, _) = answers(&u);
+    assert!(
+        held(&out, "addresses") && out.contains("leases.csv row 3 (no end date it can read)"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_list_that_main_saved_in_a_restored_draft_stays_named_after_a_collect() {
+    let u = user("restore-main-list");
+    ready_but_for_the_lists(&u);
+    let old = leases(&[CANADA, SHORT]);
+    collect_bytes(&u, "leases", "old/leases.csv", old.as_bytes());
+    as_main_writes_it(&u);
+    // This version is the draft of `main`. The current one gets a record of its own, after
+    // a `put`, so it never saw that list.
+    let v = kept_before(&u, || put_home(&u));
+    let canada = leases(&[CANADA]);
+    collect_bytes(&u, "leases", "new/leases.csv", canada.as_bytes());
+    run(&u, &["restore", &v]);
+    collect_bytes(&u, "leases", "new/leases.csv", canada.as_bytes());
+    let (out, _) = answers(&u);
+    assert!(
+        held(&out, "addresses")
+            && out.contains("older version")
+            && out.contains("2024-01-10 to 2024-02-10"),
+        "{out}"
+    );
 }
