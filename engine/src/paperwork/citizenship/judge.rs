@@ -738,17 +738,20 @@ fn read_lists(
     let mut contact = vec![];
     for f in files {
         let name = file_name(f);
-        let (text, problem) = match std::fs::read_to_string(f) {
-            Ok(t) => (t, None),
-            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => (
-                String::new(),
-                Some(c::Unread {
-                    note: format!("{name} (not UTF-8 text: save it as UTF-8 CSV)"),
-                    id: "utf8".into(),
-                    ..c::Unread::default()
-                }),
-            ),
-            Err(e) => return Err(format!("cannot read {f}: {e}")),
+        let bytes = std::fs::read(f).map_err(|e| format!("cannot read {f}: {e}"))?;
+        let not_csv = if bytes.starts_with(b"%PDF") {
+            Some("a PDF, not a CSV file: write its rows as CSV")
+        } else if bytes.starts_with(b"PK\x03\x04") {
+            Some("a ZIP or spreadsheet file, not a CSV file: unzip it, or save it as CSV")
+        } else if std::str::from_utf8(&bytes).is_err() {
+            Some("not UTF-8 text: save it as UTF-8 CSV")
+        } else {
+            None
+        };
+        let problem = not_csv.map(|why| c::whole_file(format!("{name} ({why})"), &bytes));
+        let text = match problem {
+            Some(_) => String::new(),
+            None => String::from_utf8_lossy(&bytes).into_owned(),
         };
         // The full path tells apart two files with one name.
         let path = std::fs::canonicalize(f)
@@ -932,8 +935,19 @@ fn collect_into(
             let kept = part.is_empty() && !empty.is_empty();
             apply(file, kind, &part, valid, (nomads, &shown), today, out)?;
             if kept {
+                // The output is dropped with an error, so the reasons go in the error.
+                let why: Vec<&str> = shown
+                    .files
+                    .iter()
+                    .flat_map(|f| f.unread.iter().map(|u| u.note.as_str()))
+                    .collect();
+                let why = if why.is_empty() {
+                    String::new()
+                } else {
+                    format!("; not read: {} (`answers` names them too)", why.join("; "))
+                };
                 return Err(format!(
-                    "{NO_ROWS} in {}, so the saved list was kept; the rows that are not read are named above and by `answers`",
+                    "{NO_ROWS} in {}, so the saved list was kept{why}",
                     empty.join(", ")
                 ));
             }
@@ -955,7 +969,7 @@ fn collect_into(
 /// (fail). `_settled` and `_settled_rows`: what a `put` answered (warns while the saved trips
 /// do not cover it). `_noted`: warns. `_seen`: every stay ever read. `_reader`: which reader read the
 /// saved trips. `_files`: the rows of each lease and LinkedIn
-/// file (see `collect::record`).
+/// file (see `collect::record`). `_files_for`: the lists that record holds something for.
 const LEDGER: &[&str] = &[
     "_shown",
     "_unread",
@@ -965,6 +979,7 @@ const LEDGER: &[&str] = &[
     "_seen",
     "_reader",
     "_files",
+    "_files_for",
 ];
 
 fn entries(a: &Answers, k: &str) -> Vec<Value> {

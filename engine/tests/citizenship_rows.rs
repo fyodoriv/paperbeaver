@@ -785,20 +785,45 @@ fn try_run(u: &Path, args: &[String]) -> String {
     judge::run(args, u, today).map_or_else(|e| e, |o| o.0)
 }
 
-/// One row of a generated file. `bad` rows have an end that must not be read.
+/// One row of a generated file. `bad` rows have an end that must not be read. `tail` moves
+/// the end day, so two files can give one home with other days.
 #[derive(Clone, Debug, PartialEq)]
 struct Home {
     marker: String,
     year: u64,
+    tail: u64,
     bad: bool,
 }
 impl Home {
     fn days(&self) -> (String, String) {
         (
             format!("{}-01-10", self.year),
-            format!("{}-11-20", self.year),
+            format!("{}-11-{}", self.year, 20 + self.tail),
         )
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Form {
+    #[default]
+    Plain,
+    /// No line of column names.
+    Headless,
+    /// Not UTF-8 text.
+    Utf16,
+    /// Text above the column names.
+    Titled,
+}
+
+#[derive(Clone, Debug, Default)]
+struct Disk {
+    rows: Vec<Home>,
+    form: Form,
+    /// The title of a `Titled` file.
+    title: u64,
+    /// With no rows: no line of column names either.
+    blank: bool,
+    exists: bool,
 }
 
 /// Table 0: leases. 1: LinkedIn jobs. 2: LinkedIn schools. (list, the field with the marker)
@@ -817,18 +842,25 @@ const PATHS: [(usize, &str); 8] = [
     (2, "a/Education.csv"),
     (2, "a/Education (1).csv"),
 ];
+const CONTACT: &str = "a/Email Addresses.csv";
+/// The files `collect-all` takes from each folder, by their names.
+const FOLDERS: [(&str, &[usize]); 2] = [("a", &[0, 4, 5, 6, 7]), ("b", &[3])];
 
-fn text_of(table: usize, rows: &[Home], blank: bool) -> String {
+fn text_of(table: usize, d: &Disk) -> Vec<u8> {
     let head = [
         "from,to,address,city,country",
         "Title,Started On,Finished On",
         "Degree Name,Start Date,End Date",
     ][table];
-    if rows.is_empty() && blank {
-        return String::new();
+    if d.rows.is_empty() && d.blank {
+        return vec![];
     }
-    let mut out = format!("{head}\n");
-    for h in rows {
+    let mut out = match d.form {
+        Form::Headless if !d.rows.is_empty() => String::new(),
+        Form::Titled => format!("My list {}\n{head}\n", d.title),
+        _ => format!("{head}\n"),
+    };
+    for h in &d.rows {
         let (from, mut to) = h.days();
         if h.bad {
             to = "now".into();
@@ -840,15 +872,30 @@ fn text_of(table: usize, rows: &[Home], blank: bool) -> String {
             format!("{m},{from},{to}\n")
         };
     }
+    if d.form == Form::Utf16 {
+        return utf16(&out);
+    }
+    out.into_bytes()
+}
+
+fn utf16(text: &str) -> Vec<u8> {
+    let mut out = vec![0xff, 0xfe];
+    out.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
     out
 }
 
 #[derive(Default)]
 struct Model {
     /// Each file as the owner has it now.
-    disk: Vec<Vec<Home>>,
+    disk: Vec<Disk>,
     /// Rows that must be saved, or named, or covered: (line in the file, row).
     known: Vec<Vec<(usize, Home)>>,
+    /// Problems with a whole file or a line above the columns, by what was in the file.
+    whole: Vec<BTreeSet<String>>,
+    /// The same for the contact file.
+    contact: BTreeSet<String>,
+    /// What a draft as `main` writes it had saved, by list: no file is on record for it.
+    older: BTreeMap<&'static str, Vec<(String, String)>>,
     covered: BTreeSet<String>,
 }
 
@@ -857,95 +904,214 @@ fn key(path: usize, line: usize, h: &Home) -> String {
     if h.bad {
         format!("{path} {line} {h:?}")
     } else {
-        format!("{} {}", h.marker, h.year)
+        format!("{} {} {}", h.marker, h.year, h.tail)
     }
 }
 
 impl Model {
+    fn new() -> Model {
+        Model {
+            disk: vec![Disk::default(); PATHS.len()],
+            known: vec![vec![]; PATHS.len()],
+            whole: vec![BTreeSet::new(); PATHS.len()],
+            ..Model::default()
+        }
+    }
+
     fn collect(&mut self, path: usize) {
-        let new: Vec<(usize, Home)> = self.disk[path]
-            .iter()
-            .enumerate()
-            .map(|(i, h)| (i + 2, h.clone()))
-            .collect();
+        let d = &self.disk[path];
+        let (table, _) = PATHS[path];
+        let mut new: Vec<(usize, Home)> = vec![];
+        let mut whole = BTreeSet::new();
+        let content = format!("{path} {:?}", text_of(table, d));
+        match d.form {
+            Form::Utf16 if !(d.rows.is_empty() && d.blank) => {
+                whole.insert(content);
+            }
+            // The first row is taken for the column names: no row can be read.
+            Form::Headless if !d.rows.is_empty() => {
+                whole.insert(content);
+                new.extend(d.rows.iter().enumerate().skip(1).map(|(i, h)| {
+                    let mut h = h.clone();
+                    h.bad = true;
+                    (i + 1, h)
+                }));
+            }
+            form => {
+                let first = if form == Form::Titled && !(d.rows.is_empty() && d.blank) {
+                    whole.insert(format!("{path} title {}", d.title));
+                    3
+                } else {
+                    2
+                };
+                new.extend(
+                    d.rows
+                        .iter()
+                        .enumerate()
+                        .map(|(i, h)| (i + first, h.clone())),
+                );
+            }
+        }
         if new.iter().any(|(_, h)| !h.bad) {
             self.known[path] = new;
+            self.whole[path] = whole;
         } else {
-            // A file with no readable row changes nothing: its unread rows are open too.
+            // A file with no readable row changes nothing: its problems are open too.
             for r in new {
                 if !self.known[path].contains(&r) {
                     self.known[path].push(r);
                 }
             }
+            self.whole[path].extend(whole);
         }
+    }
+
+    fn put(&mut self, list: &str) {
+        for (p, (t, _)) in PATHS.iter().enumerate() {
+            if LISTS[*t].0 == list {
+                for (line, h) in &self.known[p] {
+                    self.covered.insert(key(p, *line, h));
+                }
+                self.covered.extend(self.whole[p].iter().cloned());
+            }
+        }
+        if list == "activities" {
+            self.covered.extend(self.contact.iter().cloned());
+        }
+        self.covered.insert(format!("older {list}"));
+    }
+
+    fn older_open(&self, list: &str) -> bool {
+        self.older.contains_key(list) && !self.covered.contains(&format!("older {list}"))
+    }
+
+    /// Two files give one row's home with other days, and neither has the other's row.
+    fn disagreements(&self, list: &str) -> Vec<((usize, usize), (usize, usize))> {
+        let has = |p: usize, h: &Home| self.known[p].iter().any(|(_, x)| x == h);
+        let mut out = vec![];
+        for p in (0..PATHS.len()).filter(|p| LISTS[PATHS[*p].0].0 == list) {
+            for q in (p + 1..PATHS.len()).filter(|q| PATHS[*q].0 == PATHS[p].0) {
+                for (l, h) in &self.known[p] {
+                    for (m, g) in &self.known[q] {
+                        if !h.bad
+                            && !g.bad
+                            && h.marker == g.marker
+                            && h.year == g.year
+                            && h.tail != g.tail
+                            && !has(q, h)
+                            && !has(p, g)
+                            && !(self.covered.contains(&key(p, *l, h))
+                                && self.covered.contains(&key(q, *m, g)))
+                        {
+                            out.push(((p, *l), (q, *m)));
+                        }
+                    }
+                }
+            }
+        }
+        out
     }
 }
 
-/// Every known row against the draft and `answers`. `clean`: no `put` or `restore` yet.
+/// Does `answers` block this list because of its files?
+fn held(out: &str, list: &str) -> bool {
+    out.lines().any(|l| {
+        l.contains("FAIL")
+            && l.contains(list)
+            && ["not read", "do not agree", "record of your"]
+                .iter()
+                .any(|w| l.contains(w))
+    })
+}
+
+fn name_of(path: usize) -> &'static str {
+    PATHS[path].1.split('/').next_back().unwrap()
+}
+
+/// Every known row and problem against the draft and `answers`. `clean`: no `put`,
+/// `restore` or older draft.
 fn judge_state(u: &Path, m: &Model, clean: bool) -> Vec<String> {
     let (out, _) = answers(u);
     let d = draft(u);
     let mut wrong = vec![];
-    for (table, (list, mark)) in LISTS.iter().enumerate() {
+    for list in ["addresses", "activities"] {
         let saved: Vec<Value> = d
-            .get(*list)
+            .get(list)
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        let marker = |v: &Value| {
-            v[*mark]
-                .as_str()
-                .unwrap_or("")
-                .trim_start_matches("study: ")
-                .to_string()
-        };
-        let has = |h: &Home| {
-            let (from, to) = h.days();
-            saved
-                .iter()
-                .filter(|v| {
-                    marker(v) == h.marker
-                        && v["from"] == json!(from)
-                        && v["to"] == json!(to)
-                        && (table != 0 || v["country"] == json!("Freedonia"))
-                })
-                .count()
-        };
-        for (p, (_, path)) in PATHS.iter().enumerate().filter(|(_, x)| x.0 == table) {
-            let name = path.split('/').next_back().unwrap();
+        let blocked = held(&out, list);
+        let mut must = false;
+        for (p, (table, path)) in PATHS.iter().enumerate() {
+            let (of, mark) = LISTS[*table];
+            if of != list {
+                continue;
+            }
+            let has = |h: &Home| {
+                let (from, to) = h.days();
+                saved
+                    .iter()
+                    .filter(|v| {
+                        v[mark].as_str().unwrap_or("").trim_start_matches("study: ") == h.marker
+                            && v["from"] == json!(from)
+                            && v["to"] == json!(to)
+                            && (*table != 0 || v["country"] == json!("Freedonia"))
+                    })
+                    .count()
+            };
+            if m.whole[p].iter().any(|k| !m.covered.contains(k)) {
+                must = true;
+                if !blocked || !out.contains(name_of(p)) {
+                    wrong.push(format!("{path}: the file problem is not named"));
+                }
+            }
             for (line, h) in &m.known[p] {
                 if m.covered.contains(&key(p, *line, h)) {
                     continue;
                 }
-                let is_named = named(&out, name).contains(line) && blocked(&out, list);
-                let ok = if h.bad {
-                    is_named
-                } else {
-                    has(h) == 1 || is_named
-                };
-                if !ok {
+                let is_named = named(&out, name_of(p)).contains(line) && blocked;
+                must |= h.bad;
+                if h.bad && !blocked {
                     wrong.push(format!("{path} line {line} is lost: {h:?}"));
-                }
-                if !h.bad && has(h) > 1 {
-                    wrong.push(format!("{path} line {line} is kept twice"));
+                } else if !h.bad && has(h) != 1 && !is_named {
+                    wrong.push(format!("{path} line {line} is lost or twice: {h:?}"));
                 }
             }
         }
-        if clean {
-            let known: Vec<&Home> = PATHS
-                .iter()
-                .enumerate()
-                .filter(|(_, (t, _))| LISTS[*t].0 == *list)
-                .flat_map(|(p, _)| m.known[p].iter().map(|r| &r.1))
-                .collect();
-            if blocked(&out, list) != known.iter().any(|h| h.bad) {
-                wrong.push(format!("{list}: blocked is {}", blocked(&out, list)));
+        for ((p, l), (q, n)) in m.disagreements(list) {
+            must = true;
+            if !blocked
+                || !named(&out, name_of(p)).contains(&l)
+                || !named(&out, name_of(q)).contains(&n)
+            {
+                wrong.push(format!(
+                    "{} line {l} and {} line {n} disagree and are not named",
+                    PATHS[p].1, PATHS[q].1
+                ));
             }
-            for v in &saved {
-                if !known.iter().any(|h| !h.bad && h.marker == marker(v)) {
-                    wrong.push(format!("{list}: {} is in no file", marker(v)));
+        }
+        if list == "activities" && m.contact.iter().any(|k| !m.covered.contains(k)) {
+            must = true;
+            if !blocked || !out.contains("Email Addresses.csv") {
+                wrong.push("the contact file problem is not named".into());
+            }
+        }
+        if m.older_open(list) {
+            must = true;
+            if !blocked || !out.contains("older version") {
+                wrong.push(format!("{list}: an older draft does not block"));
+            }
+            for (from, to) in &m.older[list] {
+                let there = saved
+                    .iter()
+                    .any(|v| v["from"] == json!(from) && v["to"] == json!(to));
+                if !there && !out.contains(&format!("{from} to {to}")) {
+                    wrong.push(format!("{list}: a row of the older draft is gone: {from}"));
                 }
             }
+        }
+        if clean && !must && blocked {
+            wrong.push(format!("{list}: blocked with nothing to do"));
         }
     }
     if !wrong.is_empty() {
@@ -962,133 +1128,347 @@ fn versions(u: &Path) -> Vec<String> {
         .collect()
 }
 
+fn write_file(u: &Path, path: &str, bytes: &[u8]) -> String {
+    let file = u.join(path);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, bytes).unwrap();
+    file.to_string_lossy().to_string()
+}
+
+struct History<'a> {
+    u: &'a Path,
+    r: Rng,
+    m: Model,
+    next: u64,
+    log: Vec<String>,
+}
+
+impl History<'_> {
+    fn row(&mut self) -> Home {
+        self.next += 1;
+        Home {
+            marker: format!("M{}", self.next),
+            year: 2000 + self.r.n(20),
+            tail: 0,
+            bad: self.r.chance(4),
+        }
+    }
+
+    /// The owner edits a file, renames another one to it, or leaves it.
+    fn edit(&mut self, p: usize, picked: &[usize]) {
+        let table = PATHS[p].0;
+        let others: Vec<usize> = (0..PATHS.len())
+            .filter(|q| PATHS[*q].0 == table && *q != p)
+            .collect();
+        let mut d = std::mem::take(&mut self.m.disk[p]);
+        d.blank = false;
+        match self.r.n(12) {
+            0 => d.rows.clear(),
+            1 => {
+                d.rows.clear();
+                d.blank = true;
+            }
+            2 => d.rows.iter_mut().for_each(|h| h.bad = false),
+            3 => {
+                let from = others.get(self.r.n(others.len().max(1) as u64) as usize);
+                // Never a file this command still has to read.
+                if let Some(&from) = from.filter(|q| !picked.contains(q) && self.m.disk[**q].exists)
+                {
+                    d = std::mem::take(&mut self.m.disk[from]);
+                    let _ = std::fs::remove_file(self.u.join(PATHS[from].1));
+                }
+            }
+            4 if !d.rows.is_empty() => {
+                let i = self.r.n(d.rows.len() as u64) as usize;
+                d.rows.remove(i);
+            }
+            // A row of another file: the same, with other days, or a later stay there.
+            5..=7 => {
+                let all: Vec<Home> = others
+                    .iter()
+                    .flat_map(|q| self.m.disk[*q].rows.clone())
+                    .collect();
+                if !all.is_empty() {
+                    let mut h = all[self.r.n(all.len() as u64) as usize].clone();
+                    match self.r.n(4) {
+                        0 => {}
+                        1 => h.year = 2030 + self.r.n(5),
+                        _ => h.tail = (h.tail + 1) % 3,
+                    }
+                    d.rows.retain(|x| x.marker != h.marker);
+                    d.rows.push(h);
+                }
+            }
+            8 => {
+                d.form =
+                    [Form::Plain, Form::Headless, Form::Utf16, Form::Titled][self.r.n(4) as usize];
+                d.title = self.r.n(1000);
+            }
+            _ => {}
+        }
+        if d.rows.is_empty() && !d.blank && !self.r.chance(3) {
+            for _ in 0..1 + self.r.n(3) {
+                let h = self.row();
+                d.rows.push(h);
+            }
+        }
+        d.exists = true;
+        self.m.disk[p] = d;
+    }
+
+    /// The contact file as the owner has it for this command.
+    fn contact(&mut self) -> String {
+        let n = self.r.n(1000);
+        let text = format!("Email Address,Primary\nalex{n}@example.com,Yes\n");
+        if self.r.chance(2) {
+            let bytes = utf16(&text);
+            self.m.contact.insert(format!("contact {bytes:?}"));
+            self.log.push(format!("contact file {n}: not UTF-8"));
+            write_file(self.u, CONTACT, &bytes)
+        } else {
+            self.m.contact.clear();
+            self.log.push(format!("contact file {n}: fine"));
+            write_file(self.u, CONTACT, text.as_bytes())
+        }
+    }
+
+    /// Writes the picked files and collects them, with one `collect`.
+    fn collect(&mut self, kind: usize, picked: &[usize], contact: bool) {
+        let command = if kind == 0 { "leases" } else { "linkedin" };
+        let mut args = vec!["collect".to_string(), command.to_string()];
+        for &p in picked {
+            let bytes = text_of(PATHS[p].0, &self.m.disk[p]);
+            args.push(write_file(self.u, PATHS[p].1, &bytes));
+        }
+        if contact {
+            args.push(self.contact());
+        }
+        let said = try_run(self.u, &args);
+        assert!(!said.starts_with("cannot read"), "{said}");
+        for &p in picked {
+            self.m.collect(p);
+        }
+        let shown: Vec<_> = picked
+            .iter()
+            .map(|p| (PATHS[*p].1, &self.m.disk[*p]))
+            .collect();
+        self.log.push(format!("collect {shown:?}"));
+    }
+
+    fn collect_all(&mut self) {
+        let (folder, names) = FOLDERS[usize::from(self.r.chance(4))];
+        let picked: Vec<usize> = names
+            .iter()
+            .copied()
+            .filter(|p| self.m.disk[*p].exists)
+            .collect();
+        let dir = self.u.join(folder);
+        std::fs::create_dir_all(&dir).unwrap();
+        // The contact file stays on disk, and is read again.
+        if folder == "a" && self.u.join(CONTACT).exists() {
+            let bytes = std::fs::read(self.u.join(CONTACT)).unwrap();
+            if std::str::from_utf8(&bytes).is_ok() {
+                self.m.contact.clear();
+            } else {
+                self.m.contact.insert(format!("contact {bytes:?}"));
+            }
+        }
+        let said = try_run(
+            self.u,
+            &["collect-all".to_string(), dir.to_string_lossy().to_string()],
+        );
+        for p in picked {
+            self.m.collect(p);
+        }
+        self.log.push(format!("collect-all {folder}: {said}"));
+    }
+
+    /// Makes the draft one that `main` wrote: the lists, and no record of the files.
+    fn start_from_main(&mut self) {
+        for kind in 0..2 {
+            let mine = if kind == 0 { [0, 1] } else { [4, 6] };
+            for p in mine {
+                self.m.disk[p] = Disk {
+                    rows: vec![self.row(), self.row()],
+                    exists: true,
+                    ..Disk::default()
+                };
+                self.m.disk[p].rows.iter_mut().for_each(|h| h.bad = false);
+            }
+            self.collect(kind, &mine, false);
+        }
+        let file = D::answers_file(self.u);
+        let mut a = D::read_answers(&file).unwrap();
+        a.remove("_files");
+        a.remove("_files_for");
+        let listed = try_run(self.u, &["versions".to_string()]);
+        if let Some(at) = listed.split("(in ").nth(1) {
+            std::fs::remove_dir_all(at.trim_end_matches(')')).unwrap();
+        }
+        D::write_answers(&file, &a).unwrap();
+        for (p, list) in [(0, "addresses"), (4, "activities")] {
+            let rows = self.m.known[p..p + 3]
+                .iter()
+                .flatten()
+                .map(|(_, h)| h.days())
+                .collect();
+            self.m.older.insert(list, rows);
+        }
+        self.m.known = vec![vec![]; PATHS.len()];
+        self.log.push("the draft is now as main writes it".into());
+    }
+
+    /// A `put` of one list: the saved rows it keeps and one of the owner's own.
+    fn put(&mut self, list: &str, keep_all: bool) {
+        let mut rows: Vec<Value> = draft(self.u)
+            .get(list)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        rows.retain(|_| keep_all || !self.r.chance(3));
+        let mut own = json!({"from": "1990-01-01", "to": "1990-02-01", "country": "Canada"});
+        if list == "activities" {
+            own["what"] = json!("own");
+        }
+        if !rows.contains(&own) {
+            rows.push(own);
+        }
+        let toml = D::to_toml(&A::Answers::from_iter([(list.to_string(), json!(rows))]));
+        put(self.u, &toml);
+        self.m.put(list);
+        self.log.push(format!("put {list}: {toml:?}"));
+    }
+
+    fn fail(&self, seed: u64, mut wrong: Vec<String>) -> Option<String> {
+        if wrong.is_empty() {
+            return None;
+        }
+        wrong.insert(
+            0,
+            format!(
+                "seed {seed}, {} steps:\n{}",
+                self.log.len(),
+                self.log.join("\n")
+            ),
+        );
+        Some(wrong.join("\n"))
+    }
+
+    /// Does what the messages say: fix the files and collect them again, and `put` what
+    /// still blocks. Nothing may block after that.
+    fn follow(&mut self, never_put: bool) -> Vec<String> {
+        if self.r.chance(2) {
+            for kind in 0..2 {
+                let picked: Vec<usize> = (0..PATHS.len())
+                    .filter(|p| (PATHS[*p].0 == 0) == (kind == 0) && self.m.disk[*p].exists)
+                    .collect();
+                for &p in &picked {
+                    if self.m.disk[p].rows.is_empty() {
+                        let h = self.row();
+                        self.m.disk[p].rows.push(h);
+                    }
+                    let d = &mut self.m.disk[p];
+                    (d.form, d.blank) = (Form::Plain, false);
+                    d.rows.iter_mut().for_each(|h| (h.bad, h.tail) = (false, 0));
+                }
+                if !picked.is_empty() {
+                    self.collect(kind, &picked, false);
+                }
+            }
+            if self.u.join(CONTACT).exists() {
+                let text = b"Email Address,Primary\nalex@example.com,Yes\n";
+                let file = write_file(self.u, CONTACT, text);
+                try_run(self.u, &["collect".into(), "linkedin".into(), file]);
+                self.m.contact.clear();
+            }
+            let wrong = judge_state(self.u, &self.m, false);
+            if !wrong.is_empty() {
+                return wrong;
+            }
+            // With every file fixed and none gone, no `put` is needed.
+            let (out, _) = answers(self.u);
+            for list in ["addresses", "activities"] {
+                let gone = (0..PATHS.len()).any(|p| {
+                    LISTS[PATHS[p].0].0 == list
+                        && !self.m.disk[p].exists
+                        && !(self.m.known[p].is_empty() && self.m.whole[p].is_empty())
+                });
+                if never_put && !gone && !self.m.older_open(list) && held(&out, list) {
+                    return vec![
+                        format!("{list}: still blocks after the files are fixed"),
+                        out,
+                    ];
+                }
+            }
+        }
+        for list in ["addresses", "activities"] {
+            if held(&answers(self.u).0, list) {
+                self.put(list, true);
+            }
+        }
+        let (out, _) = answers(self.u);
+        if ["addresses", "activities"].iter().any(|l| held(&out, l)) {
+            return vec!["still blocks after every named step".into(), out];
+        }
+        judge_state(self.u, &self.m, false)
+    }
+}
+
 /// One random history, judged after every step.
 fn history(seed: u64, u: &Path) -> Option<String> {
-    let mut r = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
-    let mut m = Model {
-        disk: vec![vec![]; PATHS.len()],
-        known: vec![vec![]; PATHS.len()],
-        ..Model::default()
+    let mut h = History {
+        u,
+        r: Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1),
+        m: Model::new(),
+        next: 0,
+        log: vec![],
     };
-    let mut next_marker = 0;
     let mut clean = true;
-    let mut log: Vec<String> = vec![];
+    let mut never_put = true;
+    if h.r.chance(4) {
+        h.start_from_main();
+        clean = false;
+        let wrong = judge_state(u, &h.m, clean);
+        if !wrong.is_empty() {
+            return h.fail(seed, wrong);
+        }
+    }
     // What the puts covered, in the draft each version keeps.
     let mut at: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for _ in 0..3 + r.n(6) {
+    for _ in 0..3 + h.r.n(6) {
         let before = versions(u);
-        let covered = m.covered.clone();
-        match r.n(10) {
+        let covered = h.m.covered.clone();
+        match h.r.n(12) {
             0 | 1 => {
-                // A put of one list: some of the saved rows and one of the owner's own.
-                let list = LISTS[r.n(2) as usize].0;
-                let mut rows: Vec<Value> = draft(u)
-                    .get(list)
-                    .and_then(Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-                rows.retain(|_| !r.chance(3));
-                let mut own =
-                    json!({"from": "1990-01-01", "to": "1990-02-01", "country": "Canada"});
-                if list == "activities" {
-                    own["what"] = json!("own");
-                }
-                rows.push(own);
-                let toml = D::to_toml(&A::Answers::from_iter([(list.to_string(), json!(rows))]));
-                put(u, &toml);
-                for (p, (t, _)) in PATHS.iter().enumerate() {
-                    if LISTS[*t].0 == list {
-                        for (line, h) in &m.known[p] {
-                            m.covered.insert(key(p, *line, h));
-                        }
-                    }
-                }
-                clean = false;
-                log.push(format!("put {list}: {toml:?}"));
+                let list = LISTS[h.r.n(2) as usize].0;
+                h.put(list, false);
+                (clean, never_put) = (false, false);
             }
             2 if !before.is_empty() => {
-                let name = before[r.n(before.len() as u64) as usize].clone();
+                let name = before[h.r.n(before.len() as u64) as usize].clone();
                 try_run(u, &["restore".to_string(), name.clone()]);
-                m.covered = at.get(&name).cloned().unwrap_or_default();
+                h.m.covered = at.get(&name).cloned().unwrap_or_default();
                 clean = false;
-                log.push(format!("restore {name}"));
+                h.log.push(format!("restore {name}"));
             }
+            3 => h.collect_all(),
             _ => {
-                let kind = r.n(2);
+                let kind = h.r.n(2) as usize;
                 let mine: Vec<usize> = (0..PATHS.len())
                     .filter(|p| (PATHS[*p].0 == 0) == (kind == 0))
                     .collect();
                 let mut picked: Vec<usize> = vec![];
-                for _ in 0..1 + r.n(3) {
-                    let p = mine[r.n(mine.len() as u64) as usize];
+                for _ in 0..1 + h.r.n(3) {
+                    let p = mine[h.r.n(mine.len() as u64) as usize];
                     if !picked.contains(&p) {
                         picked.push(p);
                     }
                 }
-                let mut args = vec![
-                    "collect".to_string(),
-                    if kind == 0 { "leases" } else { "linkedin" }.to_string(),
-                ];
                 for &p in &picked {
-                    let (table, path) = PATHS[p];
-                    let mut blank = false;
-                    // The owner edits the file, renames another one to it, or leaves it.
-                    match r.n(8) {
-                        0 => m.disk[p].clear(),
-                        1 => {
-                            m.disk[p].clear();
-                            blank = true;
-                        }
-                        2 => m.disk[p].iter_mut().for_each(|h| h.bad = false),
-                        3 => {
-                            let from = mine[r.n(mine.len() as u64) as usize];
-                            // Never a file this command still has to read.
-                            if PATHS[from].0 == table && !picked.contains(&from) {
-                                m.disk[p] = std::mem::take(&mut m.disk[from]);
-                                let _ = std::fs::remove_file(u.join(PATHS[from].1));
-                            }
-                        }
-                        4 if !m.disk[p].is_empty() => {
-                            let i = r.n(m.disk[p].len() as u64) as usize;
-                            m.disk[p].remove(i);
-                        }
-                        // The same row in two files.
-                        5 => {
-                            let all: Vec<Home> = (0..PATHS.len())
-                                .filter(|q| PATHS[*q].0 == table && *q != p)
-                                .flat_map(|q| m.disk[q].clone())
-                                .collect();
-                            if !all.is_empty() {
-                                let h = all[r.n(all.len() as u64) as usize].clone();
-                                if !m.disk[p].iter().any(|x| x.marker == h.marker) {
-                                    m.disk[p].push(h);
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                    if m.disk[p].is_empty() && !blank && !r.chance(3) {
-                        for _ in 0..1 + r.n(3) {
-                            next_marker += 1;
-                            m.disk[p].push(Home {
-                                marker: format!("M{next_marker}"),
-                                year: 2000 + r.n(20),
-                                bad: r.chance(3),
-                            });
-                        }
-                    }
-                    let file = u.join(path);
-                    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-                    std::fs::write(&file, text_of(table, &m.disk[p], blank)).unwrap();
-                    args.push(file.to_string_lossy().to_string());
+                    h.edit(p, &picked);
                 }
-                let said = try_run(u, &args);
-                assert!(!said.starts_with("cannot read"), "{said}");
-                for &p in &picked {
-                    m.collect(p);
-                }
-                let shown: Vec<_> = picked.iter().map(|p| (PATHS[*p].1, &m.disk[*p])).collect();
-                log.push(format!("collect {shown:?}"));
+                let contact = kind == 1 && h.r.chance(3);
+                h.collect(kind, &picked, contact);
             }
         }
         for v in versions(u) {
@@ -1096,21 +1476,17 @@ fn history(seed: u64, u: &Path) -> Option<String> {
                 at.insert(v, covered.clone());
             }
         }
-        let wrong = judge_state(u, &m, clean);
+        let wrong = judge_state(u, &h.m, clean);
         if !wrong.is_empty() {
-            return Some(format!(
-                "seed {seed}, {} steps:\n{}\n{}",
-                log.len(),
-                log.join("\n"),
-                wrong.join("\n")
-            ));
+            return h.fail(seed, wrong);
         }
     }
-    None
+    let wrong = h.follow(never_put);
+    h.fail(seed, wrong)
 }
 
 #[test]
-fn no_row_is_lost_in_any_history() {
+fn no_row_is_lost_and_no_block_stays_in_any_history() {
     let mut bad = many(1000, history);
     // The shortest history first.
     bad.sort_by_key(String::len);
@@ -1123,7 +1499,7 @@ fn lists_and_named(u: &Path) -> (Value, Value, Vec<String>) {
     let mut fails: Vec<String> = answers(u)
         .0
         .lines()
-        .filter(|l| l.contains("not read"))
+        .filter(|l| l.contains("not read") || l.contains("do not agree"))
         .flat_map(|l| l.split("; "))
         .map(str::to_string)
         .collect();
@@ -1278,4 +1654,358 @@ fn a_damaged_draft_says_to_collect_every_reader_again() {
         out.contains("collect leases") && out.contains("collect linkedin"),
         "{out}"
     );
+}
+
+// ---- the second review ----
+
+/// A list the owner types: it answers what was read until now.
+fn put_home(u: &Path) {
+    put(
+        u,
+        "[[addresses]]\nfrom = \"2019-01-01\"\nto = \"present\"\ncountry = \"Canada\"\n",
+    );
+}
+fn put_job(u: &Path) {
+    put(
+        u,
+        "[[activities]]\nfrom = \"2019-01-01\"\nto = \"present\"\nwhat = \"Developer\"\n",
+    );
+}
+fn collect_bytes(u: &Path, kind: &str, name: &str, bytes: &[u8]) -> String {
+    let file = write_file(u, name, bytes);
+    try_run(u, &["collect".to_string(), kind.to_string(), file])
+}
+
+/// The first bad file is answered by a `put`. Another one at the same path is not.
+fn another_bad_file_is_open_again(tag: &str, first: &[u8], second: &[u8]) {
+    for (kind, name, list) in [
+        ("leases", "l.csv", "addresses"),
+        ("linkedin", "Positions.csv", "activities"),
+    ] {
+        let u = user(&format!("{tag}-{kind}"));
+        collect_bytes(&u, kind, name, first);
+        if kind == "leases" {
+            put_home(&u);
+        } else {
+            put_job(&u);
+        }
+        let (out, _) = answers(&u);
+        assert!(!held(&out, list), "{tag}: {out}");
+        collect_bytes(&u, kind, name, first);
+        let (out, _) = answers(&u);
+        assert!(!held(&out, list), "{tag}, the same file: {out}");
+        collect_bytes(&u, kind, name, second);
+        let (out, _) = answers(&u);
+        assert!(held(&out, list) && out.contains(name), "{tag}: {out}");
+    }
+}
+
+#[test]
+fn another_file_with_no_column_names_is_open_again() {
+    another_bad_file_is_open_again(
+        "headless",
+        b"2019-01-01,present,1 Example Street,Toronto,Canada\n",
+        b"2024-01-01,2025-03-01,9 Sample Avenue,Town,Freedonia\n",
+    );
+}
+
+#[test]
+fn another_file_that_is_not_utf8_is_open_again() {
+    another_bad_file_is_open_again("utf16-twice", &utf16("Canada"), &utf16("Freedonia"));
+}
+
+#[test]
+fn another_line_above_the_column_names_is_open_again() {
+    let file = |line: &str| {
+        format!(
+            "{line}\nfrom,to,country,Started On,Finished On\n2019-01-01,present,Canada,Jan 2019,\n"
+        )
+    };
+    another_bad_file_is_open_again(
+        "above",
+        file("My homes").as_bytes(),
+        file("2024-01-01 to 2025-03-01 9 Sample Avenue Freedonia").as_bytes(),
+    );
+}
+
+#[test]
+fn another_file_with_no_readable_row_is_open_again() {
+    another_bad_file_is_open_again(
+        "no-row",
+        b"Home list\n",
+        b"2024-01-01 to 2025-03-01 Freedonia\n",
+    );
+}
+
+const JOB_HEAD: &str = "Company Name,Title,Location,Started On,Finished On\n";
+
+#[test]
+fn two_files_that_give_one_job_with_other_days_are_both_named() {
+    let u = user("two-exports");
+    let old = format!("{JOB_HEAD}Example Corp,Developer,\"Toronto, Canada\",Jan 2019,\n");
+    let new = format!(
+        "{JOB_HEAD}Example Corp,Developer,\"Toronto, Canada\",Jan 2019,Nov 2025\nNew Corp,Developer,,Dec 2025,\n"
+    );
+    collect_bytes(&u, "linkedin", "e1/Positions.csv", old.as_bytes());
+    collect_bytes(&u, "linkedin", "e2/Positions.csv", new.as_bytes());
+    let (out, code) = answers(&u);
+    assert!(code != 0 && held(&out, "activities"), "{out}");
+    for words in [
+        "2019-01-01 to present",
+        "2019-01-01 to 2025-11-30",
+        "Positions.csv row 2",
+    ] {
+        assert!(out.contains(words), "{words}: {out}");
+    }
+    // One file is read again and they agree.
+    collect_bytes(&u, "linkedin", "e1/Positions.csv", new.as_bytes());
+    let (out, _) = answers(&u);
+    assert!(!held(&out, "activities"), "{out}");
+}
+
+#[test]
+fn two_files_that_disagree_about_a_home_block_until_a_put() {
+    let u = user("two-homes");
+    let head = "from,to,address,city,country,postal_code\n";
+    let home = "9 Sample Avenue,Town,Freedonia";
+    let one = format!("{head}2024-01-01,2025-03-01,{home},\n");
+    let two = format!("{head}2024-01-01,2024-02-01,{home},\n");
+    collect(&u, "leases", &[("one.csv", &one)]);
+    collect(&u, "leases", &[("one-fixed.csv", &two)]);
+    let (out, _) = answers(&u);
+    assert!(
+        held(&out, "addresses")
+            && out.contains("one.csv row 2")
+            && out.contains("one-fixed.csv row 2"),
+        "{out}"
+    );
+    let (police, _) = run(&u, &["police"]);
+    assert!(
+        !police.contains("certificate needed") || police.contains("not final"),
+        "{police}"
+    );
+    put_home(&u);
+    let (out, _) = answers(&u);
+    assert!(!held(&out, "addresses"), "{out}");
+}
+
+#[test]
+fn a_later_stay_at_one_home_is_fine_and_a_postal_code_does_not_hide_a_home() {
+    let head = "from,to,address,city,country,postal_code\n";
+    let home = "1 Example Street,Toronto,Canada";
+    for (tag, first, second, blocks) in [
+        ("back", "2019-01-01,2019-12-31", "2021-01-01,present", false),
+        ("postal", "2019-01-01,present", "2019-01-01,present", true),
+    ] {
+        let u = user(tag);
+        collect(
+            &u,
+            "leases",
+            &[("a.csv", &format!("{head}{first},{home},\n"))],
+        );
+        collect(
+            &u,
+            "leases",
+            &[("b.csv", &format!("{head}{second},{home},A1A 1A1\n"))],
+        );
+        let (out, _) = answers(&u);
+        assert_eq!(held(&out, "addresses"), blocks, "{tag}: {out}");
+    }
+}
+
+#[test]
+fn a_put_clears_a_main_draft_after_a_contact_file_failed_and_was_fixed() {
+    let u = user("contact-main");
+    collect(&u, "linkedin", &[("Positions.csv", JOBS)]);
+    let file = D::answers_file(&u);
+    let mut a = D::read_answers(&file).unwrap();
+    a.remove("_files");
+    a.remove("_files_for");
+    D::write_answers(&file, &a).unwrap();
+    collect_bytes(
+        &u,
+        "linkedin",
+        "Email Addresses.csv",
+        &utf16("Email Address\n"),
+    );
+    collect(
+        &u,
+        "linkedin",
+        &[(
+            "Email Addresses.csv",
+            "Email Address,Primary\nalex@example.com,Yes\n",
+        )],
+    );
+    put_job(&u);
+    let (out, _) = answers(&u);
+    assert!(!held(&out, "activities"), "{out}");
+}
+
+#[test]
+fn a_damaged_or_missing_record_of_the_files_blocks_until_a_put() {
+    for (tag, damage) in [
+        ("missing", None),
+        ("wrong-type", Some(json!("x"))),
+        ("empty", Some(json!({}))),
+    ] {
+        let u = user(&format!("record-{tag}"));
+        // An owner's list with an open row beside it.
+        put_home(&u);
+        collect(&u, "leases", &[("leases.csv", LEASES_BAD)]);
+        let file = D::answers_file(&u);
+        let mut a = D::read_answers(&file).unwrap();
+        a.remove("_files");
+        if let Some(v) = damage {
+            a.insert("_files".into(), v);
+        }
+        D::write_answers(&file, &a).unwrap();
+        let (out, code) = answers(&u);
+        assert!(code != 0 && held(&out, "addresses"), "{tag}: {out}");
+        // A collect does not clear it.
+        collect(&u, "leases", &[("leases.csv", LEASES)]);
+        let (out, _) = answers(&u);
+        assert!(out.contains("record of your leases files"), "{tag}: {out}");
+        put_home(&u);
+        let (out, _) = answers(&u);
+        assert!(
+            !held(&out, "addresses") && !held(&out, "activities"),
+            "{tag}: {out}"
+        );
+    }
+}
+
+#[test]
+fn a_fixed_contact_file_no_longer_blocks() {
+    let u = user("contact-fixed");
+    collect_bytes(&u, "linkedin", "src/PhoneNumbers.csv", &utf16("Number\n"));
+    let (out, _) = answers(&u);
+    assert!(held(&out, "activities"), "{out}");
+    collect(
+        &u,
+        "linkedin",
+        &[("PhoneNumbers.csv", "Number,Type\n+1 555 010 0000,Mobile\n")],
+    );
+    let (out, _) = answers(&u);
+    assert!(!held(&out, "activities"), "{out}");
+}
+
+#[test]
+fn collect_all_reads_the_kinds_after_a_file_with_no_readable_row() {
+    let u = user("all-after");
+    write_file(&u, "all/leases.csv", b"Home list\n");
+    write_file(&u, "all/Positions.csv", JOBS.as_bytes());
+    let dir = u.join("all").to_string_lossy().to_string();
+    let said = try_run(&u, &["collect-all".to_string(), dir]);
+    assert_eq!(
+        draft(&u)["activities"].as_array().unwrap().len(),
+        1,
+        "{said}"
+    );
+}
+
+#[test]
+fn no_output_shows_the_folder_of_a_file() {
+    let u = user("folders");
+    let folder = "Secret-Folder-Name";
+    let mut said = collect_bytes(
+        &u,
+        "leases",
+        &format!("{folder}/leases.csv"),
+        LEASES_BAD.as_bytes(),
+    );
+    said += &collect_bytes(&u, "leases", &format!("{folder}/utf.csv"), &utf16("x"));
+    // Two files that disagree, so the message with both rows is printed too.
+    for (name, to) in [("one.csv", "2025-03-01"), ("two.csv", "2024-02-01")] {
+        let text = format!(
+            "from,to,address,city,country,postal_code\n2024-01-01,{to},9 Sample Avenue,Town,Freedonia,\n"
+        );
+        said += &collect_bytes(&u, "leases", &format!("{folder}/{name}"), text.as_bytes());
+    }
+    for args in [
+        &["answers"][..],
+        &["show"],
+        &["status"],
+        &["police"],
+        &["questions"],
+    ] {
+        said += &try_run(&u, &args.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    }
+    assert!(said.contains("leases.csv row 3"), "{said}");
+    assert!(said.contains("two.csv row 2"), "{said}");
+    assert!(!said.contains(folder), "{said}");
+}
+
+#[test]
+fn show_leaves_out_the_record_of_the_files() {
+    let u = user("show-record");
+    collect(&u, "leases", &[("leases.csv", LEASES_BAD)]);
+    let (shown, _) = run(&u, &["show"]);
+    assert!(!shown.contains("_files"), "{shown}");
+}
+
+#[test]
+fn a_row_with_another_country_is_not_in_your_list() {
+    let u = user("country");
+    put_home(&u);
+    collect(
+        &u,
+        "leases",
+        &[(
+            "leases.csv",
+            "from,to,country\n2019-01-01,present,Freedonia\n",
+        )],
+    );
+    let (out, _) = answers(&u);
+    assert!(
+        out.contains("leases.csv row 2") && out.contains("not in your list"),
+        "{out}"
+    );
+}
+
+#[test]
+fn the_evidence_page_says_police_is_not_final_while_a_home_row_is_open() {
+    use paperbeaver::paperwork::citizenship::evidence::{EvidenceInput, evidence_page};
+    let u = user("page");
+    let page = |u: &Path| {
+        let answers = draft(u);
+        let rows = D::status(&answers, TODAY);
+        let coverage = D::coverage(&rows);
+        evidence_page(&EvidenceInput {
+            answers: &answers,
+            rows: &rows,
+            coverage: &coverage,
+            police: None,
+            images: &[],
+            today: TODAY,
+        })
+    };
+    collect(&u, "leases", &[("leases.csv", LEASES)]);
+    assert!(!page(&u).contains("Not final"));
+    collect(&u, "leases", &[("abroad.csv", ABROAD_OPEN)]);
+    assert!(page(&u).contains("Not final"));
+}
+
+#[test]
+fn a_refused_collect_names_its_reason_and_a_pdf_is_not_called_a_csv() {
+    for (tag, bytes, word) in [
+        ("pdf", &b"%PDF-1.7\n\xe2\xe3\n"[..], "a PDF, not a CSV file"),
+        (
+            "zip",
+            &b"PK\x03\x04\x14\x00\xff"[..],
+            "a ZIP or spreadsheet file",
+        ),
+        ("latin", &b"Caf\xe9\n"[..], "save it as UTF-8 CSV"),
+    ] {
+        let u = user(&format!("reason-{tag}"));
+        let said = collect_bytes(&u, "leases", "lease-2019.pdf", bytes);
+        assert!(
+            said.contains("no readable row") && said.contains(word),
+            "{said}"
+        );
+        assert_eq!(
+            said.contains("save it as UTF-8 CSV"),
+            tag == "latin",
+            "{said}"
+        );
+    }
 }

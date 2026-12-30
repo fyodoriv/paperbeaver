@@ -77,6 +77,11 @@ For each source the owner gives: read it, write its text to a scratch file under
 run `bin/paperbeaver citizenship collect <kind> <file>`, then delete the scratch file.
 The collector prints which keys it added, never a value.
 
+**Use one file name per source** (`leases.csv`, `Positions.csv`), in the same folder each time.
+A fixed file under a new name is a second file. When `answers` says two files do not agree about a
+home, job or school, do not choose a day: ask the owner which days are right, fix the source, and
+collect that same file again, or have the owner `put` the checked list.
+
 **Hand a section back to the collectors.** A `put` of one key marks its whole section
 (`contact`, `taxes`, `name`) as the owner's: later collects only fill its missing keys. `put`
 cannot remove one key either. To hand it back, run `bin/paperbeaver citizenship versions` and

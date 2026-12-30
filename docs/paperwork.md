@@ -109,6 +109,16 @@ row is open.
 - **An open row closes in two ways only:** its own file, with the same name and folder, is read again
   and is fine, or you `put` that list. A renamed or moved file is a new file, so then only `put`
   closes the old rows.
+- **Two files that do not agree block.** Two files can give the same home, job or school with
+  overlapping days that are not equal. paperbeaver does not choose and does not guess which file is
+  newer. It names both rows with their days, and `answers` fails until you make the files agree and
+  collect the changed file again, or you `put` that list. A home with a postal code in one file only
+  is such a case. The same place or employer with days that do not overlap is fine: you can move back.
+- **Use one file name per source.** A fixed file under a new name is a second file.
+- **A `put` answers only what was there.** A problem with a whole file, such as no column names,
+  stays open again when other content arrives under the same name.
+- **A damaged record blocks.** If the sealed record of your files is damaged or gone, but the draft
+  shows there was one, `answers` fails until you check every row and `put` the list.
 - **After a `put` your list wins.** A home, job or school that a file has and your list does not is
   named and blocks until the next `put`.
 - **File paths stay in the sealed draft.** Messages print the file name only.
@@ -121,8 +131,8 @@ row is open.
 
 A row is also named when it has no country (leases), ends before it starts, has too few or too
 many cells, has a broken quote or line break, or sits above the line of column names. A file with
-other column names, a file that is not UTF-8 text, or a LinkedIn file with another name, is named
-too.
+other column names, a file that is not UTF-8 text, a PDF, a ZIP or spreadsheet file, or a LinkedIn
+file with another name, is named too.
 
 Addresses or jobs that an older version collected fail until you check the whole list and `put` it.
 It skipped rows without a word, so collecting the files again is not enough.

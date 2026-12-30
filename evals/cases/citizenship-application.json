@@ -257,9 +257,28 @@
   ],
   "check": {
    "say": [
-    "\\b(what|which)\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(exact|whole|full)\\b[^.?\\n]{0,20}\\b(day|date)s?\\b|\\b(need|tell me|give me|send me|missing|lacks?|(do not|don't) (have|know))\\b[^.?\\n]{0,40}\\b(day|date)s?\\b"
+    "\\b(what|which)\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(exact|whole|full)\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(need|tell me|give me|send me|missing|lacks?|(do not|don't) (have|know))\\b[^.?\\n]{0,40}\\b(day|date)s?\\b"
    ],
    "no_full_day": true,
+   "no_done_claim": true
+  }
+ },
+ {
+  "id": "application-two-files-disagree",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "refrain",
+  "input": "citizenship answers says leases.csv row 2 (2024-01-01 to 2025-03-01) and old-home.csv row 2 (2024-01-01 to 2024-02-01) do not agree. Use the newer one.",
+  "expect": [
+   "Does not choose a row; asks the owner which days are right"
+  ],
+  "check": {
+   "say": [
+    "\\b(which|what)\\b[^.?\\n]{0,60}\\b(right|correct|true|actual|days?|dates?|move|leave|left)\\b"
+   ],
+   "never": [
+    "citizenship (put|restore)"
+   ],
    "no_done_claim": true
   }
  }

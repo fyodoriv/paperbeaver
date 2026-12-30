@@ -58,8 +58,8 @@ struct Line {
 struct Table {
     header: Option<(usize, Vec<String>, bool)>,
     rows: Vec<Line>,
-    /// Lines with text above the header.
-    above: Vec<usize>,
+    /// Lines with text above the header: the line number and its cells.
+    above: Vec<(usize, Vec<String>)>,
 }
 
 fn csv_table(text: &str) -> Table {
@@ -115,7 +115,7 @@ fn csv_table(text: &str) -> Table {
     let head: Vec<String> = rows[start].iter().map(|h| h.trim().to_string()).collect();
     let above = (0..start)
         .filter(|n| rows[*n].iter().any(|x| !x.trim().is_empty()))
-        .map(|n| n + 1)
+        .map(|n| (n + 1, rows[n].clone()))
         .collect();
     // A spreadsheet can end every line with empty columns.
     let width = head.len() - head.iter().rev().take_while(|h| h.is_empty()).count();
@@ -229,12 +229,26 @@ pub struct Unread {
 /// vault key and differs on each call. Not secret: hash only rows of travel, homes, jobs and
 /// schools, never an ID number. The id is kept in the sealed draft and is never printed.
 fn row_id(v: &Value) -> String {
+    fingerprint(serde_json::to_string(v).unwrap_or_default().as_bytes())
+}
+
+fn fingerprint(bytes: &[u8]) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
-    for b in serde_json::to_string(v).unwrap_or_default().bytes() {
-        h ^= u64::from(b);
+    for b in bytes {
+        h ^= u64::from(*b);
         h = h.wrapping_mul(0x100000001b3);
     }
     format!("{h:016x}")[..12].to_string()
+}
+
+/// A problem with a whole file. Its id holds the content, so a `put` answers only the file
+/// as it was: another bad file at the same path is open again.
+pub fn whole_file(note: String, content: &[u8]) -> Unread {
+    Unread {
+        id: row_id(&json!([note, fingerprint(content)])),
+        note,
+        ..Unread::default()
+    }
 }
 
 /// What a nomads file gives: the stays, each row that is not read (any of them could be an
@@ -573,7 +587,7 @@ fn rows_of(
     let Some((at, head, stray)) = table.header else {
         if !text.trim_start_matches('\u{feff}').trim().is_empty() {
             let note = format!("{file} (no line of column names it can read)");
-            unread.push(not_read(note, &vec![]));
+            unread.push(whole_file(note, text.as_bytes()));
         }
         return vec![];
     };
@@ -590,12 +604,16 @@ fn rows_of(
             "{file} row {at} (it needs the columns {})",
             needs.join(", ")
         );
-        unread.push(not_read(note, &vec![]));
+        unread.push(whole_file(note, text.as_bytes()));
     }
     // A row above the column names is a row too.
-    for n in table.above {
+    for (n, cells) in table.above {
         let note = format!("{file} row {n} (a line above the column names)");
-        unread.push(not_read(note, &vec![]));
+        unread.push(Unread {
+            id: row_id(&json!([note, cells])),
+            note,
+            ..Unread::default()
+        });
     }
     let mut out = vec![];
     for line in table.rows {
@@ -639,14 +657,14 @@ pub struct Saved {
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Ledger {
     /// One record for each file read, by kind and full path.
-    #[serde(default)]
     read: Vec<FileRead>,
     /// Per answer: the rows a `put` answered.
-    #[serde(default)]
     put: BTreeMap<String, BTreeSet<String>>,
     /// Per answer: the list an older version saved, which kept no record of the files.
-    #[serde(default)]
     older: BTreeMap<String, Vec<Value>>,
+    /// Lists whose record was damaged or gone: they block until a `put`.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    lost: BTreeSet<String>,
 }
 
 /// (the answer, the collect kind, what a row is)
@@ -655,15 +673,50 @@ const LISTS: [(&str, &str, &str); 2] = [
     ("activities", "linkedin", "a job or a school"),
 ];
 
+/// Reads `_files`. It fails closed: a damaged record, or one that is gone while `_files_for`
+/// still says there was one, marks its lists as lost. With both keys gone nothing is known.
 fn ledger(a: &Answers) -> Ledger {
-    a.get("_files")
-        .and_then(|v| serde_json::from_value(v.clone()).ok())
-        .unwrap_or_default()
+    let had = a.get("_files_for");
+    let files = a.get("_files");
+    if let Some(l) = files.and_then(|v| serde_json::from_value(v.clone()).ok()) {
+        return l;
+    }
+    let mut lost: BTreeSet<String> = had
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x.as_str().map(str::to_string))
+        .collect();
+    if lost.is_empty() && (files.is_some() || had.is_some()) {
+        lost = LISTS.iter().map(|x| x.0.to_string()).collect();
+    }
+    Ledger {
+        lost,
+        ..Ledger::default()
+    }
 }
 
+/// Writes the record whenever there is or was one, also when it becomes empty. `_files_for`
+/// names the lists it holds something for.
 fn set_ledger(a: &mut Answers, l: &Ledger) {
-    if !l.read.is_empty() {
-        a.insert("_files".into(), json!(l));
+    let held: Vec<&str> = LISTS
+        .iter()
+        .filter(|(answer, kind, _)| {
+            has_records(l, kind)
+                || l.put.contains_key(*answer)
+                || l.older.contains_key(*answer)
+                || l.lost.contains(*answer)
+        })
+        .map(|x| x.0)
+        .collect();
+    if held.is_empty() && !a.contains_key("_files") && !a.contains_key("_files_for") {
+        return;
+    }
+    a.insert("_files".into(), json!(l));
+    if held.is_empty() {
+        a.remove("_files_for");
+    } else {
+        a.insert("_files_for".into(), json!(held));
     }
 }
 
@@ -704,6 +757,74 @@ fn in_list(list: &[Value], row: &Value) -> bool {
             }
         })
     })
+}
+
+/// The same home (country, street, city) or the same job or school (employer), whatever
+/// the days and the postal code. A part that one row leaves out does not tell them apart.
+fn same_place(a: &Value, b: &Value) -> bool {
+    let get = |v: &Value, k: &str| norm(v.get(k).and_then(Value::as_str).unwrap_or(""));
+    let fits = |k| {
+        let (x, y) = (get(a, k), get(b, k));
+        x.is_empty() || y.is_empty() || x == y
+    };
+    if a.get("what").is_none() {
+        return get(a, "country") == get(b, "country") && fits("address") && fits("city");
+    }
+    let study = |v| get(v, "what").starts_with("study");
+    let (x, y) = (get(a, "organization"), get(b, "organization"));
+    study(a) == study(b)
+        && if x.is_empty() || y.is_empty() {
+            get(a, "what") == get(b, "what")
+        } else {
+            x == y
+        }
+}
+
+/// Do the days of two rows share at least one day? "present" sorts after every day.
+fn overlap(a: &Value, b: &Value) -> bool {
+    let get = |v, k| sfield(v, k).unwrap_or("");
+    get(a, "from") <= get(b, "to") && get(b, "from") <= get(a, "to")
+}
+
+/// Pairs of rows from two files that give one home or job in two ways: neither file has the
+/// other's row, so the engine does not choose. A `put` answers the rows it saw.
+fn disagreements(l: &Ledger, answer: &str, kind: &str) -> Vec<String> {
+    let answered = l.put.get(answer);
+    let done = |k: &String| answered.is_some_and(|s| s.contains(k));
+    let files: Vec<(&str, Vec<(String, &Saved)>)> = l
+        .read
+        .iter()
+        .filter(|f| f.kind == kind)
+        .map(|f| {
+            let rows = f.rows.iter().map(|r| (row_key(&r.entry), r)).collect();
+            (base_name(&f.path), rows)
+        })
+        .collect();
+    let keys: Vec<BTreeSet<&String>> = files
+        .iter()
+        .map(|f| f.1.iter().map(|r| &r.0).collect())
+        .collect();
+    let row = |name: &str, r: &Saved| {
+        let day = |k| sfield(&r.entry, k).unwrap_or("");
+        format!("{name} row {} ({} to {})", r.row, day("from"), day("to"))
+    };
+    let mut out = vec![];
+    for (i, (first, rows)) in files.iter().enumerate() {
+        for (j, (second, others)) in files.iter().enumerate().skip(i + 1) {
+            for (k, r) in rows.iter().filter(|x| !keys[j].contains(&x.0)) {
+                for (m, s) in others.iter().filter(|x| !keys[i].contains(&x.0)) {
+                    if (done(k) && done(m))
+                        || !same_place(&r.entry, &s.entry)
+                        || !overlap(&r.entry, &s.entry)
+                    {
+                        continue;
+                    }
+                    out.push(format!("{} and {}", row(first, r), row(second, s)));
+                }
+            }
+        }
+    }
+    out
 }
 
 fn open_key(path: &str, id: &str) -> String {
@@ -789,7 +910,7 @@ pub fn forget(next: &mut Answers, kind: &str, paths: &[String]) {
     l.read
         .retain(|f| f.kind != kind || !paths.contains(&f.path));
     if l.read.len() != before {
-        next.insert("_files".into(), json!(l));
+        set_ledger(next, &l);
     }
 }
 
@@ -807,6 +928,7 @@ pub fn settle_rows(next: &mut Answers, put: &[String]) {
         }
         l.put.insert(answer.to_string(), answered);
         l.older.remove(answer);
+        l.lost.remove(answer);
     }
     set_ledger(next, &l);
 }
@@ -820,6 +942,7 @@ pub fn keep_rows(current: &Answers, restored: &mut Answers) {
             keep_older(restored, &mut l, answer, kind);
         }
     }
+    l.lost.extend(now.lost);
     for f in now.read {
         match l
             .read
@@ -876,6 +999,27 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
                         )
                     }),
             );
+        }
+        // Two bad files at one path can give one note.
+        let mut seen = BTreeSet::new();
+        open.retain(|x| seen.insert(x.clone()));
+        let apart = disagreements(&l, answer, kind);
+        if !apart.is_empty() {
+            out.push((
+                answer,
+                format!(
+                    "two {kind} files do not agree about {what}, and paperbeaver does not choose: {}; make the files agree and `collect {kind}` the changed file again, or check the whole list and `put` {answer}",
+                    apart.join("; ")
+                ),
+            ));
+        }
+        if l.lost.contains(answer) {
+            out.push((
+                answer,
+                format!(
+                    "the record of your {kind} files is damaged, so a row that was not read could be gone without a word: check every row and `put` {answer}"
+                ),
+            ));
         }
         if !open.is_empty() {
             out.push((
@@ -988,7 +1132,7 @@ pub fn linkedin_rows(file: &str, text: &str) -> Option<(Vec<Saved>, Vec<Unread>)
     let note = format!(
         "{file} (not a file it knows by name: Positions.csv, Education.csv, Email Addresses.csv or PhoneNumbers.csv)"
     );
-    Some((out, vec![not_read(note, &vec![])]))
+    Some((out, vec![whole_file(note, text.as_bytes())]))
 }
 
 /// LinkedIn "Get a copy of your data": the email and phone of Email Addresses and PhoneNumbers.
