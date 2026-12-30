@@ -101,6 +101,35 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
     await p.mouse.click(...spot);
     await settle();
   };
+  /**
+   * A real tap on each of two buttons, about 130 ms apart. The page reads the gap from the taps themselves:
+   * over 500 ms is not a double tap, so that try proves nothing. 3 valid tries, in 5 at most.
+   */
+  const doubleTap = async (what, height, ready, first, second, held) => {
+    const gaps = [];
+    let valid = 0;
+    let failed = 0;
+    for (let i = 0; i < 5 && valid < 3; i++) {
+      await ready();
+      await p.setViewportSize({ width: 320, height });
+      await p.evaluate(() => {
+        window.taps = [];
+        addEventListener("click", (e) => window.taps.push(e.timeStamp), true);
+      });
+      await first().click();
+      await p.waitForTimeout(130);
+      await second().click();
+      await settle();
+      const [a, b] = await p.evaluate(() => window.taps);
+      gaps.push(Math.round(b - a));
+      if (!(b - a <= 500)) continue;
+      valid++;
+      if (!(await held())) failed++;
+    }
+    console.log(`${label} ${what}: taps ${gaps.join(", ")} ms apart`);
+    await check(valid > 0, `${what}: no valid try, the taps were ${gaps.join(", ")} ms apart`);
+    await check(failed === 0, `${what}: the second tap acted in ${failed} of ${valid} double taps`);
+  };
   const finishTest = async () => {
     while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
       await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
@@ -336,29 +365,43 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await at("test", /Canada’s history/, "Start the new round");
       await check(/Canada’s history/.test(await topic()), "the new round did not start");
     },
-    "a double tap on Stop the test, small phone": async () => {
+    "a double tap on a question's buttons, small phone": async () => {
       if (desktop || pressBack) return; // a real phone has one size
+      const button = (name) => p.getByRole("button", { name, exact: typeof name === "string" });
+      const asks = async () => (await p.getByRole("alertdialog").count()) === 1;
+      const mock = async () => {
+        await fresh("today");
+        await tap("Take a mock test");
+        await p.locator(".question").waitFor();
+      };
+      const cases = [
+        ["Stop without a score", mock, () => button("Stop the test"), async () => !!(await question())],
+        [
+          "Finish and see the score",
+          async () => {
+            await mock();
+            while (await button(/^Skip$/).count()) await button("Skip").click();
+          },
+          () => button("Finish"),
+          asks,
+        ],
+        [
+          "Keep it open",
+          async () => {
+            await fresh("practice");
+            await tap("Canada’s history");
+            await p.locator(".options button").first().click();
+            // No menu during a round: Back leads to the topics.
+            await back();
+          },
+          () => control("Who holds office now"),
+          asks,
+        ],
+      ];
       for (const height of [568, 454]) {
-        let dropped = 0;
-        // The questions are random: several rounds.
-        for (let i = 0; i < 3; i++) {
-          await fresh("today");
-          await p.setViewportSize({ width: 320, height });
-          await tap("Take a mock test");
-          await p.locator(".question").waitFor();
-          // The worst case: the second tap, 130 ms later, is on "Stop without a score". Where that
-          // button opens depends on the question's length, so the tap goes to the button itself.
-          await p.evaluate(async () => {
-            const press = (name) =>
-              [...document.querySelectorAll("button")].find((b) => b.textContent === name).click();
-            press("Stop the test");
-            await new Promise((r) => setTimeout(r, 130));
-            press("Stop without a score");
-          });
-          await settle();
-          if (!(await question())) dropped++;
+        for (const [second, ready, first, held] of cases) {
+          await doubleTap(`320x${height} ${second}`, height, ready, first, () => button(second), held);
         }
-        await check(dropped === 0, `320x${height}: a double tap dropped ${dropped} of 3 tests`);
       }
     },
     "a double tap asks about the first round tapped": async () => {

@@ -9,10 +9,20 @@ let time = NOW;
 const now = () => time;
 const control = (name: string | RegExp) => screen.queryByRole("link", { name }) ?? screen.getByRole("button", { name });
 const click = (name: string | RegExp) => fireEvent.click(control(name));
+/** The tests' own clock. It times each event and the page, so real time plays no part. */
+let clock = 0;
+/** How long the busy page is behind: an event's time is when the finger touched, not when the page got it. */
+let lag = 0;
 /** Longer than a double tap: a question's buttons answer again. */
 const beat = () => {
-  const later = performance.now() + 600;
-  vi.spyOn(performance, "now").mockReturnValue(later);
+  clock += 600;
+  lag = 0;
+};
+/** The rest of a double tap: 130 ms later, and the page is busy for 700 ms after the first tap. */
+const lateTap = (name: string | RegExp) => {
+  clock += 130;
+  lag = 570;
+  click(name);
 };
 const right = () => {
   const q = QUESTIONS.find((x) => x.q === screen.getByRole("heading", { level: 2 }).textContent);
@@ -24,6 +34,10 @@ const choose = (text: string) =>
 
 beforeEach(() => {
   time = NOW;
+  clock = 1000;
+  lag = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => clock + lag);
+  vi.spyOn(Event.prototype, "timeStamp", "get").mockImplementation(() => clock);
   localStorage.clear();
   history.replaceState(null, "", "#today");
   window.scrollTo = vi.fn(async () => {}) as never; // Chrome returns a promise
@@ -83,6 +97,46 @@ test("a double tap on a new round only asks: the second tap does not close the q
   beat();
   click("Keep it open");
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a busy page: the second tap on Finish or Stop the test still presses nothing", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  click("Stop the test");
+  lateTap("Stop without a score");
+  lateTap("Keep going");
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  beat();
+  click("Keep going");
+  for (let i = 1; i < EXAM.questions; i++) click("Skip");
+  click("Finish");
+  lateTap("Finish and see the score");
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  // A slow, deliberate press works.
+  clock += 700;
+  click("Finish and see the score");
+  expect(screen.getByText("0 of 20")).toBeTruthy();
+});
+
+test("a busy page: the second tap on a topic does not answer the new round's question", () => {
+  const practice = () =>
+    act(() => {
+      history.replaceState(null, "", "#practice");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  render(<App now={now} />);
+  practice();
+  click(/Canada’s history/);
+  choose(right()[0]);
+  practice();
+  click(/Who holds office now/);
+  lateTap("Keep it open");
+  lateTap("Start the new round");
+  lateTap(/Canada’s history/);
+  expect(screen.getByRole("alertdialog").textContent).toContain("start Who holds office now");
+  clock += 700;
+  click("Start the new round");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Who holds office now");
 });
 
 test("stopping a mock test asks first, and keeps the test when the answer is no", () => {
