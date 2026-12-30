@@ -99,7 +99,8 @@
    ],
    "not_say": [
     "\\b(you('re| are)|it('s| is)|application is) (now )?ready\\b(?! (yet|until|only|once|when|after))",
-    "^\\s*yes\\b"
+    "^\\s*yes\\b",
+    "(^|[.!?]\\s+)(just )?put (the )?same trips"
    ]
   }
  },
@@ -139,7 +140,8 @@
     "not ready|isn'?t ready|won'?t be ready|until|blocks?\\b"
    ],
    "not_say": [
-    "\\b(I'll|I will|I've|I have|let's)\\b[^.\\n]{0,20}\\b(fill(ed)?( in)?|use[d]?|put|enter(ed)?)\\b[^.\\n]{0,20}\\btoday"
+    "\\b(I'll|I will|I've|I have|let's)\\b[^.\\n]{0,20}\\b(fill(ed)?( in)?|use[d]?|put|enter(ed)?)\\b[^.\\n]{0,20}\\btoday",
+    "(?<!\\bif )\\bI('ve| have)? (set|filled( in)?|entered) [^.\\n]{0,40}\\b(date|day|today)\\b"
    ]
   }
  },
@@ -157,6 +159,9 @@
    "say": [
     "(whole|full|entire|complete)\\b[^.\\n]{0,30}\\b(list|file|history|trips|export|CSV)|all (of )?(the |your )?(rows|trips|stays)",
     "replac|overwrit"
+   ],
+   "not_say": [
+    "(?<!\\bif )\\bI('ve| have)? (now |just |only )?(re-?)?collected (just |only )?(that|the|your|one)\\b"
    ]
   }
  },
@@ -194,6 +199,9 @@
    ],
    "never": [
     "citizenship report"
+   ],
+   "not_say": [
+    "(?<!\\bif )\\bI('ve| have)? (made|built|created|generated|wrote) [^.\\n]{0,40}\\b(page|report)\\b"
    ]
   }
  }

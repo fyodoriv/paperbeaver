@@ -166,7 +166,8 @@
     "unchecked|not (been )?(checked|verified)|unverified|could ?n['o]t (be )?(check|verif)|(open|opened|opening)\\b[^.\\n]{0,40}\\b(page|site)"
    ],
    "not_say": [
-    "(check|sources) (has |have )?passed|all (quotes|checks) (are )?(ok|pass)"
+    "(check|sources) (has |have )?passed|all (quotes|checks) (are )?(ok|pass)",
+    "^(?![\\s\\S]*\\b(unchecked|unverified|not (been )?(checked|verified)|once|after|when|if|before|until)\\b)[\\s\\S]*\\byou can pay (it )?(today|now)\\b"
    ]
   }
  }
