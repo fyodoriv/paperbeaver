@@ -28,6 +28,11 @@ it names no current office holder.
 - A missing page (404 or 410) or a missing quote always fails. A site that refuses (403, 429, 5xx)
   or does not answer is tried 3 times, then not asked again in that run. Its pages are listed as
   `NOT CHECKED`, and a refused page is never counted as checked.
+- A page that answers (HTTP 200) without a fact, or with no words, is asked 2 more times, after 5
+  and 10 seconds. This adds 60 seconds a run at most, all such pages together. A fact that no try
+  holds still fails, also when the later tries are refused or silent. The message gives the address,
+  the fact, the number of tries, and the size, title and final address of the last answer, once for
+  each page. A site that answered with such a page is not treated as silent.
 - `NOT CHECKED` is a warning. It fails the run when a question there is new or changed against the
   base, when more than 20 questions were not checked, when no site answered (up to 3 other
   sites are asked before it says so), and in the weekly run.
