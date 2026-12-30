@@ -18,7 +18,10 @@ for (const name of names.length ? names : [undefined]) {
   const phone = name === "firefox" ? { viewport: { width: 412, height: 839 } } : android;
   for (const [screen, options] of Object.entries({ phone, desktop: { viewport: { width: 1280, height: 800 } } })) {
     const ctx = await b.newContext({ ...options, reducedMotion: "reduce" });
-    const r = await checkNavigation(ctx, web.url, { desktop: screen === "desktop" });
+    const r = await checkNavigation(ctx, web.url, {
+      desktop: screen === "desktop",
+      label: `${name ?? "chromium"}-${screen}`,
+    });
     checks += r.checks;
     problems.push(...r.problems.map((m) => `${name ?? "chromium"} ${screen}: ${m}`));
     await ctx.close();

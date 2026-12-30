@@ -1,4 +1,6 @@
 // The steps of navigation.mjs, for any browser context (also a real Android phone: android.mjs).
+import { recorder } from "./record.mjs";
+
 const VIEWS = {
   Today: ["today", /test|day|dates/i],
   Practice: ["practice", /Practice a topic/],
@@ -7,14 +9,18 @@ const VIEWS = {
 };
 const PASSPORT = "paperwork/ca-passport-adult";
 
-export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
+export async function checkNavigation(ctx, url, { desktop, pressBack, say, label = "page", shot }) {
   const problems = [];
   let checks = 0;
   let part = "";
   let p;
-  const check = (ok, text) => {
+  const record = recorder(ctx, { label, shot });
+  await record.ready();
+  const check = async (ok, text) => {
     checks++;
-    if (!ok) problems.push(`${part}: ${text}`);
+    if (ok) return;
+    problems.push(`${part}: ${text}`);
+    await record.save(p, { step: part, problem: text });
   };
   const fresh = async (hash = "") => {
     await p?.close();
@@ -35,13 +41,16 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
   const h1 = () => p.locator("h1").first().innerText();
   const settle = () => p.waitForTimeout(200);
   /** A slow phone handles Back after the press returns: gives the address up to 3 seconds to change. */
-  const moved = async (press) => {
+  const moved = async (press, kind) => {
     const from = hash();
+    const sent = record.press(kind, `#${from}`);
     await press();
+    sent.returnedAt = Date.now();
     const start = Date.now();
     for (let i = 0; i < 30 && hash() === from; i++) await p.waitForTimeout(100);
     const waited = Date.now() - start;
     if (waited > 1000) console.log(`${part}: the address took ${waited} ms to change from #${from}`);
+    if (hash() !== from) sent.movedAt = Date.now();
     await settle();
     return hash() !== from;
   };
@@ -49,9 +58,12 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
   const beat = () => p.waitForTimeout(600);
   const back = async () => {
     const from = hash();
-    check(await moved(pressBack ?? (() => p.evaluate(() => history.back()))), `Back: the address stayed #${from}`);
+    await check(
+      await moved(pressBack ?? (() => p.evaluate(() => history.back())), "Back"),
+      `Back: the address stayed #${from}`,
+    );
   };
-  const forward = () => moved(() => p.evaluate(() => history.forward()));
+  const forward = () => moved(() => p.evaluate(() => history.forward()), "Forward");
   /** An emulator is slow: gives the address up to 3 seconds to become the right one. */
   const reached = async (want) => {
     for (let i = 0; i < 30 && hash() !== want; i++) await p.waitForTimeout(100);
@@ -60,9 +72,9 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
   };
   const at = async (want, heading, how) => {
     await reached(want);
-    check(hash() === want, `${how}: the address is #${hash()}, not #${want}`);
+    await check(hash() === want, `${how}: the address is #${hash()}, not #${want}`);
     const text = p.url().startsWith(url) ? await h1() : "(left the site)";
-    check(heading.test(text), `${how}: the page shows "${text}"`);
+    await check(heading.test(text), `${how}: the page shows "${text}"`);
   };
   const question = () =>
     p
@@ -95,13 +107,13 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
         await settle();
         await at(id, heading, `tap ${name}`);
         titles.add(await p.title());
-        check((await p.locator("nav [aria-current=page]").innerText()) === name, `${name} is not marked as open`);
-        check(
+        await check((await p.locator("nav [aria-current=page]").innerText()) === name, `${name} is not marked as open`);
+        await check(
           await p.evaluate(() => document.querySelector("main").contains(document.activeElement)),
           `${name}: the keyboard focus did not move to the new page`,
         );
       }
-      check(titles.size === 4, `the 4 views share a title: ${[...titles].join(" | ")}`);
+      await check(titles.size === 4, `the 4 views share a title: ${[...titles].join(" | ")}`);
       await back();
       await at("paperwork", VIEWS.Paperwork[1], "Back");
       await back();
@@ -125,7 +137,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await settle();
       await at("paperwork", VIEWS.Paperwork[1], "All paperwork");
       await back();
-      check(!hash().startsWith("paperwork"), `Back after "All paperwork" opens #${hash()} again`);
+      await check(!hash().startsWith("paperwork"), `Back after "All paperwork" opens #${hash()} again`);
     },
     "direct links": async () => {
       for (const [id, heading] of Object.values(VIEWS).concat([[PASSPORT, /passport/i]])) {
@@ -140,8 +152,8 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
         ["result", "today"],
       ]) {
         await fresh(bad);
-        check(await reached(good), `#${bad} stays #${hash()}, not #${good}`);
-        check((await p.locator("nav [aria-current=page]").count()) === 1, `#${bad}: no view is marked as open`);
+        await check(await reached(good), `#${bad} stays #${hash()}, not #${good}`);
+        await check((await p.locator("nav [aria-current=page]").count()) === 1, `#${bad}: no view is marked as open`);
       }
     },
     "a practice round": async () => {
@@ -149,25 +161,25 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await view("Practice").click();
       await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       const y = await p.evaluate(() => scrollY);
-      check(desktop || y > 0, "the list does not scroll, so the place on the page is not tested");
+      await check(desktop || y > 0, "the list does not scroll, so the place on the page is not tested");
       await tap("Who holds office now");
       await settle();
       const q = await question();
-      check(Boolean(q) && hash() === "test", `the round is at #${hash()}`);
+      await check(Boolean(q) && hash() === "test", `the round is at #${hash()}`);
       await back();
       await at("practice", VIEWS.Practice[1], "Back");
-      check(Math.abs((await p.evaluate(() => scrollY)) - y) < 90, "Back loses the place on the page");
-      check((await control("Continue").count()) === 1, "Back: no way to continue the round");
+      await check(Math.abs((await p.evaluate(() => scrollY)) - y) < 90, "Back loses the place on the page");
+      await check((await control("Continue").count()) === 1, "Back: no way to continue the round");
       await forward();
-      check((await question()) === q, "Forward does not return to the question");
+      await check((await question()) === q, "Forward does not return to the question");
       await p.reload();
-      check((await question()) === q, "reload loses the question");
+      await check((await question()) === q, "reload loses the question");
       await tap("Stop here");
       await settle();
       await at("practice", VIEWS.Practice[1], "Stop here");
-      check((await control("Continue").count()) === 0, "a stopped round is still offered");
+      await check((await control("Continue").count()) === 0, "a stopped round is still offered");
       await forward();
-      check((await p.locator("nav").count()) === 1 && !(await question()), "Forward after stop: no usable page");
+      await check((await p.locator("nav").count()) === 1 && !(await question()), "Forward after stop: no usable page");
     },
     "a mock test": async () => {
       await fresh();
@@ -175,20 +187,20 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await p.locator(".option").first().click();
       const q = await question();
       await back();
-      check(p.url().startsWith(url) && !(await question()), "Back does not leave the test");
+      await check(p.url().startsWith(url) && !(await question()), "Back does not leave the test");
       if (await question()) return;
       await view("Practice").click();
       await tap("Canada’s history");
       await settle();
-      check(!(await question()), "another round replaced the open test");
+      await check(!(await question()), "another round replaced the open test");
       await tap("Continue");
-      check((await question()) === q, "Continue opens another question");
-      check((await p.locator("[aria-pressed=true]").count()) === 1, "Back lost the answer");
+      await check((await question()) === q, "Continue opens another question");
+      await check((await p.locator("[aria-pressed=true]").count()) === 1, "Back lost the answer");
       await finishTest();
       await at("result", /pass/i, "finish");
       await back();
-      check((await p.locator("nav [aria-current=page]").count()) === 1, "Back from the score: no view is open");
-      check(!(await question()), "Back from the score opens the finished test");
+      await check((await p.locator("nav [aria-current=page]").count()) === 1, "Back from the score: no view is open");
+      await check(!(await question()), "Back from the score opens the finished test");
       await forward();
       await at("result", /pass/i, "Forward to the score");
       await tap("Back to today");
@@ -215,18 +227,18 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await at("result", /pass/i, "finish");
       const review = () => p.locator(".review").allInnerTexts();
       const before = await review();
-      check(before.length > 0, "the score page has no review list, so nothing is tested");
+      await check(before.length > 0, "the score page has no review list, so nothing is tested");
       await p.reload();
       await at("result", /pass/i, "reload");
-      check((await review()).join() === before.join(), "reload loses the review list");
-      check((await control("Continue").count()) === 0, "a finished test is offered as open");
+      await check((await review()).join() === before.join(), "reload loses the review list");
+      await check((await control("Continue").count()) === 0, "a finished test is offered as open");
       await back();
       await at("today", VIEWS.Today[1], "Back after a reload");
       await p.reload();
-      check((await p.getByText(/^\d+ of 20,/).count()) >= 1, "the score is gone");
+      await check((await p.getByText(/^\d+ of 20,/).count()) >= 1, "the score is gone");
       await forward();
       await at("result", /pass/i, "Forward after a reload");
-      check((await review()).join() === before.join(), "Forward after a reload loses the review list");
+      await check((await review()).join() === before.join(), "Forward after a reload loses the review list");
     },
     "stop from the finish question": async () => {
       await fresh("today");
@@ -241,14 +253,17 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       const spot = [box.x + box.width / 2, box.y + box.height / 2];
       await p.mouse.click(...spot);
       await settle();
-      check(Boolean(await question()), "one tap in the Finish box drops the test");
+      await check(Boolean(await question()), "one tap in the Finish box drops the test");
       if (!(await question())) return;
       // A double tap: the second one lands on the same spot.
       await p.mouse.click(...spot);
       await settle();
-      check(Boolean(await question()), "a double tap in the Finish box drops the test");
+      await check(Boolean(await question()), "a double tap in the Finish box drops the test");
       if (!(await question())) return;
-      check((await p.getByText("Stop this test?").count()) === 1, "no second question before the test is dropped");
+      await check(
+        (await p.getByText("Stop this test?").count()) === 1,
+        "no second question before the test is dropped",
+      );
       await beat();
       await tap("Keep going");
       await tap("Finish");
@@ -257,7 +272,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await stop.click();
       await settle();
       await at("today", VIEWS.Today[1], "stop after the second question");
-      check((await control("Continue").count()) === 0, "a stopped test is still offered");
+      await check((await control("Continue").count()) === 0, "a stopped test is still offered");
     },
     "another round while one is open": async () => {
       await fresh("practice");
@@ -274,35 +289,38 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
         });
       await tap("Canada’s history");
       await settle();
-      check(hash() === "practice", "another topic replaced the open round without asking");
+      await check(hash() === "practice", "another topic replaced the open round without asking");
       if (hash() !== "practice") return;
-      check((await focused()) === "Keep it open", `the keyboard is on "${await focused()}", not on "Keep it open"`);
-      check(await inView(), "the question about the open round is off the screen");
+      await check(
+        (await focused()) === "Keep it open",
+        `the keyboard is on "${await focused()}", not on "Keep it open"`,
+      );
+      await check(await inView(), "the question about the open round is off the screen");
       await tap("Keep it open");
       await settle();
-      check((await control("Start the new round").count()) === 0, "the question stays after the answer");
-      check(/Canada’s history/.test(await focused()), "the keyboard does not return to the topic");
+      await check((await control("Start the new round").count()) === 0, "the question stays after the answer");
+      await check(/Canada’s history/.test(await focused()), "the keyboard does not return to the topic");
       await tap("Continue");
-      check((await question()) === q, "Keep it open loses the round");
+      await check((await question()) === q, "Keep it open loses the round");
       await back();
       // A double tap on a topic drops nothing.
       await control("Canada’s history").dblclick();
       await settle();
-      check(hash() === "practice", "a double tap replaced the open round");
+      await check(hash() === "practice", "a double tap replaced the open round");
       await view("Today").click();
       await tap("Take a mock test");
       await settle();
-      check(hash() === "today", "a mock test replaced the open round without asking");
+      await check(hash() === "today", "a mock test replaced the open round without asking");
       // Leaving the page drops the question, not the round.
       await view("Practice").click();
       await settle();
-      check((await control("Start the new round").count()) === 0, "the question follows to another view");
+      await check((await control("Start the new round").count()) === 0, "the question follows to another view");
       await tap("Canada’s history");
       await beat();
       await tap("Start the new round");
       await settle();
       await at("test", /Canada’s history/, "Start the new round");
-      check(/Canada’s history/.test(await topic()), "the new round did not start");
+      await check(/Canada’s history/.test(await topic()), "the new round did not start");
     },
     "a double tap on Stop the test, small phone": async () => {
       if (desktop || pressBack) return; // a real phone has one size
@@ -326,7 +344,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
           await settle();
           if (!(await question())) dropped++;
         }
-        check(dropped === 0, `320x${height}: a double tap dropped ${dropped} of 3 tests`);
+        await check(dropped === 0, `320x${height}: a double tap dropped ${dropped} of 3 tests`);
       }
     },
     "a double tap asks about the first round tapped": async () => {
@@ -344,7 +362,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
         await settle();
         await tapTwice(control(button));
         const text = await p.locator("#swap-title").innerText({ timeout: 1500 });
-        check(text.includes(`start ${title}?`), `double tap on "${button}": the page asks "${text}"`);
+        await check(text.includes(`start ${title}?`), `double tap on "${button}": the page asks "${text}"`);
       }
     },
     "another round with no answer, or the same one": async () => {
@@ -353,16 +371,16 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await back();
       await tap("Canada’s history");
       await settle();
-      check(hash() === "test", "a round with no answer: the page asks before it starts another");
+      await check(hash() === "test", "a round with no answer: the page asks before it starts another");
       if (hash() !== "test") await fresh("practice");
       if (!(await question())) await tap("Canada’s history");
-      check((await h1()) === "Canada’s history", `the new round is "${await h1()}"`);
+      await check((await h1()) === "Canada’s history", `the new round is "${await h1()}"`);
       await p.locator(".option").first().click();
       const q = await question();
       await back();
       await tap("Canada’s history");
       await settle();
-      check(hash() === "test" && (await question()) === q, "the same topic does not continue the open round");
+      await check(hash() === "test" && (await question()) === q, "the same topic does not continue the open round");
     },
     "cards and the finish box on a small phone": async () => {
       if (desktop || pressBack) return; // a real phone has one size
@@ -394,10 +412,10 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
             };
           }),
         );
-        check(cards.length === 2, `${width} px: ${cards.length} cards, not 2`);
+        await check(cards.length === 2, `${width} px: ${cards.length} cards, not 2`);
         for (const c of cards) {
-          check(c.share >= 0.6, `${width} px: "${c.name}" uses ${Math.round(c.share * 100)} % of its card`);
-          check(!c.side, `${width} px: "${c.name}" runs off the side`);
+          await check(c.share >= 0.6, `${width} px: "${c.name}" uses ${Math.round(c.share * 100)} % of its card`);
+          await check(!c.side, `${width} px: "${c.name}" runs off the side`);
         }
       }
       await fresh("today");
@@ -407,14 +425,14 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
         await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
       // A double tap on "Finish" must only ask.
       await tapTwice(control("Finish"));
-      check(
+      await check(
         (await p.getByText(/no answer\. A blank answer/).count()) === 1,
         "a double tap on Finish does more than ask",
       );
       for (const name of ["Keep going", "Finish and see the score", "Stop without a score"]) {
         const box = await p.getByRole("button", { name }).boundingBox();
         const end = Math.round(box.y + box.height);
-        check(box.y >= 0 && end <= 640, `360x640: "${name}" ends at ${end} px, below the screen`);
+        await check(box.y >= 0 && end <= 640, `360x640: "${name}" ends at ${end} px, below the screen`);
       }
     },
     "two tabs": async () => {
@@ -422,14 +440,14 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await tap("Take a mock test");
       const two = await ctx.newPage();
       await two.goto(`${url}#paperwork`);
-      check(/Paperwork/.test(await two.locator("h1").innerText()), "a test in one tab hides the page in another");
+      await check(/Paperwork/.test(await two.locator("h1").innerText()), "a test in one tab hides the page in another");
       const go = two.getByRole("button", { name: "Continue" });
-      check((await go.count()) === 1, "the second tab does not offer the open test");
+      await check((await go.count()) === 1, "the second tab does not offer the open test");
       await tap("Stop the test");
       await beat();
       await tap("Stop without a score");
       await settle();
-      check((await go.count()) === 0, "a test stopped in one tab is still open in the other");
+      await check((await go.count()) === 0, "a test stopped in one tab is still open in the other");
       await two.close();
     },
     links: async () => {
@@ -444,7 +462,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
             )
             .map((a) => a.outerHTML.slice(0, 80)),
         );
-        check(bad.length === 0, `#${id}: a link would close the app: ${bad.join(", ")}`);
+        await check(bad.length === 0, `#${id}: a link would close the app: ${bad.join(", ")}`);
       }
       if (!desktop) return;
       await fresh();
@@ -452,13 +470,13 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
         ctx.waitForEvent("page", { timeout: 4000 }).catch(() => null),
         view("Paperwork").click({ modifiers: ["ControlOrMeta"] }),
       ]);
-      check(tab !== null, "Ctrl or Command and a click does not open a view in a new tab");
+      await check(tab !== null, "Ctrl or Command and a click does not open a view in a new tab");
       if (tab) {
         await tab.waitForLoadState();
-        check(tab.url().endsWith("#paperwork"), `the new tab shows ${tab.url()}`);
+        await check(tab.url().endsWith("#paperwork"), `the new tab shows ${tab.url()}`);
         await tab.close();
       }
-      check(hash() !== "paperwork", "the first tab moved too");
+      await check(hash() !== "paperwork", "the first tab moved too");
       await view("Test day").focus();
       await p.keyboard.press("Enter");
       await settle();
@@ -467,11 +485,13 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
   };
   for (const [name, run] of Object.entries(steps)) {
     part = name;
+    record.step();
     say?.(name);
     try {
       await run();
     } catch (e) {
       problems.push(`${name}: stopped: ${e.message.split("\n")[0]}`);
+      await record.save(p, { step: name, problem: "stopped", error: e });
     }
   }
   await p?.close();
