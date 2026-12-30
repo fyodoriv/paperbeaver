@@ -9,8 +9,9 @@ const GUIDE = "scripts/check-guide.mjs";
 export const COPIES = {
   "claim-without-quote": [GUIDE, "[q.quote, q.proof,", "[q.proof,"],
   "claim-without-source": [GUIDE, "q.proof, q.source,", "q.proof,"],
-  "claim-without-now": [GUIDE, "q.checked, q.now", "q.checked"],
+  "claim-without-now": [GUIDE, "q.checked, q.now,", "q.checked,"],
   "now-page-not-looked-at": [GUIDE, "q.source, q.now?.source];", "q.source];"],
+  "second-source-not-looked-at": [GUIDE, "q.also?.source, q.source,", "q.source,"],
   "limit-200": [GUIDE, "const MAX_UNREAD = 20;", "const MAX_UNREAD = 200;"],
   "event-before-ignored": ["scripts/download.mjs", "?? event.before ", ""],
   "merge-group-ignored": ["scripts/download.mjs", "?? event.merge_group?.base_sha ", ""],

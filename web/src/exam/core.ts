@@ -86,7 +86,7 @@ export type Office = keyof typeof OFFICES;
 const TERRITORIES: Place[] = ["northwest-territories", "nunavut", "yukon"];
 /** Members of these legislatures sit without parties, so there is no opposition leader. */
 export const NO_PARTIES: Place[] = ["northwest-territories", "nunavut"];
-/** Where a person looks up a premier or an opposition leader. */
+/** Where a person looks up a premier. */
 const LEGISLATURES: Record<Place, [label: string, href: string]> = {
   toronto: ["Legislative Assembly of Ontario", "https://www.ola.org/en/members/current"],
   ontario: ["Legislative Assembly of Ontario", "https://www.ola.org/en/members/current"],
@@ -106,6 +106,14 @@ const LEGISLATURES: Record<Place, [label: string, href: string]> = {
   saskatchewan: ["Legislative Assembly of Saskatchewan", "https://www.legassembly.sk.ca/mlas/"],
   yukon: ["Yukon Legislative Assembly", "https://yukonassembly.ca/"],
 };
+/**
+ * Where a person looks up an opposition leader that no question covers. The legislature sites of
+ * those provinces name none on their home pages; this list names one for every province.
+ */
+const OPPOSITIONS: [label: string, href: string] = [
+  "Saskatchewan Legislative Library’s list",
+  "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
+];
 /** The federal list of Lieutenant Governors and territorial Commissioners. */
 const CROWN: [label: string, href: string] = ["Governor General’s list", "https://www.gg.ca/en/node/94"];
 /** Why an office has no checked question, as found on 2026-12-29. */
@@ -113,7 +121,7 @@ const WHY: Partial<Record<`${Place}.${Office}`, string>> = {
   "british-columbia.opposition": "Only one official page we could read names who holds it.",
   "prince-edward-island.opposition": "Only one official page we could read names who holds it.",
   "manitoba.opposition": "The official pages we read did not agree on who holds it.",
-  "new-brunswick.opposition": "We could not confirm who holds it now.",
+  "new-brunswick.opposition": "Only one official page we could read names who holds it.",
   "nunavut.crown": "We could not confirm who holds it now. The federal list may still show a former Commissioner.",
 };
 
@@ -136,7 +144,7 @@ export function gaps(place: Place, questions: Question[] = QUESTIONS): Gap[] {
     .filter((office) => !(office === "opposition" && NO_PARTIES.includes(at)))
     .filter((office) => !questions.some((q) => q.place === at && OFFICES[office].some((x) => q.id.startsWith(x))))
     .map((office) => {
-      const [label, href] = office === "crown" ? CROWN : LEGISLATURES[at];
+      const [label, href] = { premier: LEGISLATURES[at], crown: CROWN, opposition: OPPOSITIONS }[office];
       const why = WHY[`${at}.${office}`] ?? "This app has no checked question for it yet.";
       return { office, name: names[office], why, label, href };
     });

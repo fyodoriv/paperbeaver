@@ -40,7 +40,19 @@ const HOSTS = [
   "gnb.ca", "gov.nl.ca", "assembly.nl.ca",
   "premier.novascotia.ca", "lt.gov.ns.ca", "assembly.nu.ca", "assnat.qc.ca", "saskatchewan.ca",
   "legassembly.sk.ca", "commissionerofyukon.ca",
+  "lieutenantgovernor.ab.ca", "manitobalg.ca", "ltgov.sk.ca", "commissioner.gov.nt.ca",
 ];
+/**
+ * The Governor General's list can be months late, and a page that nobody updated still passes.
+ * So a question that uses it names a second page in `also`.
+ */
+const LATE_LIST = "https://www.gg.ca/en/node/94";
+/** The questions with no second page, and why (as found on 2026-12-30). Each run prints them. */
+const ONE_SOURCE = {
+  "lieutenant-governor-quebec": "the office's own site answered 502",
+  "lieutenant-governor-prince-edward-island": "the office's own site stops scripts with a bot check",
+  "lieutenant-governor-newfoundland-and-labrador": "Government House has a page per person, which stays when a successor comes",
+};
 /** An office holder read longer ago than this must be looked up again. */
 const OFFICE_DAYS = 90;
 const PAGE_DAYS = 7;
@@ -124,10 +136,10 @@ export function official(url) {
 async function officialPages(lists, refresh, lost) {
   fs.mkdirSync(OFFICIAL, { recursive: true });
   const out = {};
-  for (const url of new Set(lists.flat().flatMap((q) => [q.source, q.now?.source]).filter(official))) {
+  for (const url of new Set(lists.flat().flatMap((q) => [q.source, q.also?.source, q.now?.source]).filter(official))) {
     const f = path.join(OFFICIAL, `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.txt`);
     const fresh = fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < PAGE_DAYS * DAY_MS;
-    const words = strings(lists.flat().flatMap((q) => [q, q.now].filter((x) => x?.source === url).map((x) => x.proof ?? [])));
+    const words = strings(lists.flat().flatMap((q) => [q, q.also, q.now].filter((x) => x?.source === url).map((x) => x.proof ?? [])));
     out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost, words);
   }
   return out;
@@ -149,6 +161,13 @@ function proven(fact, pages, today, maxDays) {
   return out;
 }
 
+/** What the proof must name: a whole party name, or a person's last name (proofs add initials). */
+const holder = (answer) =>
+  /\b(party|bloc)\b/i.test(answer) ? answer.replace(/^the /i, "") : (answer.split(" ").pop() ?? "");
+/** Whole words only: "II" is not in "Charles III". */
+const hasWords = (text, words) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${norm(words).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(norm(text));
+
 /** `text`: guide chapters. `pages`: official pages. Both hold text that went through `norm`; `null`: not read. */
 export function problems(topic, list, text, pages = {}, today = new Date().toISOString().slice(0, 10)) {
   const out = [];
@@ -165,8 +184,12 @@ export function problems(topic, list, text, pages = {}, today = new Date().toISO
     if (q.level !== 1 && q.level !== 2) say(q, "level is 1 (core) or 2 (detail)");
     if (topic === "office") {
       for (const m of proven(q, pages, today, OFFICE_DAYS)) say(q, m);
-      const surname = a[0]?.split(" ").pop();
-      if (surname && !norm((q.proof ?? []).join(" ")).includes(norm(surname))) say(q, `no proof names ${surname}`);
+      if (q.also) for (const m of proven({ ...q.also, checked: q.checked }, pages, today, OFFICE_DAYS)) say(q, `also: ${m}`);
+      if (q.source === LATE_LIST && !ONE_SOURCE[q.id] && (!q.also || q.also.source === LATE_LIST))
+        say(q, "needs a second source: the Governor General's list can be months late");
+      const name = holder(a[0] ?? "");
+      for (const fact of [q, q.also].filter(Boolean))
+        if (name && !hasWords((fact.proof ?? []).join(" "), name)) say(q, `no proof names ${name}`);
       continue;
     }
     if (!CHAPTERS.includes(q.chapter)) say(q, `unknown chapter ${q.chapter}`);
@@ -186,7 +209,7 @@ export const uncovered = (lists) =>
   CHAPTERS.filter((c) => c !== "study-questions" && !lists.flat().some((q) => q.chapter === c));
 
 /** What a page must show for a question: a change here needs a look at the page. */
-const claim = (q) => JSON.stringify([q.quote, q.proof, q.source, q.chapter, q.checked, q.now]);
+const claim = (q) => JSON.stringify([q.quote, q.proof, q.source, q.chapter, q.checked, q.now, q.also]);
 /** The claims at the base. `null` when the base cannot be read. */
 function baseClaims() {
   try {
@@ -235,7 +258,7 @@ async function main() {
     console.error("check-guide: no page could be read. Nothing was checked.");
     process.exit(3);
   }
-  const urls = (q) => [q.chapter && chapterUrl(q.chapter), q.source, q.now?.source];
+  const urls = (q) => [q.chapter && chapterUrl(q.chapter), q.also?.source, q.source, q.now?.source];
   const unread = [];
   const seen = new Map();
   const bad = uncovered(lists).map((c) => `no question covers the chapter ${c}`);
@@ -265,6 +288,9 @@ async function main() {
     console.log(`${topic}: ${list.length} questions${p.length ? `, ${p.length} problem(s)` : ""}`);
   }
   if (!n) bad.push(`no topic named ${only.join(", ")}: nothing was checked`);
+  for (const q of lists.flat())
+    if (q.source === LATE_LIST && !q.also && ONE_SOURCE[q.id])
+      console.log(`one source only: ${q.id}: ${ONE_SOURCE[q.id]}.`);
   for (const b of bad) console.log(`✗ ${b}`);
   if (net.asked && !net.answered) await askOthers([chapterUrl(CHAPTERS[0]), ...Object.keys(pages)]);
   const stop = held(unread, down);

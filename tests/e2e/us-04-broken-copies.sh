@@ -15,7 +15,7 @@ cat > "$E2E_TMP/fake.mjs" <<'JS'
 import fs from "node:fs";
 const dir = `${process.env.COPY}/web/src/exam/questions`;
 const all = fs.readdirSync(dir).flatMap((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")));
-const facts = [...all, ...all.map((q) => q.now), ...all.map((q) => q.also && { ...q.also })].filter(Boolean);
+const facts = [...all, ...all.map((q) => q.now), ...all.map((q) => q.also)].filter(Boolean);
 let hang = Boolean(process.env.HANG);
 globalThis.fetch = async (url) => {
   if (hang) {
@@ -78,6 +78,11 @@ case_now_page() {
   n="$(cat "$COPY"/web/src/exam/questions/*.json | jq -s 'add | map(select((.source // "") + (.now.source // "") | contains("ourcommons.ca"))) | length')"
   [ "$CODE" -eq 0 ] && [[ "$OUT" == *", $n not checked"* ]]
 }
+# A refused second page: its question is not checked, although the Governor General's list was read.
+case_second_source() {
+  run manitobalg.ca
+  [ "$CODE" -eq 0 ] && [[ "$OUT" == *", 1 not checked"* ]]
+}
 # canadas-regions is a late chapter: a refusal there leaves more than 20 and fewer than 200 unread.
 case_limit() { run canadas-regions.html; stops "more than the limit of 20"; }
 # The change is on origin/main, and the event still names the commit before it.
@@ -117,7 +122,7 @@ reset() {
 }
 CAUGHT=0
 for pair in quote:claim-without-quote source:claim-without-source now:claim-without-now \
-  now_page:now-page-not-looked-at limit:limit-200 before:event-before-ignored \
+  now_page:now-page-not-looked-at second_source:second-source-not-looked-at limit:limit-200 before:event-before-ignored \
   merge_group:merge-group-ignored green_main:green-main-ignored time_limit:no-time-limit; do
   case="${pair%%:*}" broken="${pair#*:}"
   reset
@@ -127,4 +132,4 @@ for pair in quote:claim-without-quote source:claim-without-source now:claim-with
   if "case_$case"; then fail "the broken copy '$broken' was not caught"; fi
   CAUGHT=$((CAUGHT + 1))
 done
-echo "ok US-04 broken copies: $CAUGHT of 9 caught"
+echo "ok US-04 broken copies: $CAUGHT of 10 caught"

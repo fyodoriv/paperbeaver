@@ -40,6 +40,15 @@ it names no current office holder.
 - `tests/e2e/us-04-broken-copies.sh` breaks the check on purpose, one named mistake at a time
   (`tests/e2e/broken-copies.mjs`), and each mistake must be caught.
 
+- An office proof names the person, or the whole party name. A last name or a party counts only as
+  whole words.
+- The Governor General's list can be months late. A question that uses it names a second page
+  (`also`), read in the same checks. Lieutenant Governors of Quebec, Prince Edward Island, and
+  Newfoundland and Labrador have none yet; `scripts/check-guide.mjs` says why and prints it on each
+  run.
+- Where no question covers an opposition leader, the page links to the Saskatchewan Legislative
+  Library's list, which names one for every province with parties.
+
 ## Consequences
 
 - The gate needs the network once a week.
