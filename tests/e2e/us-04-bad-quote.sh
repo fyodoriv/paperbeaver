@@ -15,21 +15,23 @@ has "history/made-up: quote not in canadas-history"
 # The same for an office holder: a site that is not official, an old date, words not on the page.
 OUT="$(node --input-type=module -e '
 import { problems, uncovered } from "./scripts/check-guide.mjs";
-const q = { id: "holder", q: "Who is the synthetic office holder?", answers: ["Nobody", "b2", "c3", "d4"],
+const q = { id: "holder", q: "Who is the Governor General of Canada?", answers: ["Nobody", "b2", "c3", "d4"],
   why: "A synthetic question for the test.", level: 1 };
 const url = "https://www.gg.ca/en/governor-general";
 const see = (name, x, pages) => console.log(name, problems("office", [{ ...q, ...x }], {}, pages, "2028-03-10").join(" + ") || "none");
 see("made-up:", { source: "https://example.com", checked: "1999-01-01" });
-see("not-there:", { source: url, checked: "2028-03-01", proof: ["Nobody, Governor General"] }, { [url]: "someone else" });
-see("good:", { source: url, checked: "2028-03-01", proof: ["Nobody, Governor General"] }, { [url]: "nobody, governor general of canada" });
-see("wrong-name:", { answers: ["Ada Someone", "b2", "c3", "d4"], source: url, checked: "2028-03-01", proof: ["Nobody, Governor General"] }, { [url]: "nobody, governor general of canada" });
+const good = { source: url, checked: "2028-03-01", proof: ["Nobody, Governor General of Canada"] };
+const page = { [url]: "nobody, governor general of canada" };
+see("not-there:", good, { [url]: "someone else" });
+see("good:", good, page);
+see("wrong-name:", { ...good, answers: ["Ada Someone", "b2", "c3", "d4"] }, page);
 const long = Array.from({ length: 8 }, (_, i) => ({ ...q, id: `long-${i}`, answers: ["the longest answer", "b", "c", "d"] }));
 console.log(problems("history", long, {}).filter((x) => x.includes("longest")).join());
 console.log("uncovered:", uncovered([[{ chapter: "canadas-history" }]]).length);
 ')"
 has "official site, not https://example.com" "last checked on 1999-01-01" "needs proof" \
-  'not-there: office/holder: "Nobody, Governor General" is not on' "good: none" \
-  "wrong-name: office/holder: no proof names Someone" \
+  'not-there: office/holder: "Nobody, Governor General of Canada" is not on' "good: none" \
+  "wrong-name: office/holder: no proof names Ada Someone" \
   "the right answer is the longest in 8 of 8" "uncovered: 11"
 
 # The Governor General's list can be months late: a second page must be a different one, and agree.
@@ -38,17 +40,17 @@ OUT="$(node --input-type=module -e '
 import { problems } from "./scripts/check-guide.mjs";
 const list = "https://www.gg.ca/en/node/94";
 const second = "https://manitobalg.ca/";
-const q = { id: "holder", q: "Who is the synthetic office holder?", answers: ["Nobody", "b2", "c3", "d4"],
-  why: "A synthetic question for the test.", level: 1, source: list, checked: "2028-03-01", proof: ["Nobody, Governor of it"] };
-const also = { source: second, proof: ["Governor of it, Nobody"] };
-const pages = { [list]: "nobody, governor of it", [second]: "governor of it, nobody" };
+const q = { id: "holder", q: "Who is the Lieutenant Governor of Manitoba?", place: "manitoba", answers: ["Nobody", "b2", "c3", "d4"],
+  why: "A synthetic question for the test.", level: 1, source: list, checked: "2028-03-01", proof: ["Nobody, Lieutenant Governor of Manitoba"] };
+const also = { source: second, proof: ["Lieutenant Governor of Manitoba, Nobody"] };
+const pages = { [list]: "nobody, lieutenant governor of manitoba", [second]: "lieutenant governor of manitoba, nobody" };
 const see = (name, x, p = pages) => console.log(name, problems("office", [{ ...q, ...x }], {}, p, "2028-03-10").join(" + ") || "none");
 see("same-page:", { also: { source: list, proof: q.proof } });
-see("moved-on:", { also }, { ...pages, [second]: "governor of it, someone else" });
+see("moved-on:", { also }, { ...pages, [second]: "lieutenant governor of manitoba, someone else" });
 see("two-sources:", { also });
 ')"
 has "same-page: office/holder: needs a second source" \
-  'moved-on: office/holder: also: "Governor of it, Nobody" is not on' "two-sources: none"
+  'moved-on: office/holder: also: "Lieutenant Governor of Manitoba, Nobody" is not on' "two-sources: none"
 
 # Every real office question: every wrong swap, made here from the data rows, must fail.
 # "Wrong" means: no row says this about this question. The rule under test is not asked.

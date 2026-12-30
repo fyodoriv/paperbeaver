@@ -257,7 +257,7 @@ run pull_request; exits 0
 cp "$E2E_TMP/same.json" "$OFFICE"
 
 # A new or changed question whose page was not read must not pass.
-jq 'map(if .id == "party-official-opposition-ontario" then .proof = ["Leader of the New Democratic Party since 1492"] else . end)' \
+jq 'map(if .id == "party-official-opposition-ontario" then .proof = ["Leader of the Official Opposition of Ontario: New Democratic Party, since 1492"] else . end)' \
   "$OFFICE" > "$E2E_TMP/office.json"
 cp "$E2E_TMP/office.json" "$OFFICE"
 for event in pull_request push ""; do
