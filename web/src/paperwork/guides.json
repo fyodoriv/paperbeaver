@@ -635,13 +635,28 @@
             {
               "id": "ceremony-bring",
               "title": "Get ready for the ceremony",
-              "how": "Your invitation lists the records and documents to bring: get them ready before the day. Have your PR card with you too, because IRCC collects it at the ceremony.",
+              "how": "Your invitation lists what to bring, and it decides: get it ready before the day, in person or by video. IRCC collects your PR card at the ceremony. Lost or stolen card? Tell IRCC before the day. A 2014 staff guide says a forgotten card can mean another ceremony, or no certificate until IRCC has it. Keep your Confirmation of PR. Older official pages also asked for 2 pieces of ID, an expired card, and scissors for a video ceremony. Those pages are gone, so follow your invitation.",
               "owner_only": false,
               "when": null,
               "sources": [
                 {
                   "url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=067",
                   "title": "Help Centre: your PR card when you become a citizen",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/canadian-citizenship/admininistration/general-file-processing/revocation-permanent-resident-cards-upon-granting.html",
+                  "title": "IRCC staff guide (2014): PR cards at the ceremony",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/canadian-citizenship/ceremony/ceremony-opening.html",
+                  "title": "IRCC staff guide (2015): opening the ceremony",
+                  "checked": "2026-12-29"
+                },
+                {
+                  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/canadian-citizenship/ceremony/types.html",
+                  "title": "IRCC staff guide (2023): types of ceremonies",
                   "checked": "2026-12-29"
                 },
                 {
@@ -668,10 +683,15 @@
             {
               "id": "certificate-passport",
               "title": "Check your certificate, then apply for a passport",
-              "how": "Check that the details on the front and back of your citizenship certificate are right, and do not laminate it. The certificate is not a travel document, so get a Canadian passport before you travel. You can use the certificate to apply.",
+              "how": "Before you leave the ceremony, check the front and back of your citizenship certificate, and tell staff about any error. IRCC fixes its own mistake free within 90 days. Do not laminate the certificate. It is not a travel document, so get a Canadian passport before you travel. You can use the certificate to apply.",
               "owner_only": true,
               "when": null,
               "sources": [
+                {
+                  "url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=598",
+                  "title": "Help Centre (2026): a mistake on your certificate",
+                  "checked": "2026-12-29"
+                },
                 {
                   "url": "https://www.canada.ca/en/immigration-refugees-citizenship/news/video/canadian-citizenship-ceremony-what-you-need-know.html",
                   "title": "Video (2015): The Canadian citizenship ceremony",

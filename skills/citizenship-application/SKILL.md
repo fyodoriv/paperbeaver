@@ -38,6 +38,9 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
 
 1. Facts: `bin/paperbeaver sources --live` outside the agent sandbox (canada.ca
    resets connections from it). Need 0 CHANGED and 0 UNREACHABLE. MANUAL is a PDF: read it.
+   On UNREACHABLE (exit 3), run it once more. Still there: open each page in Chrome and
+   compare its quotes. Page gone or blocked: tell the owner that fact is unchecked, and
+   find the live official page before you advise on it.
 2. Answers: `bin/paperbeaver citizenship answers`. Exit 0 and "ready: yes" means go.
    - ASK lines: the owner's batch. Print them all at once with
      `bin/paperbeaver citizenship questions`, ask the owner for them, write them to a
@@ -215,7 +218,8 @@ they must be the same. If they differ, find the trip that differs before you go 
 2. Fee: the owner pays on the official page when ready to submit. The amount is the
    `pay-fee` item in the facts (`bin/paperbeaver show citizenship`); the facts check
    at the start confirmed it. Then the owner uploads the receipt.
-3. Final gate, all fresh: `sources --live` 0 CHANGED; `citizenship
+3. Final gate, all fresh: `sources --live` 0 CHANGED and 0 UNREACHABLE (no signing until
+   then); `citizenship
    answers` exit 0 with today's date; every screen judged; every upload ticked off; today is
    the sign day in the answers and the calculator.
    "This page is ready" is not the sign check: the sign step runs more rules. Before the
@@ -249,6 +253,7 @@ Walk the "After you apply" step in the facts (`show citizenship`):
 - Test (ages 18 to 54): 30 days from the invitation, 3 tries, 15 of 20 to pass. Use the
   `citizenship-test` skill.
 - Ceremony: bring what the invitation lists, and the PR card. IRCC collects the PR card there.
+  Lost or stolen card: tell IRCC before the day. Keep the Confirmation of PR.
 - After: check the certificate; apply for a passport before any trip abroad.
 
 Mark progress in the private tracker with `bin/paperbeaver mark ca-citizenship-adult
