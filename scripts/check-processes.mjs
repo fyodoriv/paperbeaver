@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pageText, norm } from "./check-guide.mjs";
+import { bare } from "./download.mjs";
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "engine/processes");
 const HOSTS = ["canada.ca", "ircc.canada.ca", "cic.gc.ca", "elections.ca", "ontario.ca"];
@@ -76,7 +77,7 @@ async function live() {
       const r = await fetch(url, { headers: { "user-agent": "paperbeaver" }, signal: AbortSignal.timeout(20_000) });
       if (r.status === 404 || r.status === 410) [status, detail] = ["CHANGED", ` (HTTP ${r.status})`];
       else if (!r.ok) [status, detail] = ["UNREACHABLE", ` (HTTP ${r.status})`];
-      else if (!allowed(r.url)) [status, detail] = ["CHANGED", ` (redirects to ${r.url})`];
+      else if (!allowed(r.url)) [status, detail] = ["CHANGED", ` (redirects to ${bare(r.url)})`];
       else {
         const page = norm(pageText(await r.text()));
         missing = wanted.filter((w) => !page.includes(norm(w.quote)));

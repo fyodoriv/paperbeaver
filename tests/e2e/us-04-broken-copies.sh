@@ -7,6 +7,12 @@ COPY="$E2E_TMP/copy"
 mkdir -p "$COPY/web/src/exam"
 cp -R "$ROOT/scripts" "$COPY/"
 cp -R "$ROOT/web/src/exam/questions" "$COPY/web/src/exam/"
+# Every question from the Governor General's list gets a made-up second page in the copy, so the
+# counts below do not move with the data. "A second page is missing" is made on purpose.
+jq 'map(if .source == "https://www.gg.ca/en/node/94" and (.also | not)
+  then .also = { source: "https://www.gg.ca/en/governor-general", proof: .proof } else . end)' \
+  "$COPY/web/src/exam/questions/office.json" > "$E2E_TMP/seeded.json"
+cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
 cp -R "$COPY/scripts" "$E2E_TMP/good-scripts"
 
 # A fake of every website: a page holds all the words that the questions quote now.

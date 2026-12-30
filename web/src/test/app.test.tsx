@@ -466,7 +466,7 @@ test("the place decides which office holders are asked", () => {
   fireEvent.click(screen.getByLabelText("Alberta"));
   expect(n()).toBe(canada + 3);
   fireEvent.click(screen.getByLabelText("Yukon"));
-  expect(n()).toBe(canada + 3);
+  expect(n()).toBe(canada + 2); // no Premier question: the gap line below says so
 });
 
 test("a blank mock answer is not studied: only answered questions change the plan", () => {
@@ -639,6 +639,23 @@ test("each of the 13 places says which main office its questions do not cover, w
       if (line) expect(line.querySelector("a")?.href, `${id}: ${office}`).toMatch(/^https:/);
     }
   }
+});
+
+test("Prince Edward Island and Yukon show a Premier gap line with a link on both pages", () => {
+  for (const id of ["prince-edward-island", "yukon"] as const)
+    for (const hash of ["#today", "#test-day"]) {
+      history.replaceState(null, "", hash);
+      localStorage.setItem("paperbeaver-progress", pack({ ...EMPTY, place: { id, t: 1 } }));
+      render(<App now={now} />);
+      const line = document.querySelector('[data-gap="premier"]');
+      expect(line?.textContent, `${id} ${hash}`).toContain(
+        "Our check could not read an official page that names them as Premier.",
+      );
+      expect(line?.querySelector("a")?.href, `${id} ${hash}`).toBe(
+        "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
+      );
+      cleanup();
+    }
 });
 
 test("Nunavut warns on both pages that the federal list may be out of date", () => {

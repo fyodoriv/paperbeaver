@@ -47,10 +47,9 @@
     "level": 1,
     "source": "https://www.ourcommons.ca/members/en/pierre-poilievre(25524)",
     "proof": [
-      "Leader of the Opposition (Leader of the Official Opposition)",
-      "Leader of the Conservative Party of Canada"
+      "Leader of the Opposition (Leader of the Official Opposition) Leader of the Conservative Party of Canada"
     ],
-    "checked": "2026-12-29"
+    "checked": "2026-12-30"
   },
   {
     "id": "lieutenant-governor-ontario",
@@ -87,11 +86,8 @@
     "why": "In Ontario, the New Democrats are the Official Opposition. Marit Stiles leads them.",
     "level": 1,
     "source": "https://www.ola.org/en/members/all/marit-stiles",
-    "proof": [
-      "Leader of the Official Opposition April 8, 2025 – present",
-      "Leader, New Democratic Party of Ontario February 4, 2023 – present"
-    ],
-    "checked": "2026-12-29"
+    "proof": ["Leader of the Official Opposition April 8, 2025 – present Leader, New Democratic Party of Ontario"],
+    "checked": "2026-12-30"
   },
   {
     "id": "mayor-toronto",
@@ -101,8 +97,8 @@
     "why": "The City of Toronto names Olivia Chow as mayor on its own page.",
     "level": 1,
     "source": "https://www.toronto.ca/city-government/council/office-of-the-mayor/",
-    "proof": ["About Mayor Olivia Chow"],
-    "checked": "2026-12-29"
+    "proof": ["About Mayor Olivia Chow", "City of Toronto"],
+    "checked": "2026-12-30"
   },
   {
     "id": "premier-alberta",
@@ -138,8 +134,8 @@
     "why": "The opposition leader heads the largest party that is not in government.",
     "level": 1,
     "source": "https://www.assembly.ab.ca/members/members-of-the-legislative-assembly/member-information?mid=0987&legl=31",
-    "proof": ["Naheed K. Nenshi was elected", "the Leader of the Official Opposition of Alberta"],
-    "checked": "2026-12-29"
+    "proof": ["Mr. Naheed K. Nenshi Leader of the Official Opposition", "Leader of the Official Opposition of Alberta"],
+    "checked": "2026-12-30"
   },
   {
     "id": "premier-british-columbia",
@@ -149,8 +145,8 @@
     "why": "Lorne Doerkson leads the government of British Columbia. Premier = province or territory, Prime Minister = Canada.",
     "level": 1,
     "source": "https://www2.gov.bc.ca/gov/content/governments/organizational-structure/office-of-the-premier",
-    "proof": ["The Premier Honourable Lorne Doerkson"],
-    "checked": "2026-12-29"
+    "proof": ["The Premier Honourable Lorne Doerkson", "Office of the Premier - Province of British Columbia"],
+    "checked": "2026-12-30"
   },
   {
     "id": "lieutenant-governor-british-columbia",
@@ -160,8 +156,8 @@
     "why": "Wendy Cocchia represents the Sovereign in British Columbia.",
     "level": 1,
     "source": "https://ltgov.bc.ca/his-her-honour/",
-    "proof": ["The Honourable Wendy Cocchia was sworn in as the province’s 31st Lieutenant Governor"],
-    "checked": "2026-12-29"
+    "proof": ["The Honourable Wendy Cocchia, C.M., O.B.C., LL.D. (Hon) Lieutenant Governor of British Columbia"],
+    "checked": "2026-12-30"
   },
   {
     "id": "premier-manitoba",
@@ -242,7 +238,7 @@
     "level": 1,
     "source": "https://www.assembly.nl.ca/Members/OfficeHolders.aspx",
     "proof": ["Leader of the Official Opposition – John Hogan"],
-    "checked": "2026-12-29"
+    "checked": "2026-12-30"
   },
   {
     "id": "premier-northwest-territories",
@@ -252,8 +248,10 @@
     "why": "R.J. Simpson leads the government of the Northwest Territories. Premier = province or territory, Prime Minister = Canada.",
     "level": 1,
     "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
-    "proof": ["The Hon. R.J. Simpson Office of the Premier"],
-    "checked": "2026-12-29"
+    "proof": [
+      "The Hon. R.J. Simpson Office of the Premier and Executive Council Government of the Northwest Territories"
+    ],
+    "checked": "2026-12-30"
   },
   {
     "id": "commissioner-northwest-territories",
@@ -262,13 +260,9 @@
     "answers": ["Gerald W. Kisoun", "Margaret Thom", "George Tuccaro", "Tony Whitford"],
     "why": "A territory has a Commissioner where a province has a Lieutenant Governor.",
     "level": 1,
-    "source": "https://www.gg.ca/en/node/94",
-    "proof": ["Gerry Kisoun, O.N.W.T. Commissioner of the Northwest Territories"],
-    "also": {
-      "source": "https://www.commissioner.gov.nt.ca/",
-      "proof": ["Gerald W. Kisoun Commissioner of the Northwest Territories"]
-    },
-    "checked": "2026-12-29"
+    "source": "https://www.commissioner.gov.nt.ca/",
+    "proof": ["Gerald W. Kisoun Commissioner of the Northwest Territories"],
+    "checked": "2026-12-30"
   },
   {
     "id": "premier-nova-scotia",
@@ -300,8 +294,8 @@
     "why": "The opposition leader heads the largest party that is not in government.",
     "level": 1,
     "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
-    "proof": ["Claudia Chender , MLA -- New Democratic Party Leader of the Opposition"],
-    "checked": "2026-12-29"
+    "proof": ["Nova Scotia Claudia Chender , MLA -- New Democratic Party Leader of the Opposition"],
+    "checked": "2026-12-30"
   },
   {
     "id": "premier-nunavut",
@@ -322,8 +316,8 @@
     "why": "The Speaker runs the sittings. Nunavut has no parties, so it has no Official Opposition.",
     "level": 1,
     "source": "https://assembly.nu.ca/members/mla",
-    "proof": ["Speaker of the Legislative Assembly Honourable David Joanasie"],
-    "checked": "2026-12-29"
+    "proof": ["Speaker of the Legislative Assembly Honourable David Joanasie", "Premier of Nunavut"],
+    "checked": "2026-12-30"
   },
   {
     "id": "premier-quebec",
@@ -333,8 +327,8 @@
     "why": "Paul St-Pierre Plamondon leads the government of Quebec. Premier = province or territory, Prime Minister = Canada.",
     "level": 1,
     "source": "https://www.assnat.qc.ca/en/deputes/fonctions-parlementaires-ministerielles/fonctions-parlementaires.html",
-    "proof": ["St-Pierre Plamondon, Paul Premier"],
-    "checked": "2026-12-29"
+    "proof": ["St-Pierre Plamondon, Paul Premier", "National Assembly of Québec"],
+    "checked": "2026-12-30"
   },
   {
     "id": "lieutenant-governor-quebec",
@@ -355,8 +349,8 @@
     "why": "The opposition leader heads the largest party that is not in government.",
     "level": 1,
     "source": "https://www.assnat.qc.ca/en/deputes/fonctions-parlementaires-ministerielles/fonctions-parlementaires.html",
-    "proof": ["Milliard, Charles Leader of the Official Opposition"],
-    "checked": "2026-12-29"
+    "proof": ["Milliard, Charles Leader of the Official Opposition", "National Assembly of Québec"],
+    "checked": "2026-12-30"
   },
   {
     "id": "premier-saskatchewan",
@@ -366,8 +360,8 @@
     "why": "Scott Moe leads the government of Saskatchewan. Premier = province or territory, Prime Minister = Canada.",
     "level": 1,
     "source": "https://www.saskatchewan.ca/government/government-structure/premier-scott-moe",
-    "proof": ["About Premier Scott Moe"],
-    "checked": "2026-12-29"
+    "proof": ["About Premier Scott Moe", "Saskatchewan's 15th Premier"],
+    "checked": "2026-12-30"
   },
   {
     "id": "lieutenant-governor-saskatchewan",
@@ -392,22 +386,8 @@
     "why": "The opposition leader heads the largest party that is not in government.",
     "level": 1,
     "source": "https://www.legassembly.sk.ca/mlas/",
-    "proof": ["Carla Beck Leader of the Opposition"],
-    "checked": "2026-12-29"
-  },
-  {
-    "id": "premier-prince-edward-island",
-    "place": "prince-edward-island",
-    "q": "Who is the Premier of Prince Edward Island?",
-    "answers": ["Rob Lantz", "Dennis King", "Wade MacLauchlan", "Robert Ghiz"],
-    "why": "The Premier heads the government of Prince Edward Island.",
-    "level": 1,
-    "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
-    "proof": [
-      "Premiers of Canada and Leaders of Opposition",
-      "Prince Edward Island The Hon. Rob Lantz -- Progressive Conservative Party"
-    ],
-    "checked": "2026-12-29"
+    "proof": ["Carla Beck Leader of the Opposition", "Legislative Assembly of Saskatchewan"],
+    "checked": "2026-12-30"
   },
   {
     "id": "lieutenant-governor-prince-edward-island",
@@ -418,17 +398,6 @@
     "level": 1,
     "source": "https://www.gg.ca/en/node/94",
     "proof": ["Dr. Wassim Salamoun, O.P.E.I. Lieutenant Governor of Prince Edward Island"],
-    "checked": "2026-12-29"
-  },
-  {
-    "id": "premier-yukon",
-    "place": "yukon",
-    "q": "Who is the Premier of Yukon?",
-    "answers": ["Currie Dixon", "Ranj Pillai", "Sandy Silver", "Darrell Pasloski"],
-    "why": "The Premier heads the government of Yukon.",
-    "level": 1,
-    "source": "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
-    "proof": ["Premiers of Canada and Leaders of Opposition", "Yukon The Hon. Currie Dixon -- Yukon Party"],
     "checked": "2026-12-29"
   },
   {

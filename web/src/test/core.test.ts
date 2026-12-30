@@ -55,10 +55,13 @@ test("local office holders are only for people who live there", () => {
   expect(at()).toEqual([]);
 });
 
-test("every province and territory has two office questions", () => {
+// Prince Edward Island has one: see gaps.test.ts for the line about its Premier.
+test("every province and territory has two office questions, except Prince Edward Island", () => {
   const places = (Object.keys(PLACES) as Place[]).filter((id) => id !== "toronto");
   expect(places).toHaveLength(13);
-  for (const id of places) expect(QUESTIONS.filter((q) => q.place === id).length, id).toBeGreaterThanOrEqual(2);
+  const few = places.filter((id) => QUESTIONS.filter((q) => q.place === id).length < 2);
+  expect(few).toEqual(["prince-edward-island"]);
+  expect(QUESTIONS.filter((q) => q.place === "prince-edward-island")).toHaveLength(1);
 });
 
 test("options keep every answer; true or false keeps its order", () => {

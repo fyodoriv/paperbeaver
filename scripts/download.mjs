@@ -81,6 +81,19 @@ export async function askOthers(urls) {
   }
 }
 
+/**
+ * An address that a website sent, as host and path only. A bot check can put the IP address of
+ * this computer in the query, so the query and the fragment are never printed.
+ */
+export function bare(address) {
+  try {
+    const u = new URL(address);
+    return `${u.protocol}//${u.host}${u.pathname}`;
+  } catch {
+    return "an address that cannot be read";
+  }
+}
+
 /** Printed at once: a run that is cut off still shows why. */
 export function notChecked(title, url, why) {
   const line = `NOT CHECKED: ${url} (${why})`;
