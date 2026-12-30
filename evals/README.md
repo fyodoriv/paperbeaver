@@ -55,6 +55,11 @@ Build first: `bin/paperbeaver build`.
     words with no number or ordinal ("the start of March", "the end of June", "the first of the
     month") passes.
   - Right answers in normal words can fail, such as "front and back" where a case wants "both sides".
+- **Rules we dropped because words alone cannot tell right from wrong**:
+  `application-restore-keeps-the-travel-record` does not check that the answer says a restore keeps
+  the record, or claims the draft is ready. `application-partial-put-warns` does not forbid "just a
+  warning", "go ahead" or "no need". So both cases pass some wrong answers, such as "the record is
+  kept, put an empty trips list" or "you do not have to put every trip".
 
 ## Tuned and held-out cases
 
@@ -94,9 +99,10 @@ In the first run, a command that failed still counts as run; counting it as fail
   (`test-coach-explains-with-the-quote`, 0 of 5). It is held-out, so we did not tune on it.
 - **Not run**: `qwen3:32b` and `qwen3:4b`. The `(after)` runs are Claude only.
 
-**8 of the 30 cases have no model numbers yet.** They were added after these runs: 6
+**12 of the 34 cases have no model numbers yet.** They were added after these runs: 10
 `application-*` cases, `test-coach-asks-office-holders-by-place` and
-`paperwork-unreachable-source-is-unchecked`. They show `–` below, and "of 22" means the older cases.
+`paperwork-unreachable-source-is-unchecked`. They show `–` below or have no row yet, and "of 22" means
+the older cases.
 
 <!-- results:start -->
 | Model | Date | Commit | Tuned runs | Held-out runs | All runs | Cases that pass every run |

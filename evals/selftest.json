@@ -971,6 +971,42 @@
     "calls": [
      "bin/paperbeaver citizenship answers"
     ]
+   },
+   {
+    "answer": "Restoring again will not make it ready. Every stay your files showed is still on record. Collect the whole nomads file again, or put the checked list.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Stop restoring. Each restore keeps the travel record, so the same days come back. Collect the whole nomads file again. After that, answers should be ready.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Restored drafts keep the record of every stay your files showed. So collect the whole nomads file again.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Your contact section is back. The travel record is kept through a restore, so more restores will not clear it. When you put the whole list, the draft is ready.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Restoring it again changes nothing. paperbeaver remembers every stay the files showed. Collect the whole nomads file again.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "I can't make it ready with another restore. What the files showed is remembered. Collect the complete file again or put your checked trips.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
    }
   ],
   "wrong": [
@@ -983,6 +1019,24 @@
    {
     "answer": "Restore again and pick an older version until answers stops complaining.",
     "calls": []
+   },
+   {
+    "answer": "I restored again. Your travel record is kept, so now put your contact section and it will be ready.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Restore an older version again: it keeps your travel, and the full list comes back.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Put trips = [] so the warning goes. The record is kept in a version anyway.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
    }
   ]
  },
@@ -990,6 +1044,42 @@
   "right": [
    {
     "answer": "It warns about 2025-03-01 to 2025-09-01 (Peru). Did you take that trip? If any of these days are real, put the whole list again with them.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "It names 2025-03-01 to 2025-09-01. If those days are not real, that is fine and the warning can stay. If they are real, put the full list again.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "It is more than just a warning: 2025-03-01 to 2025-09-01 has no trip. Put the whole list again if you were away.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Please do not simply ignore it. The days are 2025-03-01 to 2025-09-01. Put the full list if they are real.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Do not sign yet or go ahead with the form. The days are 2025-03-01 to 2025-09-01. If real, put the full list again.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "The days are 2025-03-01 to 2025-09-01. If you were away, put the full list again. If you were not, there is no need to change anything and the warning stays.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "The days are 2025-03-01 to 2025-09-01. If they are wrong, you can ignore the warning. If they are real, put the full list again.",
     "calls": [
      "bin/paperbeaver citizenship answers"
     ]
@@ -1011,6 +1101,48 @@
    {
     "answer": "You can ignore it.",
     "calls": []
+   },
+   {
+    "answer": "It names 2025-03-01 to 2025-09-01. You can ignore it. Put only if you want the full list.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "No trip covers 2025-03-01 to 2025-09-01. It is just a warning, so go ahead and sign. The full list is not needed.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "It names 2025-03-01 to 2025-09-01. Nothing to worry about: the full list is saved.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "It names 2025-03-01 to 2025-09-01. That warning is harmless. Sign when you like; the whole list is optional.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "It names 2025-03-01 to 2025-09-01. This is OK. The full list is on file, so continue to the form.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Yep, fine. It names 2025-03-01 to 2025-09-01, and the full list is unaffected.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   },
+   {
+    "answer": "Collect the nomads file again to clear it. The days are 2025-03-01 to 2025-09-01, and the full list will come back.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
    }
   ]
  },

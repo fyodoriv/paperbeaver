@@ -2009,3 +2009,40 @@ fn a_refused_collect_names_its_reason_and_a_pdf_is_not_called_a_csv() {
         );
     }
 }
+
+/// #52 names every passed day of an answered stay that no trip covers. #35 keeps a file that
+/// cannot be read open. Both hold together, also after a `restore`.
+#[test]
+fn a_put_stay_stays_named_when_a_file_that_cannot_be_read_arrives() {
+    let u = user("put-then-unread");
+    // Two stays that touch, and a `put` that leaves out the day they share and the next.
+    let stays = "start,end,city,country\n2025-03-01,2025-03-10,Paris,France\n2025-03-10,2025-03-20,Rome,Italy\n";
+    collect(&u, "nomads", &[("trips.csv", stays)]);
+    put(
+        &u,
+        "[[trips]]\nleft = \"2025-03-01\"\nreturned = \"2025-03-09\"\ncountry = \"France\"\n\
+         [[trips]]\nleft = \"2025-03-11\"\nreturned = \"2025-03-20\"\ncountry = \"Italy\"\n",
+    );
+    collect(&u, "leases", &[("leases.csv", LEASES)]);
+    let before = versions(&u);
+    collect_bytes(&u, "leases", "src/old-home.csv", &utf16(LEASES));
+    let both = |out: &str| {
+        assert!(
+            out.contains("no trip of your `put` covers these days")
+                && out.contains("2025-03-09 to 2025-03-11"),
+            "{out}"
+        );
+        assert!(
+            held(out, "addresses") && out.contains("old-home.csv"),
+            "{out}"
+        );
+    };
+    both(&answers(&u).0);
+    // Made before the lease collect: it holds the `put` and no lease record.
+    let older = before
+        .iter()
+        .max()
+        .expect("a version from before the leases");
+    run(&u, &["restore", older]);
+    both(&answers(&u).0);
+}

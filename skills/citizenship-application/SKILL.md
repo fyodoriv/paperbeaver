@@ -146,15 +146,28 @@ since the PR date, because each wrong day moves the count by 1.
   with every day, country and city the row gave, is read, or when the owner `put`s the trips. A
   row with no day, or with broken quotes, clears only with `put`. A stay that was already read
   beside the bad row does not clear it either: the owner checks and `put`s.
-- **Every stay a file showed stays counted or named.** `answers` fails while the saved trips do
+- **Every stay a file showed stays counted or named.** Before any `put`, a later file can shorten
+  a planned end by itself (see "A trip still going on"). `answers` fails while the saved trips do
   not cover a stay shown since the last `put` of trips. That includes trips the owner `put`: a
   collect never changes them, so check the named stay, add it if it is real, and `put` again.
   The same file collected after that `put` does not block again.
 - **A `put` of part of the list warns.** `put` and `answers` name the days of each shown stay
-  that no trip covers (a border day at each end may differ), and each row not read that the
-  `put` answered and no trip covers. Read them to the owner. If one is real, `put` the whole
-  list. A row's warning goes when a trip covers the days it gave, in its country. A row with
-  no day, or one an older version answered, may keep its warning: say so to the owner.
+  that no trip covers, and each row not read that the `put` answered and no trip covers. A
+  border day at each end may differ, but a day between two stays that touch is checked too.
+  Read them to the owner. If one is real, `put` the whole list. A day still ahead is named once
+  it has passed. A stay that ended before the 5-year window is not named. A row's warning goes
+  when a trip covers the days it gave, in its country.
+- **Some warnings can stay, and are safe when the days are not real.** The tool does not guess
+  why a day is in no trip, and these warnings do not block. Say so to the owner:
+  - an early return from a planned end that a `put` had answered;
+  - a typo since fixed in the tracker, or an end day the file still had after the return;
+  - a plan whose start day moved, so the days before the real start stay named;
+  - a plan that was cancelled and left out of the `put`: it warns once its date has passed;
+  - a row with no day, or one an older version answered;
+  - a row not read from before the 5-year window, or a one-day trip whose row had no start day
+    or no end day.
+- **A `put` that changes a stay's country warns.** Police certificates follow the trips. Ask
+  the owner which country is right. If the file was wrong, the warning can stay.
 - **Lease and LinkedIn rows stay with their file.** A collect replaces only the rows of the files
   it reads. An open row closes in two ways only: its own file (same name and folder) is read again
   and is fine, or the owner `put`s that list. A renamed or moved file is a new file, so then only
@@ -168,7 +181,8 @@ since the PR date, because each wrong day moves the count by 1.
   A collect of only part of the list also ends this block, so always give the whole file.
 - **A trip still going on** has no return day yet. Write the sign day as its end day, and correct
   it when the owner is back. `answers` warns while a trip ends after today. An earlier end then
-  needs no `put`. An end that was already past when collected, and now is shorter, does.
+  needs no `put`. An end that was already past when collected, and now is shorter, does. If a
+  `put` already answered the plan, the days after the return stay named as a warning.
   After the planned day passes, `answers` warns until a newer file or a corrected end. A trip
   `put` before its return day warns after that day until the trips are `put` again.
 - **These rows only warn:** a stay in Canada with a full start day but no usable end (only the
