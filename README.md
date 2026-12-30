@@ -60,6 +60,9 @@ Docs map: [docs/README.md](docs/README.md).
   It has 343 practice questions: 304 quote the official guide, and 39 about office holders quote an official page.
   Mock tests, spaced review, a score estimate and a day plan.
   After a mock test or practice round, review why each answer is right, even if you guessed.
+  Choose **Keep studying** there or after finishing **Today**. Each round gives you up to 20
+  questions you haven't answered yet. Once you've tried them all, review weaker and older answers.
+  If reviews are due, **New questions only** lets you save those reviews for later.
 - **Your place.** Say where you live, and it asks who holds office there. All 13 provinces and territories, and Toronto, have local questions.
   Some offices are not covered yet. The app names each one for your place, says why, and links an official page. Everyone gets the questions about all of Canada.
 - **Sealed tracker.** `bin/paperbeaver list`. Every fact cites an official page.

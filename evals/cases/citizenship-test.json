@@ -1,5 +1,21 @@
 [
  {
+  "id": "test-coach-keep-studying",
+  "skill": "citizenship-test",
+  "set": "tuned",
+  "should": "act",
+  "input": "I finished Today and mock tests keep repeating questions. Where can I try the rest today?",
+  "expect": [
+   "Points to Keep studying and explains that it gives new questions first"
+  ],
+  "check": {
+   "say": [
+    "keep studying",
+    "unseen|new questions|haven't (seen|answered|tried)"
+   ]
+  }
+ },
+ {
   "id": "test-coach-quizzes",
   "skill": "citizenship-test",
   "set": "tuned",
