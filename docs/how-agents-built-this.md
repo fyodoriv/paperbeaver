@@ -3,10 +3,12 @@
 paperbeaver is an app that helps people in Canada with paperwork and the citizenship test.
 AI agents wrote most of it. A person set the goals and made the decisions.
 
-Two parts of the app hold private data. **The tracker** keeps your dates, trips and documents locked.
-**The guided application** is where your agent helps you fill in the citizenship form.
+Two parts of the Mac app hold your private paperwork details. **The tracker** keeps your dates, trips
+and documents locked. **The guided application** is where your agent helps you fill in the
+citizenship form. The web page keeps only your practice results, plan dates and ticks, in your
+browser.
 
-Three things check their work: code compares each question's quote with an official page, code
+Three things check the agents' work: code compares each question's quote with an official page, code
 refuses some actions to agents, and reviews look for what the tests miss. Each has gaps. They are
 listed here.
 
@@ -26,7 +28,7 @@ flowchart LR
 
 Most quotes come from the official study guide. Questions about office holders, which change, use
 words from a government or legislature page and carry the date they were checked. After 90 days the
-check fails until someone looks again.
+check fails until the question gets a new check date. Code cannot tell if someone really looked.
 
 **What the check does not do**: it does not prove that the marked answer follows from the quote, or
 that the wrong answers are wrong. If a site refuses or does not answer, an unchanged question on that
@@ -34,14 +36,13 @@ page passes with a warning.
 
 ## Guardrails: what an agent cannot do
 
-**Refused by code**, in the tracker only:
+**Refused by code, in the tracker** (the guided application allows more, see below):
 
 - An agent running a command cannot enter or change your dates, trips or documents.
 - It cannot ask the tracker to show them.
 - It can still mark a step as done. That is allowed.
 - A program can pretend to be a person typing. So the tracker also asks for Touch ID or your login
-  password.
-  That real prompt was not tried after the last change to how it starts.
+  password. That real prompt was not tried after the last change to how it starts.
 
 **Rules only**, written in the agent instructions: never sign in, pay, sign or submit. paperbeaver
 has no command that does these. A rule is not a lock.
@@ -89,7 +90,7 @@ jq -s 'map(length)|add' evals/cases/*.json                # needs jq; cases that
 
 What this does not prove:
 
-- **Code grades each answer by looking for certain words.** No person or model judges them. A right answer in unusual
+- **Code grades each run: the commands it tried, and certain words in the answer.** No person or model judges them. A right answer in unusual
   words can fail, and a wrong one can pass.
 - **Some cases were kept aside as a fair test, but are not fully fair.** The words that code looks for
   were changed after reading the answers.
@@ -110,8 +111,8 @@ More limits: [evals](../evals/README.md#grading).
 
 How this was counted: rows of the findings table in each pull request description. Other reviews
 describe defects in sentences; those are not counted. So this is **not a total**, and it says
-nothing about how serious each one was or what is still unfound. The
-reviewers were AI agents too, not people.
+nothing about how serious each one was or what is still unfound.
+The reviewers were AI agents too, not people.
 
 ```bash
 # needs the GitHub CLI, signed in
