@@ -5,11 +5,12 @@
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 COPY="$E2E_TMP/copy"
-mkdir -p "$COPY/scripts" "$COPY/bin" "$COPY/engine" "$COPY/web/node_modules" "$E2E_TMP/tools"
+mkdir -p "$COPY/scripts" "$COPY/bin" "$COPY/engine" "$COPY/evals" "$COPY/web/node_modules" "$E2E_TMP/tools"
 cp "$ROOT/scripts/check.sh" "$COPY/scripts/"
 stub() { printf '#!/bin/sh\necho "RAN %s $*"\n%s\n' "$(basename "$1")" "${2:-}" > "$1"; chmod +x "$1"; }
 for f in check-docs.sh export-guides.sh e2e.sh; do stub "$COPY/scripts/$f"; done
 stub "$COPY/bin/paperbeaver"
+stub "$COPY/evals/run.sh"
 for f in pnpm cargo gitleaks; do stub "$E2E_TMP/tools/$f"; done
 # The guide step fails. A personal BASH_ENV can put other tools first on PATH: drop it.
 unset BASH_ENV

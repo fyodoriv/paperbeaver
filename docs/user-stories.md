@@ -14,6 +14,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 |---|---|
 | happy | `tests/e2e/us-01-setup.sh` |
 | error: a tool is missing and the doctor says how to fix it | `tests/e2e/us-01-missing-tool.sh` |
+| error: Node is too old or reports no version; the doctor and setup say so, the tracker still installs, and a page built before still opens | `tests/e2e/us-01-old-node.sh` |
 
 ## US-02: Study for the citizenship test
 

@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { Why } from "../exam/Session";
 import { question } from "../exam/core";
+import { Why } from "../exam/Session";
 
 afterEach(cleanup);
 const warns = (id: string) => {

@@ -4,7 +4,7 @@
  * dates, a place from a list of three, and ticks: never a name, an ID number or a document.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EMPTY, type Progress, clean, merge, pack } from "./exam/core";
+import { clean, EMPTY, merge, type Progress, pack } from "./exam/core";
 
 const KEY = "paperbeaver-progress";
 

@@ -3,6 +3,7 @@
 # Safe to run again; each step skips work that is already done.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/node-version.sh
 
 step() { printf '\n==> %s\n' "$1"; }
 
@@ -25,8 +26,16 @@ else
 fi
 
 step "Install dependencies"
+page=1
+if command -v node >/dev/null 2>&1 && ! node_builds_page; then
+  page=0
+  old_node_message
+fi
 if [ "${SETUP_SKIP_DEPS:-0}" = 1 ]; then
   echo "skipped (SETUP_SKIP_DEPS=1)"
+elif [ "$page" = 0 ]; then
+  echo "Building the tracker only. The first build takes a minute or two."
+  bin/paperbeaver help >/dev/null
 else
   # From inside web/, pnpm and corepack both pick the version that package.json pins.
   (cd web && pnpm install --frozen-lockfile)
@@ -59,4 +68,8 @@ fi
 step "Health check"
 scripts/doctor.sh
 
-printf '\nReady. Next: run paperbeaver (or bin/paperbeaver). It opens the app in your browser.\n'
+if [ "$page" = 1 ]; then
+  printf '\nReady. Next: run paperbeaver (or bin/paperbeaver). It opens the app in your browser.\n'
+else
+  printf '\nThe tracker is ready: run bin/paperbeaver list. For the practice test, open %s\n' "$SITE"
+fi

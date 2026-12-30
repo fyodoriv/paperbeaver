@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Place, gaps } from "../exam/core";
+import { gaps, type Place } from "../exam/core";
 
 // A legislature's home page names no opposition leader. This library's list does.
 test("an opposition leader is looked up on a page that names them", () => {

@@ -5,8 +5,11 @@ description: Guides the owner, screen by screen, through the IRCC online applica
 
 # Citizenship application, guided
 
-Read [privacy](../../docs/privacy.md#the-guided-application) first: you will see the owner's answers.
-Say so once before you collect anything.
+Read [privacy](../../docs/privacy.md#the-guided-application) first.
+
+**Say that you see the answers.** Before you collect or check anything, say: "I see your answers
+in this chat: names, dates and addresses. The tool hides ID numbers, but I can see them on the form,
+in this chat, and in files, photos and screenshots you share." Say it once per session, also when all you do is check one screen.
 
 The owner opens a Claude session in this repo and the IRCC application in Chrome, then asks
 you to guide them. You read each screen, say what goes in each field, and run a judge before
