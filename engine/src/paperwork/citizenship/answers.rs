@@ -706,7 +706,7 @@ pub fn answered_warnings(a: &Answers) -> Vec<String> {
         .iter()
         .filter_map(|s| {
             let (from, to) = (sfield(s, "from")?, sfield(s, "to")?);
-            Some((s, left_out(from, to, &trips)))
+            Some((s, left_out(from, to, trips)))
         })
         .flat_map(|(s, spans)| {
             let country = sfield(s, "country").unwrap_or("").to_string();
@@ -720,14 +720,11 @@ pub fn answered_warnings(a: &Answers) -> Vec<String> {
         .collect();
     let mut rows: Vec<String> = vec![];
     for r in list(a, "_settled_rows") {
-        let line = match sfield(&r, "note") {
+        let line = match sfield(r, "note") {
             None => OLDER_ROW.to_string(),
-            Some(_) if row_answered(&r, &trips) => continue,
+            Some(_) if row_answered(r, trips) => continue,
             Some(note) => {
-                let days: Vec<&str> = ["from", "to"]
-                    .iter()
-                    .filter_map(|k| sfield(&r, k))
-                    .collect();
+                let days: Vec<&str> = ["from", "to"].iter().filter_map(|k| sfield(r, k)).collect();
                 if days.is_empty() {
                     format!("{note} (it gave no day, so this warning stays)")
                 } else {
