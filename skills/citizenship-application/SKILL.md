@@ -23,7 +23,8 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
   screen with their yes, and never an ID number.
 - **Private data stays private.** The answers live only in the sealed draft,
   `<data folder>/paperwork/citizenship/answers.sqv`. Read them with `bin/paperbeaver citizenship show`:
-  it hides ID numbers, but not names, dates or addresses. Never run `show --reveal`: only the owner
+  it hides ID numbers, but not names, dates or addresses. `put` refuses a field it does not know.
+  Never guess an ID number with `screen`. Never run `show --reveal`: only the owner
   does, in their own terminal. Never open the file another way. Never copy a value into git, a PR,
   an issue, a test, a log, memory, an artifact or a published page. Never repeat an ID number in
   chat: say where it is ("your UCI: answers key `uci`, also next to the photo on your PR card").
@@ -46,7 +47,8 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
      `bin/paperbeaver citizenship questions`, ask the owner for them, write them to a
      scratch TOML file under `$TMPDIR` made mode 600 (`umask 077` first), and run
      `bin/paperbeaver citizenship put <file>`. `put` seals the answers and removes the
-     scratch file, also on an error. A section merges key by key (a file with only
+     scratch file. If it fails, the file stays, mode 600: fix it and run `put` again,
+     or delete it. A section merges key by key (a file with only
      `[taxes]` `cra_consent` keeps the SIN and the years); a list is replaced whole,
      so write every row of a list. It refuses a `.sqv` file or any file in the citizenship
      folder. Then run the judge again. Never ask one question at a time.
@@ -182,6 +184,9 @@ After each collect, keep a screenshot of the source as proof, then rebuild the p
 3. `bin/paperbeaver citizenship report` writes `<data folder>/paperwork/citizenship/evidence.html`
    (mode 600): every question with its answer, source, the day it was collected and its
    screenshots, the police certificates and what is next. It prints only the path and counts.
+   macOS first asks the owner for Touch ID or the login password: say so before you run it, and
+   run it outside the agent sandbox. On "did not confirm you" (exit 2), stop and ask the owner;
+   never retry on your own.
    Tell the owner to open it on this Mac within 10 minutes: then it is removed (run `report`
    again). The screenshots stay sealed in `proofs/` (`<name>.sqv`). Never read, publish, upload or send the page: it
    holds every private value.

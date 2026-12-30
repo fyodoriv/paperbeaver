@@ -9,7 +9,7 @@ use super::answers::{
     Answers, get, is_day, iso, list, plus_days, police_countries, presence, sfield, temp_spans,
     trip_spans, truthy, vday,
 };
-use super::draft::mark;
+use super::draft::marked;
 use chrono::{DateTime, Duration, Months, NaiveDate};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -168,6 +168,18 @@ pub struct Unread {
     pub id: String,
 }
 
+/// The same row always gives the same id (FNV-1a), unlike `draft::mark`, which needs the
+/// vault key and differs on each call. Not secret: hash only nomads rows, never an ID number.
+/// The id is kept in the sealed draft and is never printed.
+fn row_id(v: &Value) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in serde_json::to_string(v).unwrap_or_default().bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")[..12].to_string()
+}
+
 /// What a nomads file gives: the stays, each row that is not read (any of them could be an
 /// absence), and one note for each stay in Canada read by its start day alone.
 #[derive(Debug, Default)]
@@ -183,7 +195,7 @@ pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
     let mut unread: Vec<Unread> = vec![];
     let broken = |note: String, row: &Map<String, Value>| Unread {
         note,
-        id: mark(&Value::Object(row.clone())),
+        id: row_id(&Value::Object(row.clone())),
         ..Unread::default()
     };
     // Rows with more cells than the header.
@@ -206,7 +218,7 @@ pub fn parse_nomads(text: &str) -> Result<Nomads, String> {
                 Some(o) => items.push((at, o.clone())),
                 None => unread.push(Unread {
                     note: format!("{at} (not a trip)"),
-                    id: mark(x),
+                    id: row_id(x),
                     ..Unread::default()
                 }),
             }
@@ -958,7 +970,7 @@ pub fn parse_marital(text: &str) -> Partial {
 
 /// Answers that follow from the others: the contact address from the current home, the
 /// city, other names, the sign day, police certificates, stays before PR, tax years.
-pub fn derive(a: &Answers, stays: &[Stay], today: &str) -> Partial {
+pub fn derive(a: &Answers, stays: &[Stay], today: &str, vault_key: &[u8; 32]) -> Partial {
     let mut out = Partial::new();
     let cur = list(a, "addresses")
         .iter()
@@ -1034,7 +1046,7 @@ pub fn derive(a: &Answers, stays: &[Stay], today: &str) -> Partial {
     };
     let sd = get(a, "sign_date");
     let derived = src("_sources") == Some("derived")
-        && src("_marks") == Some(&mark(sd.unwrap_or(&Value::Null)));
+        && src("_marks").is_some_and(|m| marked(m, sd.unwrap_or(&Value::Null), vault_key));
     let mine = truthy(sd) && !derived;
     let sign = if mine {
         sd.cloned()

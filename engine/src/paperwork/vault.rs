@@ -28,17 +28,18 @@ fn aad(purpose: &str) -> Vec<u8> {
 
 fn random(n: usize) -> Vec<u8> {
     let mut b = vec![0u8; n];
-    getrandom::getrandom(&mut b).expect("system random source");
+    getrandom::fill(&mut b).expect("system random source");
     b
 }
 
 pub fn seal(key: &[u8; 32], plain: &[u8], purpose: &str) -> Vec<u8> {
-    let nonce = random(12);
+    let mut nonce = [0u8; 12];
+    nonce.copy_from_slice(&random(12));
     let c = Aes256Gcm::new(key.into());
     let a = aad(purpose);
     let ct = c
         .encrypt(
-            Nonce::from_slice(&nonce),
+            &Nonce::from(nonce),
             Payload {
                 msg: plain,
                 aad: &a,
@@ -62,11 +63,10 @@ pub fn open(key: &[u8; 32], blob: &[u8], purpose: &str) -> Result<Vec<u8>, Strin
     let mut ct = blob[32..].to_vec();
     ct.extend_from_slice(&blob[16..32]);
     let a = aad(purpose);
+    let mut nonce = [0u8; 12];
+    nonce.copy_from_slice(&blob[4..16]);
     Aes256Gcm::new(key.into())
-        .decrypt(
-            Nonce::from_slice(&blob[4..16]),
-            Payload { msg: &ct, aad: &a },
-        )
+        .decrypt(&Nonce::from(nonce), Payload { msg: &ct, aad: &a })
         .map_err(|_| "the vault file was changed or the key is wrong; nothing was read".into())
 }
 
@@ -175,7 +175,8 @@ fn to_hex(k: &[u8]) -> String {
 }
 
 fn test_key() -> Result<Option<[u8; 32]>, String> {
-    let Ok(hex) = std::env::var(TEST_KEY_ENV) else {
+    // var_os, like `test_key_in_use`: a value that is not UTF-8 is a wrong key, never "no test key".
+    let Some(hex) = std::env::var_os(TEST_KEY_ENV) else {
         return Ok(None);
     };
     if !test_home() {
@@ -183,15 +184,26 @@ fn test_key() -> Result<Option<[u8; 32]>, String> {
             "{TEST_KEY_ENV} works only for a test data folder; unset it"
         ));
     }
-    parse_hex(&hex)
+    hex.to_str()
+        .and_then(parse_hex)
         .map(Some)
         .ok_or_else(|| format!("{TEST_KEY_ENV} must be 64 hex"))
+}
+
+/// The `security` the vault starts: macOS's own, never one picked by PATH (a relative entry
+/// picks from the current folder). Only a test folder may put a fake first on PATH.
+pub fn security_program() -> &'static str {
+    if test_home() {
+        "security"
+    } else {
+        "/usr/bin/security"
+    }
 }
 
 /// Only exit 44 (no such item) means "no key yet". Any other failure stops
 /// here, so a passing glitch never makes a new key over the old one.
 fn keychain_read(service: &str) -> Result<Option<[u8; 32]>, String> {
-    let out = Command::new("security")
+    let out = Command::new(security_program())
         .args(["find-generic-password", "-s", service, "-a", ACCOUNT, "-w"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -216,7 +228,7 @@ pub fn keychain_write_command(hex: &str) -> String {
 
 /// The key goes in on stdin (`security -i`), never as an argument.
 fn keychain_write(k: &[u8; 32]) -> Result<(), String> {
-    let mut child = Command::new("security")
+    let mut child = Command::new(security_program())
         .arg("-i")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

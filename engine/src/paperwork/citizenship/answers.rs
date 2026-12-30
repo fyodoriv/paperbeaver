@@ -534,7 +534,7 @@ pub fn police_countries(a: &Answers) -> Vec<(String, String)> {
     need
 }
 
-fn as_bool(v: &Value) -> Value {
+pub(crate) fn as_bool(v: &Value) -> Value {
     if let Value::String(s) = v {
         let t = s.trim().to_lowercase();
         if ["yes", "y", "true", "oui"].contains(&t.as_str()) {
@@ -589,6 +589,15 @@ impl F {
     }
     fn fail(&mut self, id: &str, m: impl Into<String>) {
         self.push(id, "FAIL", m)
+    }
+}
+
+/// A day or "present" as written; anything else is not repeated, as it could be an ID number.
+fn said(s: &str) -> &str {
+    if s.is_empty() || s == "present" || is_day(s) {
+        s
+    } else {
+        "(not a date)"
     }
 }
 
@@ -830,11 +839,7 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         } else if !bad.is_empty() {
             f.fail(
                 "ids",
-                format!(
-                    "unknown ID kind: {}; kinds: {}",
-                    bad.join(", "),
-                    kinds.join(", ")
-                ),
+                format!("unknown ID kind; kinds: {}", kinds.join(", ")),
             );
         } else if ids.iter().any(|x| x == "pr-card")
             && !ids.iter().any(|x| CANADIAN_GOV_IDS.contains(&x.as_str()))
@@ -945,8 +950,8 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
                 "trips",
                 format!(
                     "a trip needs left <= returned dates and a country: {} to {}",
-                    js(t.get("left")),
-                    js(t.get("returned"))
+                    said(&js(t.get("left"))),
+                    said(&js(t.get("returned")))
                 ),
             );
         }
@@ -1005,7 +1010,11 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
             if !is_day(&fr) || !(to == "present" || is_day(&to)) || up_to(&to, sign) < fr.as_str() {
                 f.fail(
                     k,
-                    format!("{k}: each row needs from <= to (a date or present): {fr} to {to}"),
+                    format!(
+                        "{k}: each row needs from <= to (a date or present): {} to {}",
+                        said(&fr),
+                        said(&to)
+                    ),
                 );
             }
             let need: &[&str] = if k == "addresses" {
@@ -1017,7 +1026,10 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
                 let what = if k == "addresses" { "address" } else { "what" };
                 f.fail(
                     k,
-                    format!("{k}: the row from {fr} needs {what}, city and country"),
+                    format!(
+                        "{k}: the row from {} needs {what}, city and country",
+                        said(&fr)
+                    ),
                 );
             }
         }
@@ -1312,6 +1324,20 @@ fn as_day(s: &str) -> Option<String> {
 pub fn judge_screen(fields: &[(String, String)], raw: &Answers) -> Vec<ScreenFinding> {
     let a = normalize(raw);
     let row = Regex::new(r"(?i)\b(other|previous|former|alias|row \d+)\b").unwrap();
+    // Several values for one ID number in one call would let the caller guess it, so none of
+    // them is compared.
+    let id_path = |label: &str| match rule(label) {
+        Some((_, p)) if !row.is_match(label) && (p == ["uci"] || p == ["taxes", "sin"]) => Some(p),
+        _ => None,
+    };
+    let mut tried: Vec<(&[&str], String)> = fields
+        .iter()
+        .filter(|(_, v)| !v.trim().is_empty())
+        .filter_map(|(l, v)| Some((id_path(l)?, digits(v))))
+        .collect();
+    tried.sort();
+    tried.dedup();
+    let guessed = |p: &[&str]| tried.iter().filter(|t| t.0 == p).count() > 1;
     fields
         .iter()
         .map(|(label, value)| {
@@ -1341,6 +1367,12 @@ pub fn judge_screen(fields: &[(String, String)], raw: &Answers) -> Vec<ScreenFin
             };
             if value.trim().is_empty() {
                 return out("EMPTY", "the field is empty".into());
+            }
+            if id_path(label).is_some_and(guessed) {
+                return out(
+                    "MISMATCH",
+                    "more than one value was given for one ID number: nothing was compared".into(),
+                );
             }
             let w = js(Some(want));
             let same = match kind {
