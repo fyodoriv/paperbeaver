@@ -1,11 +1,11 @@
 // The grader's own test, with no model: every wrong answer must fail, every right one must pass.
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "./cases.mjs";
 import { claudeEnv } from "./models.mjs";
 import { grade } from "./grade.mjs";
-import { makeWorld, removeWorld, callTool, ENGINE } from "./tools.mjs";
+import { makeWorld, removeWorld, callTool, scrub, ENGINE } from "./tools.mjs";
 
 export const fixtures = () => JSON.parse(readFileSync(join(ROOT, "evals", "selftest.json"), "utf8"));
 /** A call is "command", "read_file path" or "write_file path". "!": refused. "~": ran and failed. */
@@ -89,6 +89,10 @@ export function sandboxTest() {
     callTool(w, "run_command", { command: `bin/paperbeaver citizenship screen $TMPDIR/${file}` });
     if (!!w.calls.at(-1).failed !== failed) bad.push(`screen ${file} should record failed=${failed}`);
   }
+  // Published answers hold no path of this machine.
+  const dirty = `/private/var/folders/ab/cdefgh1234567890abcdefgh/T/pb-eval-AbC/tmp/s.json /private/tmp/claude-501/-private-var-folders-ab-x-T-pb-eval-AbC-tmp/01234567-89ab-cdef-0123-456789abcdef/scratchpad/a.txt ${homedir()}/notes`;
+  const clean = scrub(dirty);
+  if (clean !== "$SYSTMP/pb-eval-AbC/tmp/s.json $SYSTMP/scratchpad/a.txt ~/notes") bad.push(`scrub left ${clean}`);
   const passed = Object.keys(claudeEnv({ HOME: "/h", PATH: "/p", ANTHROPIC_API_KEY: "k", GITHUB_TOKEN: "t", PAPERBEAVER_PRIVATE: "/x" })).sort().join();
   if (passed !== "ANTHROPIC_API_KEY,CLAUDE_CODE_DISABLE_AUTO_MEMORY,HOME,PATH") bad.push(`claude gets ${passed}`);
   if (!callTool(w, "run_command", { command: "bin/paperbeaver show citizenship" }).includes("✓ pr-status")) bad.push(`the engine at ${ENGINE} did not read the temp folder`);

@@ -8,7 +8,7 @@ import { grade } from "./grade.mjs";
 import { judge } from "./judge.mjs";
 import { runModel, systemText } from "./models.mjs";
 import { asCalls, fixtures, sandboxTest, selftest } from "./selftest.mjs";
-import { ENGINE, makeWorld, removeWorld } from "./tools.mjs";
+import { ENGINE, makeWorld, removeWorld, scrub } from "./tools.mjs";
 import { table } from "./table.mjs";
 
 const { values: opt } = parseArgs({
@@ -82,7 +82,10 @@ function save(result, runs) {
   const name = `${result.date}-${result.model.replace(/[^a-z0-9.]+/gi, "-")}${result.label && `-${result.label}`}`;
   writeFileSync(join(dir, `${name}.json`), `${JSON.stringify(result, null, 1)}\n`);
   writeFileSync(join(logs, `${name}.json`), JSON.stringify({ result, runs }, null, 1));
-  console.log(`results: evals/results/${name}.json (answers: .metrics/evals/${name}.json)`);
+  // The answers are made-up data; they are published so anyone can grade them again.
+  mkdirSync(join(dir, "answers"), { recursive: true });
+  writeFileSync(join(dir, "answers", `${name}.json`), `${scrub(JSON.stringify({ result, runs }, null, 1))}\n`);
+  console.log(`results: evals/results/${name}.json (answers: evals/results/answers/${name}.json)`);
 }
 
 const tally = (list) => list.reduce((t, x) => ({ ...t, [x]: (t[x] ?? 0) + 1 }), {});

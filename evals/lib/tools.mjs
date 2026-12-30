@@ -2,7 +2,7 @@
 // There is no shell. A command is parsed here, and only read verbs of bin/paperbeaver run.
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { ROOT } from "./cases.mjs";
 
@@ -60,6 +60,13 @@ export function makeWorld({ files = {}, fixtures = {} } = {}) {
   }
   return w;
 }
+
+/** Takes this machine's temp and home paths out of a published answer or call. */
+export const scrub = (text) =>
+  text
+    .replace(/(\/private)?\/tmp\/claude-\d+(\/-private-var[^/\s"'`]*)?(\/[0-9a-f-]{36})?/g, "$$SYSTMP")
+    .replace(/(\/private)?\/var\/folders\/\w\w\/\w{10,}\/T/g, "$$SYSTMP")
+    .replaceAll(homedir(), "~");
 
 export const removeWorld = (w) => rmSync(w.base, { recursive: true, force: true });
 
