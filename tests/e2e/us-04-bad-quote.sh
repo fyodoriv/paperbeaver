@@ -52,6 +52,35 @@ see("two-sources:", { also });
 has "same-page: office/holder: needs a second source" \
   'moved-on: office/holder: also: "Lieutenant Governor of Manitoba, Nobody" is not on' "two-sources: none"
 
+# A new leader on the House of Assembly's own page must fail: a list by somebody else can be late.
+# The Assembly's page need not say its province, so only its exact host, with or without www,
+# counts as the place. A name that only starts or ends like it does not.
+OUT="$(node --input-type=module -e '
+import fs from "node:fs";
+import { norm, problems } from "./scripts/check-guide.mjs";
+const rows = JSON.parse(fs.readFileSync("web/src/exam/questions/office.json", "utf8"));
+const row = rows.find((q) => q.id === "leader-opposition-newfoundland-and-labrador");
+const own = "https://www.assembly.nl.ca/Members/OfficeHolders.aspx";
+const said = (name) => `Leader of the Official Opposition – ${name}`;
+// Every page of the row still says its old words. Only the Assembly page changes.
+const pages = Object.fromEntries([row, row.also].filter(Boolean).map((x) => [x.source, norm(x.proof.join("\n"))]));
+const see = (name, q, p) => console.log(`${name}: ${problems("office", [q], {}, p, q.checked).join(" + ") || "none"}`);
+see("same-leader", row, { ...pages, [own]: norm(said(row.answers[0])) });
+see("new-leader", row, { ...pages, [own]: norm(said("Ada Someone")) });
+const hosts = ["assembly.nl.ca", "www.assembly.nl.ca", "assembly.nl.ca.example", "notassembly.nl.ca", "old.assembly.nl.ca", "gov.nl.ca"];
+for (const host of hosts) {
+  const source = `https://${host}/officers`;
+  see(host, { ...row, source, proof: [said(row.answers[0])] }, { [source]: norm(said(row.answers[0])) });
+}
+')"
+unplaced="no proof names Newfoundland and Labrador"
+has "same-leader: none" \
+  'new-leader: office/leader-opposition-newfoundland-and-labrador: "Leader of the Official Opposition – John Hogan" is not on https://www.assembly.nl.ca/' \
+  $'\nassembly.nl.ca: none' $'\nwww.assembly.nl.ca: none'
+for host in assembly.nl.ca.example notassembly.nl.ca old.assembly.nl.ca gov.nl.ca; do
+  grep -q "^$host: .*$unplaced" <<<"$OUT" || fail "$host counted as the place"
+done
+
 # Every real office question: every wrong swap, made here from the data rows, must fail.
 # "Wrong" means: no row says this about this question. The rule under test is not asked.
 OUT="$(node --input-type=module -e '

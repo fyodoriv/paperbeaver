@@ -27,7 +27,8 @@ one, use the government's or legislature's own page as `source` and copy the wor
 A new host goes into `HOSTS` in `scripts/check-guide.mjs`. Then run `node scripts/check-guide.mjs office`.
 
 The proof must say the holder's whole name (or the whole party name), the office, and the place. A
-question that uses the Governor General's list also needs a second page (`also`, with its own
+page on a legislature's own site need not say the place: add its host to `OWN_SITES` in
+`scripts/check-guide.mjs`. A question that uses the Governor General's list also needs a second page (`also`, with its own
 `source` and `proof`). Confirm each new name on a second page.
 
 The check cannot tell that a page is out of date. These answers rest on one page:
@@ -42,9 +43,8 @@ its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29:
 
 | Missing | Why |
 |---|---|
-| Opposition leader of British Columbia and Prince Edward Island | Only one official page we could read names the holder. |
+| Opposition leader of British Columbia, New Brunswick and Prince Edward Island | Only one official page we could read names the holder. |
 | Opposition leader of Manitoba | The official pages we read did not agree. On 2026-12-30 the legislature's member list and the Saskatchewan library's list gave different parties. |
-| Opposition leader of New Brunswick | We could not confirm the holder. One official list looks out of date. |
 | Commissioner of Nunavut | We could not confirm the holder. The federal list may still show a former one. |
 | Premier of Prince Edward Island and of Yukon | Our check could not read an official page that names the holder as Premier. `canadaspremiers.ca` does, but answered the hosted check with 403. |
 

@@ -2,8 +2,9 @@
 // Checks every exam question: its shape, and that its quote is in the official guide,
 // Discover Canada. Facts newer than the guide (office holders and "now" notes) need words that
 // are on their own official page instead (docs/decisions/0004). For an office holder those words
-// must name the holder in full, the office and the place. No page text is in git: the guide
-// is fetched once into .cache/guide, the other pages into .cache/official and again after 7 days.
+// must name the holder in full, the office and the place. A legislature's own site counts as its
+// place. No page text is in git: the guide is fetched once into .cache/guide, the other pages into
+// .cache/official and again after 7 days.
 //   node scripts/check-guide.mjs            all topics
 //   node scripts/check-guide.mjs history    one topic
 //   node scripts/check-guide.mjs --refresh  fetch every page again first
@@ -257,9 +258,13 @@ function asked(question) {
   return null;
 }
 
+/** A legislature's own site says its place, so its pages need not. The exact host, or its www form. */
+const OWN_SITES = { "assembly.nl.ca": "Newfoundland and Labrador" };
+
 /**
  * Where the proof does not say what an office question says: the full name of the holder or the
- * party, together with the office, and the place. Each page of the question must say all three.
+ * party, together with the office, and the place. Each page of the question must say all three,
+ * but a legislature's own site need not say its place.
  */
 function unsaid(q) {
   const name = q.answers?.[0] ?? "";
@@ -276,7 +281,9 @@ function unsaid(q) {
     const named = proof.filter((p) => names(p, name));
     if (!named.length) out.push(`no proof names ${name}${page}`);
     else if (!named.some((p) => ask.says.test(p))) out.push(`no proof names ${name} as ${ask.office}${page}`);
-    if (!proof.some((p) => whole(ask.place, "i").test(p))) out.push(`no proof names ${ask.place}${page}`);
+    const host = URL.canParse(fact.source) ? new URL(fact.source).hostname.replace(/^www\./, "") : "";
+    if (OWN_SITES[host] !== ask.place && !proof.some((p) => whole(ask.place, "i").test(p)))
+      out.push(`no proof names ${ask.place}${page}`);
   }
   return out;
 }

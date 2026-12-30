@@ -49,6 +49,10 @@ it names no current office holder.
 
 - An office proof says three things, on each page of the question: the whole name of the person or
   party (initials may stand between), the office, and the place. A last name alone does not count.
+- A legislature's own site counts as the place, because its pages need not name the province. The
+  sites are `OWN_SITES` in `scripts/check-guide.mjs`, today `assembly.nl.ca` only. The host must
+  match exactly, with or without `www`. So the Newfoundland and Labrador opposition leader is read on
+  the House of Assembly's own page, and a new leader there fails the check.
 - The Governor General's list can be months late. A question that uses it names a second page
   (`also`), read in the same checks. Lieutenant Governors of Quebec, Prince Edward Island, and
   Newfoundland and Labrador have none yet. Each run lists them as NOT CHECKED, and a new or changed
