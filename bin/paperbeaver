@@ -4,6 +4,7 @@
 #   bin/paperbeaver listen   copy the address of the official audio book, and open Podcasts
 #   bin/paperbeaver <verb>   run the engine (see bin/paperbeaver help)
 set -euo pipefail
+unset CDPATH # with it, `cd` prints the folder it picked
 
 SELF="$0"
 while [ -L "$SELF" ]; do # `paperbeaver` on the PATH may be a link to this file
@@ -26,7 +27,8 @@ engine() {
   echo "… Building the engine. The first build takes a minute or two." >&2
   # From its own folder: cargo takes its config, and so the programs it runs, from the current one.
   # The folder is named, so a CARGO_TARGET_DIR elsewhere cannot leave the old engine running.
-  (cd "$ROOT/engine" && cargo build --release --quiet --target-dir "$ROOT/engine/target")
+  # CARGO_BUILD_TARGET would build into another folder, and leave the old engine running.
+  (cd "$ROOT/engine" && unset CARGO_BUILD_TARGET && cargo build --release --quiet --target-dir "$ROOT/engine/target")
   touch "$ENGINE" # cargo leaves the old time when nothing changed
 }
 

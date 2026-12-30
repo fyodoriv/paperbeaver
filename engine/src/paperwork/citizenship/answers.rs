@@ -14,6 +14,7 @@ use chrono::{Datelike, Duration, Months, NaiveDate};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value};
+use std::fmt::Write as _;
 
 /// The answers, as parsed from the TOML draft. Keys are the `QUESTIONS` ids,
 /// plus `_sources`, `_marks`, `_collected` and `_proofs`.
@@ -319,6 +320,8 @@ pub struct Presence {
     pub met: bool,
     pub short_by: i64,
     pub earliest: Option<String>,
+    pub earliest_with_shared: Option<String>,
+    pub shared_counted: i64,
 }
 
 /// Days in Canada before `sign`, from the answers. The counting rule and its search for the
@@ -355,9 +358,12 @@ pub fn presence(
     Some(Presence {
         total: p.total,
         needed: p.needed,
-        met: p.met,
+        // The judge goes by the official count: shared days warn and do not block.
+        met: p.total >= p.needed,
         short_by: p.short_by,
         earliest: p.earliest,
+        earliest_with_shared: p.earliest_with_shared,
+        shared_counted: p.shared_counted,
     })
 }
 
@@ -678,7 +684,7 @@ fn left_out(from: &str, to: &str, trips: &[Value]) -> Vec<(String, String)> {
 }
 
 /// One name for a country, so that "USA" and "United States" agree.
-fn country_name(name: &str) -> String {
+pub(crate) fn country_name(name: &str) -> String {
     let name = name.trim();
     c::ICAO
         .iter()
@@ -717,8 +723,13 @@ fn row_answered(row: &Value, trips: &[Value]) -> bool {
 /// ended before the 5-year window of the sign day. Why a day is not in the trips is not
 /// guessed.
 fn answered_stays(a: &Answers, today: &str) -> Vec<c::Stay> {
+    past_stays(a, "_settled", today)
+}
+
+/// The stays of one record, cut the way `answered_stays` says.
+fn past_stays(a: &Answers, record: &str, today: &str) -> Vec<c::Stay> {
     let start = vday(get(a, "sign_date")).map(|s| minus_months(s, 12 * WINDOW_YEARS as u32));
-    let mut stays: Vec<c::Stay> = list(a, "_settled")
+    let mut stays: Vec<c::Stay> = list(a, record)
         .iter()
         .filter_map(|s| {
             let (from, to) = (sfield(s, "from")?, sfield(s, "to")?);
@@ -802,6 +813,26 @@ fn other_country(stays: &[c::Stay], trips: &[Value]) -> Vec<c::Stay> {
         .collect()
 }
 
+/// Stays the files showed in another country than the trips you `put`: the answered ones,
+/// and those read since. A file that names a new country for a stay wins over its old one.
+pub fn country_warning(a: &Answers, today: &str) -> Option<String> {
+    let trips = list(a, "trips");
+    let mut stays = answered_stays(a, today);
+    stays.extend(past_stays(a, "_shown", today));
+    let elsewhere = other_country(&stays, trips);
+    let who = if a.contains_key("_settled") {
+        "your `put` names"
+    } else {
+        "the saved trips name"
+    };
+    (!elsewhere.is_empty()).then(|| {
+        format!(
+            "{who} another country than the nomads files showed for: {}; police certificates follow your trips, so check the country",
+            stays_text(&elsewhere)
+        )
+    })
+}
+
 /// What a `put` answered that the saved trips do not cover, and the rows it answered unread
 /// that they do not. A `put` stays the answer, so these warn: a `put` of part of the list
 /// is never silent.
@@ -809,7 +840,6 @@ pub fn answered_warnings(a: &Answers, today: &str) -> Vec<String> {
     let trips = list(a, "trips");
     let stays = answered_stays(a, today);
     let gone = not_covered(&stays, trips);
-    let elsewhere = other_country(&stays, trips);
     let mut rows: Vec<String> = vec![];
     for r in list(a, "_settled_rows") {
         let line = match sfield(r, "note") {
@@ -836,12 +866,7 @@ pub fn answered_warnings(a: &Answers, today: &str) -> Vec<String> {
             stays_text(&gone)
         ));
     }
-    if !elsewhere.is_empty() {
-        out.push(format!(
-            "your `put` names another country than the nomads files showed for: {}; police certificates follow your trips, so check the country",
-            stays_text(&elsewhere)
-        ));
-    }
+    out.extend(country_warning(a, today));
     if !rows.is_empty() {
         out.push(format!(
             "nomads rows not read that your `put` answered: {}; check that your trips cover them",
@@ -867,6 +892,67 @@ fn stays_text(stays: &[c::Stay]) -> String {
         })
         .collect();
     named.join("; ")
+}
+
+/// Says which days two saved trips share, and what they do to the count and the sign day.
+/// It looks only at the saved trips, so it shows with or without any file.
+pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
+    let trips: Vec<store::Trip> = trip_spans(a)
+        .into_iter()
+        .map(|(left, returned)| store::Trip {
+            left,
+            returned,
+            where_: None,
+        })
+        .collect();
+    let days: Vec<String> = store::shared_days(&trips).into_iter().map(iso).collect();
+    if days.is_empty() {
+        return None;
+    }
+    let mut msg = format!(
+        "two saved trips share these days: {}; each counts as a day in Canada only if you came home that day and left again; if not, `put` one trip for the whole absence",
+        days.join(", ")
+    );
+    if let (Some(pr), Some(sign)) = (vday(get(a, "pr_date")), vday(get(a, "sign_date")))
+        && let Some(p) = presence(pr, sign, &trip_spans(a), &temp_spans(a), today)
+    {
+        let derived = a.get("_sources").and_then(|s| sfield(s, "sign_date")) == Some("derived");
+        let needs_shared = p.shared_counted > 0 && p.total - p.shared_counted < p.needed;
+        if !derived {
+            write!(
+                msg,
+                "; {} of the days counted for your sign day are shared days",
+                p.shared_counted
+            )
+            .ok();
+            // The owner's day stays. `earliest` is counted without the shared days.
+            if needs_shared {
+                let safe = match p.earliest.as_deref() {
+                    Some(day) => format!(": the first day with enough days is {day}"),
+                    None => String::new(),
+                };
+                write!(
+                    msg,
+                    "; without them, your sign day {sign} is too early{safe}"
+                )
+                .ok();
+            }
+        } else if needs_shared {
+            write!(
+                msg,
+                "; the saved sign day {sign} needs shared days: `collect` again, or `put` your own sign_date"
+            )
+            .ok();
+        } else if p.earliest != p.earliest_with_shared {
+            write!(
+                msg,
+                "; the tool worked out the sign day without them (with them the first day would be {})",
+                p.earliest_with_shared.as_deref().unwrap_or("?")
+            )
+            .ok();
+        }
+    }
+    Some(msg)
 }
 
 /// What the nomads files showed that the saved trips do not answer (blocks), and days from
@@ -901,7 +987,10 @@ fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
             },
         );
     }
-    for w in answered_warnings(a, today) {
+    for w in answered_warnings(a, today)
+        .into_iter()
+        .chain(shared_day_warning(a, today))
+    {
         f.warn("trips", w);
     }
     // An older reader skipped rows without a word, and kept no record of them.

@@ -21,7 +21,7 @@ From the repo root:
 | See what is left | any time | `bin/paperbeaver list`, `bin/paperbeaver show <process>` |
 | Read the public checklist | before you start a process | `bin/paperbeaver steps <process>` |
 | Tick a step | after you do it | `bin/paperbeaver mark <process> <item> done` |
-| Check your days in Canada | before you sign | `bin/paperbeaver presence citizenship` (yes or no) |
+| Check your days in Canada | before you sign | `bin/paperbeaver presence citizenship` (yes, no, or not certain) |
 | Fill in the application | when you apply | skill `citizenship-application`; `bin/paperbeaver citizenship status` |
 | Check the facts | before you rely on a fee or rule | `bin/paperbeaver sources --live` |
 | Check the sealed folder | when a save fails | `bin/paperbeaver doctor` |
