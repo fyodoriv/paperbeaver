@@ -34,6 +34,8 @@ web() {
   local web="$ROOT/web"
   newer "$PAGE" "$web/src" "$web/public" "$web/index.html" "$web/package.json" "$web/pnpm-lock.yaml" "$web/vite.config.ts" || return 0
   command -v pnpm >/dev/null || { echo "pnpm is missing. Install it: npm i -g pnpm" >&2; exit 1; }
+  source "$ROOT/scripts/node-version.sh"
+  node_builds_page || { old_node_message >&2; exit 1; }
   echo "… Building the web app." >&2
   # Built beside the old page and swapped in, so a failed build never breaks it.
   rm -rf "$web/dist.next"
