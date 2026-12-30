@@ -108,11 +108,12 @@ export function Session({
   const next = useRef<HTMLButtonElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
   // A question moves the buttons: the rest of a double tap must not press one. Its buttons wait 0.5 s.
-  // The times are those of the taps themselves: a busy page can handle the second tap much later.
+  // A press is timed by its own tap: a busy page can handle it much later. The box's opening is timed
+  // by when the page handled that click, so a touch the page already had cannot count as a later one.
   const asked = useRef(Number.NEGATIVE_INFINITY);
   const settled = (tap: Tap) => tapTime(tap) - asked.current > 500;
   const ask = (question: "finish" | "stop", tap: Tap) => {
-    asked.current = tapTime(tap);
+    asked.current = tap.timeStamp;
     setAsking(question);
   };
 

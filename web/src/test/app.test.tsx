@@ -798,3 +798,58 @@ test("a mock result counts its answers as seen and offers Keep studying", () => 
   click("Keep studying");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Keep studying");
 });
+
+test("a page frozen before the first finger lifts: the second tap presses nothing", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 1; i < EXAM.questions; i++) click("Skip");
+  const finish = control("Finish");
+  // The page gets both touches first, then both clicks.
+  for (let i = 0; i < 2; i++) {
+    clock += 80;
+    fireEvent.pointerDown(finish);
+    clock += 40;
+    fireEvent.touchEnd(finish);
+  }
+  stamped = clock + 700;
+  fireEvent.click(finish, { detail: 1 });
+  stamped += 15;
+  fireEvent.click(control("Finish and see the score"), { detail: 1 });
+  stamped = null;
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+test("a busy iPhone: the second tap on a topic does not answer the new round's question", () => {
+  const practice = () =>
+    act(() => {
+      history.replaceState(null, "", "#practice");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  render(<App now={now} />);
+  practice();
+  click(/Canada’s history/);
+  choose(right()[0]);
+  practice();
+  phoneTap(/Who holds office now/);
+  clock += 130;
+  lag = 570;
+  phoneTap("Keep it open");
+  phoneTap("Start the new round");
+  phoneTap(/Canada’s history/);
+  expect(screen.getByRole("alertdialog").textContent).toContain("start Who holds office now");
+  clock += 700;
+  lag = 0;
+  phoneTap("Start the new round");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Who holds office now");
+});
+
+test("a key press after a scroll in the open box keeps its own time", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 1; i < EXAM.questions; i++) click("Skip");
+  click("Finish");
+  fireEvent.touchEnd(document.body);
+  beat();
+  click("Finish and see the score");
+  expect(screen.getByText("0 of 20")).toBeTruthy();
+});

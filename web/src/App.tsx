@@ -83,8 +83,11 @@ export function App({ now = realNow }: { now?: () => number }) {
   const tapped = useRef<HTMLButtonElement | null>(null);
   /** When that tap happened. A busy page can handle the next one much later. */
   const tappedAt = useRef(0);
+  /** When the page handled it: the offer box opens then. */
+  const handledAt = useRef(0);
   const tap = (e: MouseEvent) => {
     tappedAt.current = tapTime(e);
+    handledAt.current = e.timeStamp;
     tapped.current = (e.target as Element).closest("button");
   };
   const asked = useRef(0);
@@ -110,7 +113,7 @@ export function App({ now = realNow }: { now?: () => number }) {
     // Continue resumes the saved round. Extra study starts from the current place and progress.
     if (run?.title === title && title !== MORE) return go("test");
     if (!run?.items.some((x) => x.pick !== null)) return begin(make());
-    asked.current = tappedAt.current;
+    asked.current = handledAt.current;
     setSwap({ title, make });
   };
   const start = (title: string, ids: string[]) => {
