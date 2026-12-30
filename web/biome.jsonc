@@ -31,6 +31,10 @@
       "performance": {
         "noDelete": "error"
       },
+      "correctness": {
+        // A name nothing declares. It stops a browser script only when that line runs, on a device in CI.
+        "noUndeclaredVariables": "error"
+      },
       "suspicious": {
         "noVar": "error"
       },

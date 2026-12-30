@@ -111,6 +111,7 @@ try {
 } catch (e) {
   console.log(`not ready: ${e.message.split("\n")[0]}`);
 }
+const pressBack = async () => void shell("input keyevent KEYCODE_BACK");
 const r = await checkNavigation(b.contexts()[0], web.url, {
   desktop: false,
   pressBack,
