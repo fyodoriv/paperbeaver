@@ -12,31 +12,50 @@ cp -R "$ROOT/web/src/exam/questions" "$COPY/web/src/exam/"
 # Every fetch goes to a server on this computer. A page holds all the words that the questions quote.
 # FAULT="<words in an address> <answer> [tries]": that address answers so, for that many tries.
 # Each request is printed as "ASKED <address>", so the output shows the order.
+# CHANGED="<words in an address>": that page never holds its words. PAD=1: 200 KB comes first.
 cat > "$E2E_TMP/fake.mjs" <<'JS'
 import fs from "node:fs";
 import http from "node:http";
 const dir = `${process.env.COPY}/web/src/exam/questions`;
 const all = fs.readdirSync(dir).flatMap((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")));
 const facts = [...all, ...all.map((q) => q.now), ...all.map((q) => q.also)].filter(Boolean);
-const [part, answer, tries] = (process.env.FAULT ?? "").split(" ");
+const words = (url) => facts.flatMap((q) =>
+  q.source === url ? (q.proof ?? []) : q.chapter && url.endsWith(`/${q.chapter}.html`) ? [q.quote] : [],
+).join("\n");
+let [part, answer, tries] = (process.env.FAULT ?? "").split(" ");
+const seen = new Map(); // how often each address was asked
+const page = (title, text) => `<title>${title}</title><main>${text}</main>`;
 let left = Number(tries ?? Infinity);
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://fake").searchParams.get("u");
+  const n = (seen.get(url) ?? 0) + 1;
+  seen.set(url, n);
+  if (process.env.CHANGED && url.includes(process.env.CHANGED)) return res.end(page("Changed", "other words"));
   if (part && url.includes(part) && left-- > 0) {
+    if (answer === "two-odd") return res.end(page(n === 1 ? "First" : "Last", "other words"));
+    if (answer === "odd-then-empty") return res.end(n === 1 ? page("Earlier", "other words") : "<main></main>");
+    // Odd at once, then the right page after 3 s. "slow-third": odd twice first.
+    if (answer === "slow-second" || answer === "slow-third") {
+      if (n <= (answer === "slow-second" ? 1 : 2)) return res.end(page("Busy", "other words"));
+      return void setTimeout(() => res.end(page("Right", words(url))), 3000).unref();
+    }
     if (answer === "silent") return req.socket.destroy();
     if (answer === "empty") return res.end("<main></main>");
     if (answer === "unreadable") return res.end("<main>&#99999999999;</main>");
+    if (answer === "odd-then-silent") {
+      answer = "silent"; // Every later try.
+      return res.end("<title>Busy</title><main>other words</main>");
+    }
+    if (answer === "changed") return res.end(`<title>Members</title><main>${words(url).replaceAll("New Democratic", "Liberal")}</main>`);
     if (answer !== "wrong-words") return res.writeHead(Number(answer)).end();
-    return res.end("<main>other words</main>");
+    return res.end("<title>Please wait</title><main>other words</main>");
   }
-  const words = facts.flatMap((q) =>
-    q.source === url ? (q.proof ?? []) : q.chapter && url.endsWith(`/${q.chapter}.html`) ? [q.quote] : [],
-  );
-  res.end(`<main>${words.join("\n")}</main>`);
+  res.end(`<main>${words(url)}</main>`);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 server.unref();
 const real = fetch;
+if (process.env.PAD) process.stdout.write(`${"PAD ".repeat(25)}\n`.repeat(2000));
 globalThis.fetch = (url, o) => {
   console.log(`ASKED ${url}`);
   return real(`http://127.0.0.1:${server.address().port}/?u=${encodeURIComponent(url)}`, o);
@@ -54,13 +73,24 @@ g commit -qm base
 g update-ref refs/remotes/origin/main HEAD
 BASE_SHA="$(g rev-parse HEAD)"
 
+# guide: the script on the copy, with the fake websites. EVENT and FAULT come from the caller.
+guide() {
+  COPY="$COPY" FAULT="$FAULT" CHANGED="${CHANGED:-}" PAD="${PAD:-}" GITHUB_EVENT_NAME="$EVENT" \
+    GITHUB_EVENT_PATH="${EVENT_PATH:-}" GITHUB_ACTIONS="${ACTIONS:-}" CHECK_GUIDE_WAIT_MS="${WAIT:-0}" \
+    CHECK_GUIDE_AGAIN_MS="${AGAIN:-60000}" CHECK_GUIDE_LIMIT_MS="${LIMIT:-480000}" \
+    node --import="file://$E2E_TMP/${FAKE:-fake}.mjs" "$COPY/scripts/check-guide.mjs" ${TOPIC:-} 2>&1
+}
 # run EVENT [FAULT]: sets OUT and CODE. No saved pages (unless KEEP=1), and no wait between tries.
+# SLOW=<seconds>: the output goes into a pipe that is read only after that long.
 run() {
   [ "${KEEP:-}" = 1 ] || rm -rf "$COPY/.cache"
   CODE=0
-  OUT="$(COPY="$COPY" FAULT="${2:-}" GITHUB_EVENT_NAME="$1" GITHUB_EVENT_PATH="${EVENT_PATH:-}" \
-    GITHUB_ACTIONS="${ACTIONS:-}" CHECK_GUIDE_WAIT_MS=0 \
-    node --import="file://$E2E_TMP/${FAKE:-fake}.mjs" "$COPY/scripts/check-guide.mjs" 2>&1)" || CODE=$?
+  local EVENT="$1" FAULT="${2:-}"
+  if [ -n "${SLOW:-}" ]; then
+    OUT="$(guide | { sleep "$SLOW"; cat; })" || CODE=$?
+  else
+    OUT="$(guide)" || CODE=$?
+  fi
 }
 exits() { [ "$CODE" -eq "$1" ] || fail "exit $CODE, not $1"; }
 asked() { grep -c "^ASKED $1" <<<"$OUT" || true; }
@@ -131,8 +161,58 @@ KEEP=1 run pull_request; exits 0; lacks "NOT CHECKED" "is not on"; has "$ALL of 
 # when the site is silent: never "not checked".
 run pull_request "$SITE wrong-words"; exits 1
 KEEP=1 run pull_request "$SITE wrong-words"; exits 1; has "is not on $PAGE"
-[ "$(asked "$PAGE")" -eq 1 ] || fail "asked $(asked "$PAGE") times, not 1"
+[ "$(asked "$PAGE")" -eq 3 ] || fail "asked $(asked "$PAGE") times, not 3"
 KEEP=1 run pull_request "$SITE silent"; exits 1; has "is not on $PAGE"; lacks "NOT CHECKED"
+
+# One odd answer (HTTP 200 without the fact) is asked again. Only that page, and it then passes.
+run pull_request "$SITE wrong-words 1"; exits 0; lacks "NOT CHECKED" "is not on"; has "$ALL of $ALL questions"
+[ "$(asked "$PAGE")" -eq 2 ] || fail "asked $(asked "$PAGE") times, not 2"
+[ "$(grep "^ASKED" <<<"$OUT" | sort | uniq -d)" = "ASKED $PAGE" ] || fail "another page was asked twice"
+run pull_request "canadas-history.html wrong-words 1"; exits 0; has "$ALL of $ALL questions"
+run pull_request "$SITE empty 1"; exits 0; has "$ALL of $ALL questions"
+# A fact that is missing on every try fails, and says what was read, once for each page.
+for fault in wrong-words changed; do
+  title="Please wait"
+  [ "$fault" = wrong-words ] || title=Members
+  run pull_request "$SITE $fault"; exits 1; lacks "NOT CHECKED"
+  has "is not on $PAGE" "read $PAGE: 3 tries; last answer: " " bytes, title \"$title\", from "
+  [ "$(grep -c "bytes, title" <<<"$OUT")" -eq 1 ] || fail "the page note was not printed once"
+  [ "$(asked "$PAGE")" -eq 3 ] || fail "asked $(asked "$PAGE") times, not 3"
+done
+run pull_request "canadas-history.html wrong-words"; exits 1
+has "quote not in canadas-history" "canadas-history.html: 3 tries; last answer: " "title \"Please wait\""
+# The last answer is the one described. An earlier one with words is still named.
+run pull_request "$SITE two-odd"; exits 1; has "read $PAGE: 3 tries" "title \"Last\""; lacks "title \"First\""
+run pull_request "$SITE odd-then-empty"; exits 1
+has "✗ $PAGE: an empty page" "an earlier answer had words: " "title \"Earlier\""
+# An odd answer and then silence is still a missing fact: never "not checked".
+run pull_request "$SITE odd-then-silent"; exits 1; lacks "NOT CHECKED"
+has "read $PAGE: 3 tries; last answer: " "title \"Busy\"" "; later tries failed: "
+
+# The time for asking again is one limit for the whole run. With none left, one try fails.
+AGAIN=0 run pull_request "$SITE wrong-words 1"; exits 1; has "read $PAGE: 1 try; "
+# Waits of 1 s and 2 s count, and the first odd page leaves 1.5 s of 4.5 s: the next gets one more
+# try, the one after it none.
+WAIT=1000 AGAIN=4500 run pull_request "canadas- wrong-words"; exits 1
+has "canadas-history.html: 3 tries" "canadas-economy.html: 2 tries" "canadas-regions.html: 1 try"
+# A request is cut when the time is used up: the right page that comes too late does not count.
+AGAIN=500 run pull_request "$SITE slow-second"; exits 1; has "is not on $PAGE" "; later tries failed: "
+# Our own cut does not make the site "silent": another page of it is still asked, and its changed
+# fact fails, also in a run of one topic.
+AGAIN=500 TOPIC=economy CHANGED=canadas-economy.html run pull_request "canadas-history.html slow-third"
+exits 1; has "quote not in canadas-economy"; lacks "NOT CHECKED"
+
+# A slow reader gets every line: each problem and the last line. So does the time-limit stop.
+PAD=1 SLOW=3 run pull_request "http wrong-words"; exits 1
+total="$(sed -n 's/.* questions have their quote found.* \([0-9][0-9]*\) problem(s)$/\1/p' <<<"$OUT")"
+[ -n "$total" ] || fail "the last line was lost"
+[ "$(grep -c "^✗" <<<"$OUT")" -eq "$total" ] || fail "problem lines were lost"
+PAD=1 SLOW=1 LIMIT=500 run pull_request "canadas-history.html slow-second"; exits 3; has "Nothing counts as checked"
+# A reader that never reads does not keep a run alive past its limit.
+rm -rf "$COPY/.cache"
+SEEN="$(EVENT=pull_request FAULT="canadas-history.html slow-second" PAD=1 LIMIT=500
+  { guide; echo "$?" > "$E2E_TMP/ended"; } | { sleep 6; cat "$E2E_TMP/ended" 2>/dev/null || true; })"
+[ "$SEEN" = 3 ] || fail "the stopped run did not end with 3 while nobody read: $SEEN"
 
 # A dead page, a wrong quote, an empty or unreadable page: always a problem.
 for event in pull_request schedule; do
