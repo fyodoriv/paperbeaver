@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { type Tap, tapTime } from "../tap";
 import { Bar, Button, Out } from "../ui/kit";
 import { CROWN, EXAM, friendly, GUIDE, options, passed, type Question, question, STUDY_BATCH, TOPICS } from "./core";
 
@@ -107,10 +108,11 @@ export function Session({
   const next = useRef<HTMLButtonElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
   // A question moves the buttons: the rest of a double tap must not press one. Its buttons wait 0.5 s.
-  // The times are those of the taps themselves: a busy page can handle the second tap much later.
+  // A press is timed by its own tap: a busy page can handle it much later. The box's opening is timed
+  // by when the page handled that click, so a touch the page already had cannot count as a later one.
   const asked = useRef(Number.NEGATIVE_INFINITY);
-  const settled = (tap: { timeStamp: number }) => tap.timeStamp - asked.current > 500;
-  const ask = (question: "finish" | "stop", tap: { timeStamp: number }) => {
+  const settled = (tap: Tap) => tapTime(tap) - asked.current > 500;
+  const ask = (question: "finish" | "stop", tap: Tap) => {
     asked.current = tap.timeStamp;
     setAsking(question);
   };
@@ -153,7 +155,7 @@ export function Session({
     change({ ...run, items });
   };
   const go = (at: number) => change({ ...run, at });
-  const forward = (tap: { timeStamp: number }) => {
+  const forward = (tap: Tap) => {
     if (!lastOne) go(run.at + 1);
     else if (mock) ask("finish", tap);
     else finish(run);
