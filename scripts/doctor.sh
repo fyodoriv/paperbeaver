@@ -4,6 +4,7 @@
 # (the sealed folder has its own check: bin/paperbeaver doctor).
 set -uo pipefail
 cd "$(dirname "$0")/.."
+source scripts/node-version.sh
 
 fails=0
 ok() { echo "ok    $1"; }
@@ -13,6 +14,13 @@ need() { if command -v "$1" >/dev/null 2>&1; then ok "$1 installed"; else fail "
 need git "install git"
 need cargo "curl https://sh.rustup.rs -sSf | sh"
 need node "mise use node@lts"
+# A note, not a FAIL: the tracker needs no Node, and the page is also a website.
+if command -v node >/dev/null 2>&1; then
+  if ! node_builds_page; then old_node_message | sed 's/^/note  /'
+  elif ! node_runs_tests; then
+    echo "note  Node $(node --version) builds the page. Its unit tests need 22.22.2 or newer 22, 24.15 or newer 24, or 26."
+  fi
+fi
 need pnpm "npm i -g pnpm"
 need jq "brew install jq"
 need curl "brew install curl"

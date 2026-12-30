@@ -114,6 +114,7 @@ function audit() {
     if (text && seen(e) && e.getBoundingClientRect().right > innerWidth + 1) out.push(`runs off the side: ${name(e)}`);
   }
   if (document.documentElement.scrollWidth > innerWidth) out.push("the page scrolls sideways");
+  // biome-ignore lint/performance/useDomNodeTextContent: innerText reads only what a person sees
   if (/\b\d{4}-\d{2}-\d{2}\b/.test(document.body.innerText)) out.push("a raw date is shown");
   return out;
 }

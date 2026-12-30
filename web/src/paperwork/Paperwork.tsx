@@ -1,4 +1,4 @@
-import { type Progress, friendly } from "../exam/core";
+import { friendly, type Progress } from "../exam/core";
 import { Bar, Copy, Go, Out } from "../ui/kit";
 import data from "./guides.json";
 

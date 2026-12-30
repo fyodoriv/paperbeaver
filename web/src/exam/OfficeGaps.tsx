@@ -1,5 +1,5 @@
 import { Out } from "../ui/kit";
-import { NO_PARTIES, PLACES, type Place, gaps } from "./core";
+import { gaps, NO_PARTIES, PLACES, type Place } from "./core";
 
 /** What the questions for a place do not cover, and where to look it up. */
 export function OfficeGaps({ id }: { id: Place }) {

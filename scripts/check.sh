@@ -109,7 +109,7 @@ key="" step audio node scripts/make-feed.mjs --check --live
 step rust-format engine cargo fmt --check
 step web-lint web pnpm -s lint
 step web-types web pnpm -s typecheck
-step no-raw-button bash -c '! grep -rnE "<(button|motion\.button)" web/src --include="*.tsx" | grep -v "^web/src/ui/kit.tsx"'
+step no-raw-button bash -c '! grep -rnE "<(button|motion\.button|m\.button)" web/src --include="*.tsx" | grep -v "^web/src/ui/kit.tsx"'
 if [ "$mode" != fast ]; then
   step rust-lint engine cargo clippy --all-targets -- -D warnings
   step rust-unit engine cargo test --quiet

@@ -30,10 +30,20 @@ engine() {
   touch "$ENGINE" # cargo leaves the old time when nothing changed
 }
 
+# web open|--print|build : build the page when the code is newer than it.
 web() {
   local web="$ROOT/web"
   newer "$PAGE" "$web/src" "$web/public" "$web/index.html" "$web/package.json" "$web/pnpm-lock.yaml" "$web/vite.config.ts" || return 0
   command -v pnpm >/dev/null || { echo "pnpm is missing. Install it: npm i -g pnpm" >&2; exit 1; }
+  source "$ROOT/scripts/node-version.sh"
+  if ! node_builds_page; then
+    old_node_message >&2
+    [ "$1" != build ] || exit 1
+    if [ -f "$PAGE" ]; then echo "Using the page built before. It may be out of date." >&2; return 0; fi
+    # A plain start ends well, as the install line runs it. A script asking for the path must see a failure.
+    [ "$1" = open ] && exit 0
+    exit 1
+  fi
   echo "… Building the web app." >&2
   # Built beside the old page and swapped in, so a failed build never breaks it.
   rm -rf "$web/dist.next"
@@ -43,7 +53,7 @@ web() {
 
 case "${1:-}" in
   "" | web)
-    web
+    if [ "${2:-}" = --print ]; then web --print; else web open; fi
     if [ "${2:-}" = --print ] || [ "$(uname)" != Darwin ]; then echo "$PAGE"; exit 0; fi
     open -a "Google Chrome" "$PAGE" 2>/dev/null || open "$PAGE"
     echo "Opened the exam trainer and the guides: $PAGE"
@@ -60,6 +70,6 @@ case "${1:-}" in
       open "podcast:${FEED#https:}" # opens the box; Podcasts leaves it empty
     fi
     ;;
-  build) engine; web; echo "built" ;;
+  build) engine; web build; echo "built" ;;
   *) engine; exec "$ENGINE" "$@" ;;
 esac
