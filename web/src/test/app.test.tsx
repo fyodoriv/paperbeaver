@@ -654,3 +654,91 @@ test("a right retry stays a miss: only first tries are listed as right", () => {
   explains([missed], [first], false);
   explains(got, later);
 });
+
+/** Today's work is done: all but `left` questions were answered today, so none is due. */
+const studied = (left: number) => {
+  const seen = bank(EMPTY)
+    .slice(left)
+    .reduce((p, q) => answer(p, q.id, true, NOW), EMPTY);
+  localStorage.setItem("paperbeaver-progress", pack(seen));
+};
+const roundSize = () => Number(/Question 1 of (\d+)/.exec(page())?.[1]);
+
+test("new questions only skips due cards without clearing the daily review", () => {
+  studied(2);
+  time += 86_400_000;
+  render(<App now={now} />);
+  expect(screen.getByRole("button", { name: "Start today’s questions" })).toBeTruthy();
+  click("New questions only");
+  expect(roundSize()).toBe(2);
+  const fresh = bank(EMPTY).slice(0, 2);
+  expect(fresh).toContain(asked());
+  choose(right()[0]);
+  click("Next");
+  expect(fresh).toContain(asked());
+  choose(right()[0]);
+  click("Finish");
+  click("Back to today");
+  expect(page()).toContain(`${bank(EMPTY).length - 2} questions to review`);
+});
+
+test("Keep studying uses the current place even with a saved round for another place", () => {
+  studied(0);
+  render(<App now={now} />);
+  fireEvent.click(screen.getByLabelText("Alberta"));
+  click("Keep studying");
+  expect(asked().place).toBe("alberta");
+  choose(right()[0]);
+  cleanup();
+  history.replaceState(null, "", "#today");
+  render(<App now={now} />);
+  click("Keep studying");
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Yukon"));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  click("Keep studying");
+  beat();
+  click("Start the new round");
+  expect(asked().place).toBe("yukon");
+});
+
+test("after today's work, Keep studying starts 20 more and shows how many are new", () => {
+  studied(25);
+  render(<App now={now} />);
+  expect(screen.getByRole("heading", { name: "Today’s questions are done" })).toBeTruthy();
+  expect(page()).toContain("25 new questions left");
+  expect(page()).toContain("Try 20 more");
+  click("Keep studying");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Keep studying");
+  expect(roundSize()).toBe(20);
+});
+
+test("the last new questions make a short round, and its result goes on to review", () => {
+  studied(2);
+  render(<App now={now} />);
+  click("Keep studying");
+  expect(roundSize()).toBe(2);
+  choose(right()[0]);
+  click("Next");
+  choose(right()[0]);
+  click("Finish");
+  expect(page()).toContain("You’ve answered every question");
+  click("Keep studying");
+  expect(roundSize()).toBe(20);
+});
+
+test("a mock result counts its answers as seen and offers Keep studying", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 0; i < EXAM.questions; i++) {
+    choose(right()[0]);
+    click(i === EXAM.questions - 1 ? "Finish" : "Next");
+  }
+  beat();
+  click("Finish and see the score");
+  expect(page()).toContain(`${bank(EMPTY).length - EXAM.questions} new questions left`);
+  expect(screen.getByRole("button", { name: "Take another mock test" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Back to today" })).toBeTruthy();
+  click("Keep studying");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Keep studying");
+});
