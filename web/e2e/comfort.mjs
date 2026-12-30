@@ -32,7 +32,7 @@ const VIEWS = {
     await finish(p);
     await tap(p, "Back to today");
   },
-  "move progress": (p) => p.getByText("Sync devices").click(),
+  "move progress": (p) => p.getByText("Sync devices", { exact: true }).click(),
   listen: async (p) => {
     await p.getByText("Play one chapter without an app").click();
     await p.locator("#listen").scrollIntoViewIfNeeded();
