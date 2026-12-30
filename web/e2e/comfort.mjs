@@ -89,6 +89,7 @@ async function finish(p) {
   while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
     await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
   await tap(p, "Finish");
+  await p.waitForTimeout(600); // longer than a double tap
   await tap(p, "Finish and see the score");
 }
 

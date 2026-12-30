@@ -16,6 +16,54 @@ const adb = (...args) => execFileSync("adb", args, { maxBuffer: 64e6, timeout: 6
 const shell = (line) => adb("shell", line).toString().trim();
 const shot = () => fs.writeFileSync(SHOT, adb("exec-out", "screencap", "-p"));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The processor time Chrome has used, all its processes, in hundredths of a second. */
+const chromeTicks = () =>
+  shell(
+    "for p in $(ps -A -o PID,NAME | grep com.android.chrome | awk '{print $1}'); do cat /proc/$p/stat 2>/dev/null; done; true",
+  )
+    .split("\n")
+    .reduce((sum, line) => {
+      // After the name in brackets: the 12th and 13th fields are the time in the program and in the system.
+      const f = line.slice(line.lastIndexOf(")") + 2).split(" ");
+      return sum + (Number(f[11]) || 0) + (Number(f[12]) || 0);
+    }, 0);
+
+/**
+ * The first tap once timed out after a cold start (issue #37). Before it: Chrome's window has the
+ * focus (no first-run screen or box in front), the page has loaded and draws, and Chrome's first
+ * work is over: it uses under 30 % of one processor for 3 seconds in a row. After 60 seconds it
+ * goes on and says so: the steps still judge the page.
+ */
+async function ready(p) {
+  const start = Date.now();
+  let quiet = 0;
+  let seen = {};
+  let ticks = chromeTicks();
+  let at = Date.now();
+  while (quiet < 3 && Date.now() - start < 60_000) {
+    await wait(1000);
+    const now = chromeTicks();
+    const busy = Math.round((now - ticks) / ((Date.now() - at) / 1000));
+    ticks = now;
+    at = Date.now();
+    const front = /mCurrentFocus=.*com\.android\.chrome\/(?!.*(firstrun|FirstRun))/.test(shell("dumpsys window"));
+    const drawn = await p
+      .evaluate(
+        () =>
+          new Promise((done) => {
+            const loaded = document.readyState === "complete" && document.visibilityState === "visible";
+            requestAnimationFrame(() => requestAnimationFrame(() => done(loaded)));
+            setTimeout(() => done(false), 2000);
+          }),
+      )
+      .catch(() => false);
+    seen = { front, drawn, busy: `${busy} %` };
+    quiet = front && drawn && now > 0 && busy < 30 ? quiet + 1 : 0;
+  }
+  const took = Math.round((Date.now() - start) / 1000);
+  console.log(`${quiet < 3 ? "not ready" : "ready"} after ${took} s: ${JSON.stringify(seen)}`);
+}
 const LIMIT = setTimeout(() => {
   shot();
   console.log(`android: stopped after 10 minutes, see ${SHOT}`);
@@ -53,8 +101,24 @@ if (!b) {
   process.exit(1);
 }
 console.log("joined Chrome");
+// In a tab of its own: the tab that `am start` opened is not always listed yet.
+// A broken wait must not stop the steps: they are the check.
+try {
+  const p = await b.contexts()[0].newPage();
+  await p.goto(web.url);
+  await ready(p);
+  await p.close();
+} catch (e) {
+  console.log(`not ready: ${e.message.split("\n")[0]}`);
+}
 const pressBack = async () => void shell("input keyevent KEYCODE_BACK");
-const r = await checkNavigation(b.contexts()[0], web.url, { desktop: false, pressBack, say: console.log });
+const r = await checkNavigation(b.contexts()[0], web.url, {
+  desktop: false,
+  pressBack,
+  say: console.log,
+  label: "android",
+  shot: () => adb("exec-out", "screencap", "-p"),
+});
 shot();
 clearTimeout(LIMIT);
 for (const m of r.problems) console.log(`✗ android: ${m}`);

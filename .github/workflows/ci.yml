@@ -71,6 +71,13 @@ jobs:
           echo "last green main: ${sha:-unknown}"
           echo "CHECK_BASE=$sha" >> "$GITHUB_ENV"
       - run: scripts/check.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() # what the failed browser checks saw; only the test's own made-up data
+        with:
+          name: record-linux
+          path: web/dist/record
+          if-no-files-found: ignore
+          retention-days: 5
       # The podcast pictures: drawn here, so no picture file is in git.
       - run: node web/art/make-art.mjs web/dist/art
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

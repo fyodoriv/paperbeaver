@@ -79,13 +79,15 @@ export function App({ now = realNow }: { now?: () => number }) {
   const [swap, setSwap] = useState<{ title: string; make: () => Run } | null>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const tapped = useRef<HTMLButtonElement | null>(null);
+  /** When that tap happened. A busy page can handle the next one much later. */
+  const tappedAt = useRef(0);
   const tap = (e: MouseEvent) => {
+    tappedAt.current = e.timeStamp;
     tapped.current = (e.target as Element).closest("button");
   };
   const asked = useRef(0);
   useEffect(() => {
     if (!swap) return;
-    asked.current = performance.now();
     keep.current?.focus({ preventScroll: true });
     // Safari does not scroll to a button that gets the focus.
     keep.current?.scrollIntoView?.({ block: "center" });
@@ -102,9 +104,10 @@ export function App({ now = realNow }: { now?: () => number }) {
   /** A practice round with answers is never replaced without a yes. */
   const offer = (title: string, make: () => Run) => {
     // The first tap moved the page under the finger: the rest of a double tap changes nothing.
-    if (swap && performance.now() - asked.current <= 500) return;
+    if (swap && tappedAt.current - asked.current <= 500) return;
     if (run?.title === title) return go("test");
     if (!run?.items.some((x) => x.pick !== null)) return begin(make());
+    asked.current = tappedAt.current;
     setSwap({ title, make });
   };
   const start = (title: string, ids: string[]) => {
@@ -235,7 +238,9 @@ export function App({ now = realNow }: { now?: () => number }) {
                 <Button
                   ref={keep}
                   kind="main"
-                  onClick={() => {
+                  onClick={(e) => {
+                    // Not within a double tap on the topic, as below.
+                    if (e.timeStamp - asked.current <= 500) return;
                     setSwap(null);
                     tapped.current?.focus({ preventScroll: true });
                     tapped.current?.scrollIntoView?.({ block: "nearest" });
@@ -244,7 +249,7 @@ export function App({ now = realNow }: { now?: () => number }) {
                   Keep it open
                 </Button>
                 {/* Not within a double tap on the topic: the page has just moved under the finger. */}
-                <Button kind="quiet" onClick={() => performance.now() - asked.current > 500 && begin(swap.make())}>
+                <Button kind="quiet" onClick={(e) => e.timeStamp - asked.current > 500 && begin(swap.make())}>
                   Start the new round
                 </Button>
               </div>
