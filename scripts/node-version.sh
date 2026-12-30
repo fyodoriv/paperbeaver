@@ -17,7 +17,12 @@ node_builds_page() { node_is 20 19 0 || node_is 22 12 0 || [ "$(node_major)" -gt
 # ^22.22.2 || ^24.15.0 || >=26.0.0
 node_runs_tests() { node_is 22 22 2 || node_is 24 15 0 || [ "$(node_major)" -ge 26 ] 2>/dev/null; }
 
+# Also for a Node that prints no version, as a version manager with no version set does.
 old_node_message() {
-  echo "Node $(node --version 2>/dev/null) is too old to build the web page. It needs 20.19 or newer in the 20 line, or 22.12 or newer."
-  echo "Update Node (brew upgrade node), or use the page at $SITE. The tracker needs no Node."
+  local v what fix="Update Node (brew upgrade node)"
+  v="$(node --version 2>/dev/null)" || true
+  what="Node $v is too old to build the web page."
+  if [ -z "$v" ]; then what="Node did not report a version, so the web page cannot be built." fix="Check that 'node --version' works"; fi
+  echo "$what It needs 20.19 or newer in the 20 line, or 22.12 or newer."
+  echo "$fix, or use the page at $SITE. The tracker needs no Node."
 }

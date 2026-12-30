@@ -10,8 +10,8 @@ There is nothing to install, and you need no Node.
 - macOS. The sealed tracker uses the Keychain and Touch ID.
 - [Homebrew](https://brew.sh), which installs what is missing: Node, pnpm, `jq`, Rust.
 - Node `^20.19.0` or `>=22.12.0` to build the web page on your Mac. With an older Node, setup says so,
-  builds the tracker only, and points you to the website. To run the unit tests you need
-  `^22.22.2`, `^24.15.0` or `>=26`.
+  builds the tracker only, and points you to the website. `bin/paperbeaver` then opens the page built
+  before, if there is one. To run the unit tests you need `^22.22.2`, `^24.15.0` or `>=26`.
 - Swift for the Touch ID check: `xcode-select --install`.
 - Google Chrome, or your default browser.
 
