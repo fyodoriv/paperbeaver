@@ -273,6 +273,46 @@ fn a_missing_key_never_gets_a_new_one_over_sealed_files() {
     assert!(err.contains("key is missing"), "{err}");
 }
 
+/// cargo reads `.cargo/config.toml` from the folder it starts in, and that file can name a
+/// program to run in place of the compiler. The launcher builds from its own folder.
+#[test]
+fn the_launcher_builds_from_its_own_folder_not_the_callers() {
+    let d = temp("launcher");
+    let root = d.join("app");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../bin/paperbeaver");
+    for f in [
+        "bin",
+        "engine/src",
+        "engine/processes",
+        "engine/assets",
+        "evil",
+    ] {
+        std::fs::create_dir_all(root.join(f)).unwrap();
+    }
+    std::fs::copy(script, root.join("bin/paperbeaver")).unwrap();
+    let seen = d.join("cargo-folder");
+    let bin = stub(
+        &d,
+        "cargo",
+        &format!(
+            "pwd > '{}'\nmkdir -p '{out}'\nprintf '#!/bin/sh\\n' > '{out}/paperbeaver'\nchmod 755 '{out}/paperbeaver'",
+            seen.display(),
+            out = root.join("engine/target/release").display()
+        ),
+    );
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let status = Command::new("/bin/bash")
+        .arg(root.join("bin/paperbeaver"))
+        .arg("list")
+        .current_dir(root.join("evil"))
+        .env("PATH", path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let folder = std::fs::read_to_string(&seen).unwrap();
+    assert_eq!(Path::new(folder.trim()), root.join("engine"));
+}
+
 #[test]
 fn a_data_setting_that_is_not_text_is_an_error() {
     let d = temp("number");

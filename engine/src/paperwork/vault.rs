@@ -188,10 +188,20 @@ fn test_key() -> Result<Option<[u8; 32]>, String> {
         .ok_or_else(|| format!("{TEST_KEY_ENV} must be 64 hex"))
 }
 
+/// The `security` the vault starts: macOS's own, never one picked by PATH (a relative entry
+/// picks from the current folder). Only a test folder may put a fake first on PATH.
+pub fn security_program() -> &'static str {
+    if test_home() {
+        "security"
+    } else {
+        "/usr/bin/security"
+    }
+}
+
 /// Only exit 44 (no such item) means "no key yet". Any other failure stops
 /// here, so a passing glitch never makes a new key over the old one.
 fn keychain_read(service: &str) -> Result<Option<[u8; 32]>, String> {
-    let out = Command::new("security")
+    let out = Command::new(security_program())
         .args(["find-generic-password", "-s", service, "-a", ACCOUNT, "-w"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -216,7 +226,7 @@ pub fn keychain_write_command(hex: &str) -> String {
 
 /// The key goes in on stdin (`security -i`), never as an argument.
 fn keychain_write(k: &[u8; 32]) -> Result<(), String> {
-    let mut child = Command::new("security")
+    let mut child = Command::new(security_program())
         .arg("-i")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

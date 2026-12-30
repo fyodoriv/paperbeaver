@@ -353,7 +353,8 @@ pub fn run_as(
                     if in_dir { "refused a file in the citizenship folder" } else { "refused a sealed .sqv file" }
                 ));
             }
-            // The scratch file holds ID numbers in plain text: removed when put ends, also on an error.
+            // The scratch file holds ID numbers in plain text: removed once they are sealed. On an
+            // error it may be the only copy of what the owner typed, so it stays, mode 600.
             let r = (|| -> Result<String, String> {
                 chmod600(&p)?;
                 let part = draft::parse_toml(&read(arg)?)?;
@@ -387,8 +388,17 @@ pub fn run_as(
                     if v.is_some() { " (old draft kept)" } else { "" }
                 ))
             })();
-            let _ = std::fs::remove_file(&p);
-            r.map(|s| (s, 0)).map_err(|e| format!("put: {e}"))
+            match r {
+                Ok(s) => {
+                    let _ = std::fs::remove_file(&p);
+                    Ok((s, 0))
+                }
+                Err(e) if p.is_file() => {
+                    let mode = if chmod600(&p).is_ok() { "mode 600" } else { "could not set mode 600" };
+                    Err(format!("put: {e}\nThe file is still at {arg} ({mode}). Fix it and run `put` again, or delete it."))
+                }
+                Err(e) => Err(format!("put: {e}")),
+            }
         }
         "show" => {
             // Only --reveal, in the owner's own terminal, after the owner types "reveal".

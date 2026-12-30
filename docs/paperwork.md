@@ -88,7 +88,7 @@ Ask your agent: "help me with my citizenship application"
 | `questions` | every question still open |
 | `collect <kind> <file>` | reads one source. Kinds: `pr-card`, `passport`, `id`, `marital`, `language`, `leases`, `linkedin`, `nomads`, `cra` |
 | `collect-all <folder>` | the same for a folder |
-| `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file. It refuses a field it does not know |
+| `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file. It refuses a field it does not know. If it fails, the file stays, mode 600 |
 | `answers` | ready or not (exit 0 = ready) |
 | `police` | which countries need a police certificate |
 | `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |

@@ -44,7 +44,8 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
      `bin/paperbeaver citizenship questions`, ask the owner for them, write them to a
      scratch TOML file under `$TMPDIR` made mode 600 (`umask 077` first), and run
      `bin/paperbeaver citizenship put <file>`. `put` seals the answers and removes the
-     scratch file, also on an error. A section merges key by key (a file with only
+     scratch file. If it fails, the file stays, mode 600: fix it and run `put` again,
+     or delete it. A section merges key by key (a file with only
      `[taxes]` `cra_consent` keeps the SIN and the years); a list is replaced whole,
      so write every row of a list. It refuses a `.sqv` file or any file in the citizenship
      folder. Then run the judge again. Never ask one question at a time.

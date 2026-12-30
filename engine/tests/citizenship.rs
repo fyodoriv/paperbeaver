@@ -483,10 +483,10 @@ fn put_seals_owner_answers_and_removes_its_scratch_file() {
         (a["sign_date"].clone(), a["_sources"]["uci"].clone()),
         (json!("2030-06-01"), json!("owner"))
     );
-    // A bad file is removed too; the draft itself is refused and kept.
+    // A bad file stays, so nothing typed is lost; the draft itself is refused and kept.
     std::fs::write(&scratch, "not = = toml").unwrap();
     assert!(run(&u, &["put", scratch.to_str().unwrap()]).is_err());
-    assert!(!scratch.exists());
+    assert!(scratch.exists());
     let f = D::answers_file(&u);
     assert!(run(&u, &["put", f.to_str().unwrap()]).is_err());
     assert!(f.exists());

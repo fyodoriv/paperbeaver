@@ -1,5 +1,5 @@
-//! The caller's environment must not choose what runs as the owner check. The script here
-//! only says no, so no real prompt can show. One test: it changes this process's environment.
+//! The caller's environment and current folder must not choose what runs as the owner check. The script here
+//! only says no, so no real prompt can show. One test: it changes this process's environment and folder.
 #![cfg(target_os = "macos")]
 use paperbeaver::paperwork::presence;
 use std::os::unix::fs::PermissionsExt;
@@ -29,6 +29,15 @@ fn the_callers_environment_cannot_answer_for_the_owner() {
         unsafe { std::env::remove_var(var) };
         assert!(!said_yes && !ran.exists(), "{var} ran the caller's program");
     }
+    // `swift` looks for `swift-frontend` in the current folder first.
+    let here = std::env::current_dir().unwrap();
+    std::env::set_current_dir(&bin).unwrap();
+    let said_yes = presence::run_swift(no, "test");
+    std::env::set_current_dir(here).unwrap();
+    assert!(
+        !said_yes && !ran.exists(),
+        "the current folder's program ran"
+    );
     // The empty environment is enough for swift to run a script at all.
     assert!(presence::run_swift("import Foundation\nexit(0)\n", "test"));
     let _ = std::fs::remove_dir_all(&dir);

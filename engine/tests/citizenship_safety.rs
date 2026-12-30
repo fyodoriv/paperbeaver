@@ -152,6 +152,57 @@ fn the_judges_never_repeat_an_odd_value() {
     }
 }
 
+/// A refused scratch file is the owner's only copy of what they typed: it stays, private.
+fn assert_kept(f: &str, e: &str, text: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(std::fs::read_to_string(f).expect("the file is gone"), text);
+    let mode = std::fs::metadata(f).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600, "{f}");
+    let kept =
+        format!("The file is still at {f} (mode 600). Fix it and run `put` again, or delete it.");
+    assert!(e.ends_with(&kept), "{e}");
+}
+
+#[test]
+fn put_keeps_the_scratch_file_when_the_vault_cannot_open() {
+    let u = user("put-locked");
+    let draft = D::answers_file(&u);
+    std::fs::create_dir_all(draft.parent().unwrap()).unwrap();
+    std::fs::write(&draft, b"SQV1 SYNTH").unwrap();
+    let text = format!("uci = \"{UCI}\"");
+    let f = scratch("put-locked.toml", &text);
+    let e = run(&u, &["put", &f]).unwrap_err();
+    assert!(!e.contains(UCI), "{e}");
+    assert_kept(&f, &e, &text);
+}
+
+#[test]
+fn a_draft_with_dropped_noted_and_unread_keys_shows_none_and_takes_a_put() {
+    let u = user("put-private-keys");
+    draft(
+        &u,
+        json!({"_dropped": {"uci": UCI}, "_noted": [SIN], "_unread": PASSNO}),
+    );
+    let (o, _) = run(&u, &["show"]).unwrap();
+    for secret in ["_dropped", "_noted", "_unread", SIN, PASSNO, UCI] {
+        assert!(!o.contains(secret), "{secret} in: {o}");
+    }
+    let f = scratch("put-private-keys.toml", "[taxes]\ncra_consent = true");
+    run(&u, &["put", &f]).unwrap();
+    assert_eq!(read(&u)["taxes"]["cra_consent"], json!(true));
+    assert!(!Path::new(&f).exists());
+}
+
+#[test]
+fn status_prints_no_odd_source_word() {
+    let u = user("odd-source");
+    draft(&u, json!({"uci": UCI, "_sources": {"uci": SIN}}));
+    for args in [&["status"][..], &["status", "--json"]] {
+        let (o, _) = run(&u, args).unwrap();
+        assert!(!o.contains(SIN), "{args:?}: {o}");
+    }
+}
+
 #[test]
 fn put_refuses_unknown_keys_and_wrong_shapes_without_the_value() {
     let u = user("put-odd");
@@ -171,7 +222,7 @@ fn put_refuses_unknown_keys_and_wrong_shapes_without_the_value() {
         let f = scratch(&format!("put-odd-{i}.toml"), text);
         let e = run(&u, &["put", &f]).expect_err(text);
         assert!(!e.contains(SIN) && !e.contains(PASSNO), "{text}: {e}");
-        assert!(!Path::new(&f).exists(), "the scratch file stayed");
+        assert_kept(&f, &e, text);
     }
     assert!(!D::answers_file(&u).exists(), "a refused put wrote a draft");
 }

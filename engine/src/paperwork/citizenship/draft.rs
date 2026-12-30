@@ -6,6 +6,7 @@
 //! is still open. File parts take paths and never print a value.
 
 use super::answers::{Answers, Finding, get, judge_answers, questions};
+use super::judge::KINDS;
 use crate::paperwork::vault;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -263,7 +264,15 @@ pub fn status(a: &Answers, today: &str) -> Vec<Row> {
                 .get("_sources")
                 .and_then(|s| s.get(k))
                 .and_then(Value::as_str)
-                .map(str::to_string)
+                // A word it does not know is not printed: it could be anything, an ID number too.
+                .map(|w| {
+                    if KINDS.contains(&w) || w == "owner" || w == "derived" {
+                        w
+                    } else {
+                        ""
+                    }
+                    .to_string()
+                })
                 .unwrap_or_else(|| if has { "owner".into() } else { String::new() });
             let state = if !has {
                 if p.3.is_some() { "confirm" } else { "open" }

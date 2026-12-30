@@ -40,6 +40,8 @@ pub fn run_swift(script: &str, reason: &str) -> bool {
         // Nothing of the caller's: DEVELOPER_DIR or SWIFT_DRIVER_SWIFT_FRONTEND_EXEC would
         // let their program run here and answer yes.
         .env_clear()
+        // And not the caller's folder: swift looks there for `swift-frontend` first.
+        .current_dir("/")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

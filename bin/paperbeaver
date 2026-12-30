@@ -24,7 +24,8 @@ engine() {
   newer "$ENGINE" "$ROOT/engine/src" "$ROOT/engine/processes" "$ROOT/engine/assets" "$ROOT/engine/Cargo.toml" "$ROOT/engine/Cargo.lock" || return 0
   command -v cargo >/dev/null || { echo "Rust is missing. Install it: https://rustup.rs" >&2; exit 1; }
   echo "… Building the engine. The first build takes a minute or two." >&2
-  cargo build --release --quiet --manifest-path "$ROOT/engine/Cargo.toml"
+  # From its own folder: cargo takes its config, and so the programs it runs, from the current one.
+  (cd "$ROOT/engine" && cargo build --release --quiet)
   touch "$ENGINE" # cargo leaves the old time when nothing changed
 }
 
