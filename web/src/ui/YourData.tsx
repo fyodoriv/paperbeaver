@@ -61,7 +61,7 @@ export function YourData({ saved, erase }: { saved: string; erase: () => void })
             next visit counts as a first one.
           </li>
           <li>Anyone who uses this browser can see it.</li>
-          <li>A progress file goes only where you send it.</li>
+          <li>Sync devices copies your session only when you ask. Delete any saved files separately.</li>
           <li>GitHub hosts this website and sees your internet address when you open it, like any website host.</li>
         </ul>
         {asking ? (

@@ -160,6 +160,9 @@ const isPlace = (x: unknown): x is Place => typeof x === "string" && Object.hasO
 
 /** What the learner knows about one question. `t` is when it was last answered, in ms. */
 export interface Card {
+  /** The most recent mock. After more practice, remember its contribution to the totals. */
+  round?: number;
+  priorMockRight?: boolean;
   box: number;
   due: string;
   right: number;
@@ -174,6 +177,8 @@ export interface Card {
   t: number;
 }
 export interface Mock {
+  round?: number;
+  revision?: number;
   at: number;
   right: number;
   of: number;
@@ -230,6 +235,7 @@ export const GAPS = [1, 1, 3, 7, 14];
 export const stamp = (now: number, before?: { t: number } | null) => Math.max(now, (before?.t ?? 0) + 1);
 
 export interface Choice {
+  round?: number;
   attempt?: number;
   guessed?: boolean;
 }
@@ -250,6 +256,9 @@ export function grade(card: Card | undefined, right: boolean, now: number, choic
     last: right,
     ...(right && typeof choice.attempt === "number" && { attempt: choice.attempt }),
     ...(right && choice.guessed === true && { guess: { on: true, t: now } }),
+    ...(choice.round !== undefined
+      ? { round: choice.round }
+      : card?.round !== undefined && { round: card.round, priorMockRight: card.priorMockRight ?? card.last }),
     first: card?.first ?? today,
     t: stamp(now, card),
   };
@@ -447,6 +456,10 @@ export function clean(raw: unknown): Progress {
           num(c.guess.t) && {
             guess: { on: c.guess.on, t: c.guess.t },
           }),
+        ...(num(c.round) && {
+          round: c.round,
+          ...(typeof c.priorMockRight === "boolean" && { priorMockRight: c.priorMockRight }),
+        }),
         first: c.first,
         t: c.t,
       };
@@ -454,7 +467,12 @@ export function clean(raw: unknown): Progress {
   for (const [id, x] of entries(r.ticks)) if (x && num(x.t)) ticks[id] = { on: x.on === true, t: x.t };
   const mocks = (Array.isArray(r.mocks) ? r.mocks : [])
     .filter((m) => m && num(m.at) && num(m.right) && num(m.of))
-    .map(({ at, right, of }: Mock) => ({ at, right, of }));
+    .map((m: Mock) => ({
+      at: m.at,
+      right: m.right,
+      of: m.of,
+      ...(num(m.round) && num(m.revision) && { round: m.round, revision: m.revision }),
+    }));
   const pl = r.plan as Plan | null | undefined;
   const plan =
     pl && isDay(pl.start) && isDay(pl.test) && num(pl.t) ? { start: pl.start, test: pl.test, t: pl.t } : null;
@@ -465,19 +483,56 @@ export function clean(raw: unknown): Progress {
 
 /** Two devices' progress as one: the newest change of each item wins, no mock is lost. */
 export function merge(a: Progress, b: Progress): Progress {
+  // A device left behind can time out. Keep one score and discard grades from the losing copy,
+  // even if the learner has already practised those questions after finishing elsewhere.
+  const key = (m: Mock) => (m.round === undefined ? `at-${m.at}` : `round-${m.round}`);
+  const mocks = new Map<string, Mock>();
+  const later = (a: Mock, b: Mock) => (a.revision ?? 0) - (b.revision ?? 0) || b.at - a.at;
+  for (const m of [...a.mocks, ...b.mocks]) {
+    const old = mocks.get(key(m));
+    if (!old || later(m, old) > 0) mocks.set(key(m), m);
+  }
+  const cards = (p: Progress, other: Progress) => {
+    const stale = new Set(
+      p.mocks.filter((m) => m.round !== undefined && later(mocks.get(key(m)) as Mock, m) > 0).map((m) => m.round),
+    );
+    if (!stale.size) return p.cards;
+    const out = { ...p.cards };
+    for (const [id, c] of Object.entries(out)) {
+      if (!stale.has(c.round)) continue;
+      if (c.priorMockRight === undefined) {
+        delete out[id];
+        continue;
+      }
+      // Keep the later practice, but replace the one grade that came from the stale mock.
+      const winner = other.cards[id];
+      if (!winner || winner.round !== c.round) continue;
+      const right = winner.priorMockRight ?? winner.last;
+      const difference = Number(right) - Number(c.priorMockRight);
+      // A single later answer can also be rescheduled exactly from the corrected grade.
+      const schedule = c.right + c.wrong === winner.right + winner.wrong + 1 ? grade(winner, c.last, c.t) : c;
+      out[id] = {
+        ...c,
+        box: schedule.box,
+        due: schedule.due,
+        right: c.right + difference,
+        wrong: c.wrong - difference,
+        priorMockRight: right,
+      };
+    }
+    return out;
+  };
   const newest = <T extends { t: number; guess?: Card["guess"] }>(x: Record<string, T>, y: Record<string, T>) => {
     const out = { ...x };
     for (const [k, v] of Object.entries(y)) {
       const old = out[k];
-      // Only compare guess marks for the same answer. A later answer clears the flag.
       if (!old || v.t > old.t || (v.t === old.t && (v.guess?.t ?? -1) > (old.guess?.t ?? -1))) out[k] = v;
     }
     return out;
   };
-  const mocks = new Map([...a.mocks, ...b.mocks].map((m) => [m.at, m]));
   return {
     v: 1,
-    cards: newest(a.cards, b.cards),
+    cards: newest(cards(a, b), cards(b, a)),
     mocks: [...mocks.values()].sort((x, y) => x.at - y.at).slice(-50),
     plan: !a.plan || (b.plan && b.plan.t > a.plan.t) ? b.plan : a.plan,
     ticks: newest(a.ticks, b.ticks),
