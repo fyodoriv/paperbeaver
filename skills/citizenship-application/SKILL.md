@@ -146,10 +146,17 @@ since the PR date, because each wrong day moves the count by 1.
   collect never changes them, so check the named stay, add it if it is real, and `put` again.
   The same file collected after that `put` does not block again.
 - **A `put` of part of the list warns.** `put` and `answers` name the days of each shown stay
-  that no trip covers (a border day at each end may differ), and each row not read that the
-  `put` answered and no trip covers. Read them to the owner. If one is real, `put` the whole
-  list. A row's warning goes when a trip covers the days it gave, in its country. A row with
-  no day, or one an older version answered, may keep its warning: say so to the owner.
+  that no trip covers, and each row not read that the `put` answered and no trip covers. A
+  border day at each end may differ, but a day between two stays that touch is checked too.
+  Read them to the owner. If one is real, `put` the whole list. A day after the day a file
+  showed the stay, and a stay that ended before the 5-year window, are not named. A row's
+  warning goes when a trip covers the days it gave, in its country.
+- **Some warnings can stay, and are safe when the days are not real.** Say so to the owner:
+  - a typo since fixed in the tracker, or an end day the file still had after the return;
+  - a row with no day, or one an older version answered;
+  - a draft from an older version, which did not keep the day a file showed a planned trip.
+- **A `put` that changes a stay's country warns.** Police certificates follow the trips. Ask
+  the owner which country is right. If the file was wrong, the warning can stay.
 - **A draft from an older version is not ready.** `answers` fails on nomads trips it read. Collect
   the whole file again, or check every trip and `put`. Every saved answer stays.
   A collect of only part of the list also ends this block, so always give the whole file.

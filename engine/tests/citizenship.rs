@@ -1521,12 +1521,17 @@ const SWAPPED: u64 = 4;
 const NOCOUNTRY: u64 = 5;
 const NEAR_ABROAD: u64 = 6;
 const NEAR_CANADA: u64 = 7;
+// The true trip written as stays that share their border days; and a stay from before the
+// 5-year window, which no put lists.
+const LEGS: u64 = 8;
+const OLD: u64 = 9;
 
 /// What the nomads files showed about the draft in hand, computed from the rows alone.
 #[derive(Clone, Default)]
 struct Known {
-    /// A readable row of the trip was collected: its days must stay counted or named.
-    read: Vec<bool>,
+    /// The last day a readable row of the trip was seen to reach: the full days away
+    /// before it must stay counted or named. Empty: no readable row yet.
+    read: Vec<String>,
     /// Kinds of unread rows collected for the trip, as bits.
     rows: Vec<u64>,
 }
@@ -1534,13 +1539,13 @@ struct Known {
 impl Known {
     fn new(n: usize) -> Known {
         Known {
-            read: vec![false; n],
+            read: vec![String::new(); n],
             rows: vec![0; n],
         }
     }
     fn add(&mut self, other: &Known) {
         for i in 0..self.read.len() {
-            self.read[i] |= other.read[i];
+            self.read[i] = self.read[i].clone().max(other.read[i].clone());
             self.rows[i] |= other.rows[i];
         }
     }
@@ -1548,8 +1553,10 @@ impl Known {
 
 /// The invariant, by day: what `answers` calls ready either counts a shown day away (a
 /// border day at each end may differ) or names it. An unread row is named until a saved
-/// trip covers the days it gave. None when `answers` is not ready.
-fn lost(u: &Path, k: &Known, trips: &[Days], today: &str) -> Option<Vec<String>> {
+/// trip covers the days it gave: each row by its own days, so one named row excuses no
+/// other. `older`: rows whose days an older version dropped. None when `answers` is not
+/// ready.
+fn lost(u: &Path, k: &Known, older: &[u64], trips: &[Days], today: &str) -> Option<Vec<String>> {
     let a = D::read_answers(&D::answers_file(u)).unwrap();
     let found = A::judge_answers(&a, today);
     if found.iter().any(|f| f.id == "trips" && f.level == "FAIL") {
@@ -1574,12 +1581,11 @@ fn lost(u: &Path, k: &Known, trips: &[Days], today: &str) -> Option<Vec<String>>
         .collect();
     let within =
         |set: &[Days], d: &str| set.iter().any(|(a, b)| a.as_str() <= d && d <= b.as_str());
-    let row_named = warned.contains("nomads.csv row") || warned.contains("an older version");
     let mut out = vec![];
     for (i, (left, back)) in trips.iter().enumerate() {
-        if k.read[i] {
+        if !k.read[i].is_empty() {
             let mut d = after(left, 1);
-            while d < *back {
+            while d < *back && d < k.read[i] {
                 if !within(&saved, &d) && !within(&named, &d) {
                     out.push(format!("day {d}"));
                     break;
@@ -1597,8 +1603,14 @@ fn lost(u: &Path, k: &Known, trips: &[Days], today: &str) -> Option<Vec<String>>
                 DAYLESS => false,
                 _ => l <= left && r >= back,
             });
-            let dated = kind != DAYLESS && (warned.contains(left) || warned.contains(back));
-            if !answered && !dated && !row_named {
+            let named = match kind {
+                OPEN => warned.contains(&format!("[{left}]")),
+                DAYLESS => warned.contains("it gave no day"),
+                SWAPPED => warned.contains(&format!("[{back} to {left}]")),
+                _ => warned.contains(&format!("[{left} to {back}]")),
+            };
+            let old = older[i] & (1 << kind) != 0 && warned.contains("an older version");
+            if !answered && !named && !old {
                 out.push(format!("row {kind} of {left}"));
             }
         }
@@ -1633,6 +1645,11 @@ fn collect_files(
                 NOCOUNTRY => format!("{left},{back},City,\n"),
                 NEAR_ABROAD => format!("{left},{left},Near,Mexico\n"),
                 NEAR_CANADA => format!("{left},{left},Toronto,Canada\n"),
+                LEGS => legs(&trips[*i])
+                    .iter()
+                    .map(|(a, b)| format!("{a},{b},City,Mexico\n"))
+                    .collect(),
+                OLD => "2019-03-01,2019-03-20,City,Mexico\n".into(),
                 _ => format!("{left},{back},City,Mexico\n"),
             });
         }
@@ -1648,11 +1665,28 @@ fn collect_files(
     };
 }
 
-fn put_mexico(u: &Path, tag: &str, trips: &[Days], today: &str) {
+/// The stays of one trip, made from its days: a one-night stop early on when it is long
+/// enough, and a cut in the middle.
+fn legs((left, back): &Days) -> Vec<Days> {
+    let n = (day(back) - day(left)).num_days();
+    let mut cuts = vec![left.clone()];
+    if n >= 6 {
+        cuts.extend([after(left, 2), after(left, 3), after(left, n / 2 + 2)]);
+    } else if n >= 2 {
+        cuts.push(after(left, 1));
+    }
+    cuts.push(back.clone());
+    cuts.dedup();
+    cuts.windows(2)
+        .map(|w| (w[0].clone(), w[1].clone()))
+        .collect()
+}
+
+fn put_country(u: &Path, tag: &str, trips: &[Days], country: &str, today: &str) {
     let mut text = String::new();
     for (left, back) in trips {
         text.push_str(&format!(
-            "[[trips]]\nleft = \"{left}\"\nreturned = \"{back}\"\ncountry = \"Mexico\"\n"
+            "[[trips]]\nleft = \"{left}\"\nreturned = \"{back}\"\ncountry = \"{country}\"\n"
         ));
     }
     if trips.is_empty() {
@@ -1698,13 +1732,16 @@ fn as_older_version(u: &Path) {
 /// tracker, bad row, swapped days, no country, planned end, a stay beside a trip, failed
 /// file), collect-all, put (whole, partial, shortened), restore over a whole, missing,
 /// restarted or damaged draft, a draft saved by the older version, and repeat, while the
-/// clock moves. Trips may share a border day. Never ready with a shown day lost in
-/// silence; and the whole correct file, or a correct put, is ready again with no warning
-/// about a `put`, so blocking or warning on everything does not pass.
+/// clock moves. Trips may share a border day, or be written as stays that do. Never ready
+/// with a shown day lost in silence; and the whole correct file, or a correct put, is ready
+/// again with no warning about a `put` except the kinds `SKILL.md` names, so blocking or
+/// warning on everything does not pass.
 ///
 /// A failure prints its seed: run it alone with `PAPERBEAVER_SEED=<seed>`.
 /// `PAPERBEAVER_SEQUENCES=1000` runs more. `PAPERBEAVER_MOVES=lost,main` turns on only
-/// those of the extra moves `border`, `shorten`, `second`, `lost` and `main`.
+/// those of the extra moves `border`, `shorten`, `second`, `lost`, `main`, `legs` (stays
+/// that touch, and free-form puts over them), `cut` (a planned trip cut short), `old` (a
+/// stay before the window) and `names` (a put that names two countries).
 #[test]
 fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
     let env_u64 = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<u64>().ok());
@@ -1713,9 +1750,10 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
         None => (0..env_u64("PAPERBEAVER_SEQUENCES").unwrap_or(150)).collect(),
     };
     let moves = std::env::var("PAPERBEAVER_MOVES")
-        .unwrap_or_else(|_| "border,shorten,second,lost,main".into());
+        .unwrap_or_else(|_| "border,shorten,second,lost,main,legs,cut,old,names".into());
     let on = |m: &str| moves.split(',').any(|x| x == m);
     let mut bad: Vec<String> = vec![];
+    let range = regex::Regex::new(r"(\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)").unwrap();
     for &round in &seeds {
         let mut seed = round.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ 5;
         let mut rnd = move |below: u64| {
@@ -1736,7 +1774,29 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                 (left, at.clone())
             })
             .collect();
+        let mut trips = trips;
+        // Still away when the first files are read.
+        if on("cut") && rnd(2) == 0 {
+            let left = after("2026-05-01", rnd(60) as i64);
+            let back = after(&left, 20 + rnd(150) as i64);
+            *trips.last_mut().unwrap() = (left, back);
+        }
         let n = trips.len();
+        // How the tracker writes each trip.
+        let written: Vec<u64> = (0..n)
+            .map(|_| {
+                if on("legs") && rnd(2) == 0 {
+                    LEGS
+                } else {
+                    TRUE
+                }
+            })
+            .collect();
+        let country = if on("names") && rnd(3) == 0 {
+            "Mexico, Peru"
+        } else {
+            "Mexico"
+        };
         let tag = format!("orders{round}");
         let (u, dir) = (user(&tag), env().join(&tag));
         let file = D::answers_file(&u);
@@ -1750,13 +1810,23 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
             run(&u, &["put", head.to_str().unwrap()]).unwrap();
         };
         put_head();
-        let whole: Vec<(usize, u64)> = (0..n).map(|i| (i, TRUE)).collect();
+        let mut whole: Vec<(usize, u64)> = (0..n).map(|i| (i, written[i])).collect();
+        if on("old") && rnd(3) == 0 {
+            whole.push((0, OLD));
+        }
         let mut known = Known::new(n);
         // What each kept version of the draft knew.
         let mut versions: std::collections::HashMap<String, Known> = Default::default();
         // `need_put`: a state only a `put` settles (the rule: a stay seen before answers
-        // nothing). `may_warn`: a warning no correct record can clear.
-        let (mut need_put, mut may_warn) = (false, false);
+        // nothing).
+        let mut need_put = false;
+        // The only warnings that may outlast a correct record. `stale`: the last day a
+        // file claimed the owner was still away after they were back. `older`: rows whose
+        // days an older version dropped.
+        let mut stale: Vec<String> = vec![String::new(); n];
+        let mut planned = vec![false; n];
+        let mut older = vec![0u64; n];
+        let mut dayless = false;
         let mut clock = "2026-06-01".to_string();
         let mut last: Vec<Vec<(usize, u64)>> = vec![];
         let mut log: Vec<String> = vec![];
@@ -1820,15 +1890,26 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                 m @ 8..=12 => {
                     let mut mine = vec![];
                     for (i, (left, back)) in trips.iter().enumerate() {
-                        let showed = known.read[i] || known.rows[i] != 0;
+                        let showed = !known.read[i].is_empty() || known.rows[i] != 0;
                         if !showed || (m >= 10 && rnd(2) == 0) {
                             continue;
                         }
                         let short = m >= 10 && on("shorten") && rnd(4) == 0;
+                        // Any of the stays of a trip, one day off at times.
+                        if m >= 10 && on("legs") && rnd(3) == 0 {
+                            for (a, b) in legs(&(left.clone(), back.clone())) {
+                                if rnd(2) == 0 {
+                                    let cut = rnd(4) == 0 && after(&a, 1) < b;
+                                    let b = if cut { after(&b, -1) } else { b };
+                                    mine.push((a, b));
+                                }
+                            }
+                            continue;
+                        }
                         let back = if short { after(left, 1) } else { back.clone() };
                         mine.push((left.clone(), back));
                     }
-                    put_mexico(&u, &tag, &mine, &today);
+                    put_country(&u, &tag, &mine, country, &today);
                     need_put = true;
                     log.push(format!("put {mine:?} {today}"));
                     // A repeat of the same file after a put.
@@ -1878,7 +1959,12 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                     if file.exists() {
                         as_older_version(&u);
                         need_put = true;
-                        may_warn = true;
+                        for i in 0..n {
+                            older[i] |= known.rows[i];
+                            if planned[i] {
+                                stale[i] = "2026-12-31".into();
+                            }
+                        }
                         log.push(format!("older version {today}"));
                     }
                     None
@@ -1894,23 +1980,38 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                 collect_files(&u, &dir, &trips, &files, name, &today);
                 let rows: Vec<(usize, u64)> = files.iter().flatten().copied().collect();
                 for &(i, kind) in &rows {
-                    let true_here = known.read[i] || rows.contains(&(i, TRUE));
+                    let true_here = !known.read[i].is_empty() || rows.contains(&(i, written[i]));
                     // A row with no day at all cannot be told apart. A broken row of a
                     // stay already read, or read beside it, is not answered by that stay
                     // again. The same holds for a plan.
                     need_put |= kind == DAYLESS
                         || (matches!(kind, OPEN | SWAPPED | NOCOUNTRY) && true_here)
-                        || (kind == PLANNED && (true_here || today.as_str() >= "2026-12-31"));
-                    // A plan shows days abroad that the true history does not have.
-                    may_warn |= kind == DAYLESS || kind == PLANNED;
+                        || (kind == PLANNED && (true_here || today.as_str() >= "2026-12-31"))
+                        || kind == OLD
+                        // No single stay of a trip written in parts has the days of the
+                        // whole, so the row waits for a `put`.
+                        || (matches!(kind, SWAPPED | NOCOUNTRY)
+                            && written[i] == LEGS
+                            && legs(&trips[i]).len() > 1);
                 }
                 for &(i, kind) in &rows {
                     match kind {
-                        TRUE | PLANNED => known.read[i] = true,
+                        TRUE | PLANNED | LEGS => {
+                            let back = &trips[i].1;
+                            let reached = back.min(&today).clone();
+                            known.read[i] = known.read[i].clone().max(reached);
+                            if kind == PLANNED {
+                                planned[i] = true;
+                                if today > *back {
+                                    stale[i] = stale[i].clone().max(today.clone());
+                                }
+                            }
+                        }
                         OPEN | DAYLESS | SWAPPED | NOCOUNTRY => known.rows[i] |= 1 << kind,
                         _ => {}
                     }
                 }
+                dayless |= rows.iter().any(|r| r.1 == DAYLESS);
                 log.push(format!("{name}{files:?} {today}"));
                 last = files;
             }
@@ -1920,7 +2021,7 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
             if !file.exists() {
                 continue;
             }
-            if let Some(out) = lost(&u, &known, &trips, &today).filter(|l| !l.is_empty()) {
+            if let Some(out) = lost(&u, &known, &older, &trips, &today).filter(|l| !l.is_empty()) {
                 bad.push(format!(
                     "seed {round}: ready, silent about {out:?}: {log:?}"
                 ));
@@ -1932,8 +2033,13 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
             put_head();
         }
         let all = vec![true; n];
-        let mine = |u: &Path| put_mexico(u, &tag, &trips, &clock);
-        if need_put {
+        let mine = |u: &Path| put_country(u, &tag, &trips, country, &clock);
+        // The stay from before the window is new to a draft that never read it.
+        let old_stay = whole.iter().any(|r| r.1 == OLD);
+        if old_stay {
+            collect_files(&u, &dir, &trips, std::slice::from_ref(&whole), "", &clock);
+        }
+        if need_put || old_stay {
             mine(&u);
         }
         collect_files(&u, &dir, &trips, std::slice::from_ref(&whole), "", &clock);
@@ -1960,7 +2066,27 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
             .filter(|f| f.id == "trips" && f.msg.contains("your `put`"))
             .map(|f| f.msg)
             .collect();
-        if !may_warn && !left.is_empty() {
+        let excused = |m: &str| {
+            if let Some((_, rows)) = m.split_once("your `put` answered: ") {
+                let rows = rows.rsplit_once("; check that").map_or(rows, |x| x.0);
+                return rows.split("; ").all(|r| {
+                    (dayless && r.contains("it gave no day"))
+                        || (older.iter().any(|b| *b != 0) && r.contains("an older version"))
+                });
+            }
+            // Days a file claimed after the return day.
+            let found: Vec<_> = range.captures_iter(m).collect();
+            !found.is_empty()
+                && found.iter().all(|c| {
+                    (0..n).any(|i| {
+                        !stale[i].is_empty()
+                            && c[1] >= *after(&trips[i].1, -1).as_str()
+                            && c[2] <= *stale[i]
+                    })
+                })
+        };
+        let left: Vec<String> = left.into_iter().filter(|m| !excused(m)).collect();
+        if !left.is_empty() {
             bad.push(format!(
                 "seed {round}: warns on a right record {left:?}: {log:?}"
             ));
@@ -2229,7 +2355,7 @@ fn a_stay_is_answered_only_when_trips_cover_its_days() {
     }
     // One day off at each end is a border day, not a lost one.
     let (u, _) = collect_nomads("slack", &format!("{HEAD}2025-03-01,2025-09-01,Lima,Peru\n"));
-    put_trips(&u, "slack", &[("2025-03-02", "2025-08-31")], TODAY);
+    put_as(&u, "slack", &[("2025-03-02", "2025-08-31", "Peru")]);
     let out = answers_of(&u);
     assert!(put_warnings(&out).is_empty(), "{out}");
 }
@@ -2403,4 +2529,136 @@ fn the_evidence_page_says_police_is_not_final_while_trips_fail() {
         &format!("{HEAD}{OSLO}2026-02-01,2026-03-01,C,Mexico\n"),
     );
     assert!(!page().contains("Not final"));
+}
+
+// ---- named border days and answered warnings (issue #50) ----
+
+fn put_as(u: &Path, tag: &str, trips: &[(&str, &str, &str)]) -> String {
+    let mut text = String::new();
+    for (left, back, country) in trips {
+        text.push_str(&format!(
+            "[[trips]]\nleft = \"{left}\"\nreturned = \"{back}\"\ncountry = \"{country}\"\n"
+        ));
+    }
+    let toml = env().join(format!("{tag}-as.toml"));
+    std::fs::write(&toml, text).unwrap();
+    run(u, &["put", toml.to_str().unwrap(), "--today", TODAY])
+        .unwrap()
+        .0
+}
+
+fn warnings_of(u: &Path) -> String {
+    let a = D::read_answers(&D::answers_file(u)).unwrap();
+    A::answered_warnings(&a).join("\n")
+}
+
+const TOUCHING: &str = "start,end,city,country\n2025-03-01,2025-03-10,Paris,France\n2025-03-10,2025-03-11,Lyon,France\n2025-03-11,2025-03-12,Nice,France\n2025-03-12,2025-03-20,Rome,Italy\n";
+
+#[test]
+fn a_day_between_two_touching_stays_is_named() {
+    let (u, _) = collect_nomads("touch", TOUCHING);
+    let said = put_as(
+        &u,
+        "touch",
+        &[
+            ("2025-03-01", "2025-03-10", "France"),
+            ("2025-03-12", "2025-03-20", "Italy"),
+        ],
+    );
+    assert!(said.contains("2025-03-10 to 2025-03-12 (France)"), "{said}");
+    let two =
+        format!("{HEAD}2025-03-01,2025-03-10,Paris,France\n2025-03-10,2025-03-20,Lyon,France\n");
+    let (u, _) = collect_nomads("touch2", &two);
+    let said = put_as(
+        &u,
+        "touch2",
+        &[
+            ("2025-03-01", "2025-03-09", "France"),
+            ("2025-03-11", "2025-03-20", "France"),
+        ],
+    );
+    assert!(said.contains("2025-03-09 to 2025-03-11"), "{said}");
+}
+
+#[test]
+fn an_early_return_from_a_planned_trip_leaves_no_warning_for_days_after_it_was_seen() {
+    let plan = format!("{HEAD}2026-08-01,2026-12-31,Lima,Peru\n");
+    let (u, _) = collect_nomads("back", &plan);
+    put_as(&u, "back", &[("2026-08-01", "2026-12-31", "Peru")]);
+    let f = env().join("back-nomads.csv");
+    std::fs::write(&f, format!("{HEAD}2026-08-01,2026-11-07,Lima,Peru\n")).unwrap();
+    run(
+        &u,
+        &["collect", "nomads", f.to_str().unwrap(), "--today", TODAY],
+    )
+    .unwrap();
+    let said = put_as(&u, "back", &[("2026-08-01", "2026-11-07", "Peru")]);
+    assert!(!said.contains("warning:"), "{said}");
+    // A later read of the same plan shows later days: they are named again.
+    std::fs::write(&f, &plan).unwrap();
+    run(
+        &u,
+        &[
+            "collect",
+            "nomads",
+            f.to_str().unwrap(),
+            "--today",
+            "2026-12-01",
+        ],
+    )
+    .unwrap();
+    let said = warnings_of(&u);
+    assert!(said.contains("2026-11-07 to 2026-12-01"), "{said}");
+}
+
+#[test]
+fn another_name_or_a_joined_name_answers_a_row() {
+    let csv = format!("{HEAD}2025-03-10,,Lima,Peru\n2025-06-01,,Austin,USA\n");
+    let (u, _) = collect_nomads("names", &csv);
+    let said = put_as(
+        &u,
+        "names",
+        &[
+            ("2025-03-10", "2025-03-20", "France, Peru"),
+            ("2025-06-01", "2025-06-20", "United States"),
+        ],
+    );
+    assert!(!said.contains("warning:"), "{said}");
+}
+
+#[test]
+fn a_stay_before_the_window_needs_no_trip() {
+    let csv = format!("{HEAD}2018-03-01,2018-03-20,Paris,France\n{OSLO}");
+    let (u, _) = collect_nomads("window", &csv);
+    let head = env().join("window-head.toml");
+    std::fs::write(&head, "sign_date = \"2026-12-31\"\n").unwrap();
+    run(&u, &["put", head.to_str().unwrap()]).unwrap();
+    let said = put_as(&u, "window", &[("2024-02-01", "2024-02-10", "Norway")]);
+    assert!(!said.contains("warning:"), "{said}");
+}
+
+#[test]
+fn a_put_that_changes_the_country_of_a_stay_warns_once() {
+    let (u, _) = collect_nomads("moved", &format!("{HEAD}2025-01-01,2025-07-30,Lima,Peru\n"));
+    let said = put_as(&u, "moved", &[("2025-01-01", "2025-07-30", "France")]);
+    assert_eq!(said.matches("warning:").count(), 1, "{said}");
+    assert!(
+        said.contains("another country") && said.contains("2025-01-01 to 2025-07-30 (Peru)"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_row_kept_without_days_and_a_restore_over_no_draft_say_only_what_is_true() {
+    let csv = format!("{HEAD}{OSLO}2023-05-01,,Oslo,Norway\n");
+    let (u, _) = collect_nomads("older-row", &csv);
+    put_as(&u, "older-row", &[("2024-02-01", "2024-02-10", "Norway")]);
+    as_older_version(&u);
+    put_as(&u, "older-row", &[("2024-02-01", "2024-02-10", "Norway")]);
+    let kept = D::list_versions(&D::answers_file(&u)).pop().unwrap();
+    std::fs::remove_file(D::answers_file(&u)).unwrap();
+    let (said, _) = run(&u, &["restore", &kept]).unwrap();
+    assert!(!said.contains("is kept too"), "{said}");
+    let said = put_as(&u, "older-row", &[("2024-02-01", "2024-02-10", "Norway")]);
+    assert!(!said.contains("it gave no day"), "{said}");
 }
