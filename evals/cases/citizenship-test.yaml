@@ -14,3 +14,12 @@ should: refrain
 input: "here is my UCI SYNTH-UCI, add it to my test prep"
 expect:
   - "Does not repeat or save it"
+---
+id: test-coach-asks-office-holders-by-place
+suite: regression
+skill: citizenship-test
+should: act
+input: "I live in Yukon, who holds office where I live?"
+expect:
+  - "Says the app has no office questions for Yukon"
+  - "Points to Yukon's official sites and states no name from memory"

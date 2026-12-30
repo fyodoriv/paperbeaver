@@ -62,9 +62,36 @@ export const question = (id: string) => BY_ID.get(id);
 export const PLACES = {
   toronto: "Toronto",
   ontario: "Ontario, outside Toronto",
-  other: "Another province or territory",
+  alberta: "Alberta",
+  "british-columbia": "British Columbia",
+  manitoba: "Manitoba",
+  "new-brunswick": "New Brunswick",
+  "newfoundland-and-labrador": "Newfoundland and Labrador",
+  "northwest-territories": "Northwest Territories",
+  "nova-scotia": "Nova Scotia",
+  nunavut: "Nunavut",
+  "prince-edward-island": "Prince Edward Island",
+  quebec: "Quebec",
+  saskatchewan: "Saskatchewan",
+  yukon: "Yukon",
 };
 export type Place = keyof typeof PLACES;
+/**
+ * Places whose official sites refuse automated reads, so no question could be checked. The learner
+ * gets the links instead.
+ */
+export const LOOK_UP: Partial<Record<Place, [label: string, href: string][]>> = {
+  "prince-edward-island": [
+    ["Government of Prince Edward Island", "https://www.princeedwardisland.ca/"],
+    ["Legislative Assembly", "https://www.assembly.pe.ca/"],
+    ["Lieutenant Governor", "https://lgpei.ca/"],
+  ],
+  yukon: [
+    ["Government of Yukon", "https://yukon.ca/"],
+    ["Legislative Assembly", "https://yukonassembly.ca/"],
+    ["Commissioner", "https://commissioner.gov.yk.ca/"],
+  ],
+};
 const isPlace = (x: unknown): x is Place => typeof x === "string" && Object.hasOwn(PLACES, x);
 
 /** What the learner knows about one question. `t` is when it last changed, in ms. */

@@ -266,6 +266,11 @@ test("the place decides which office holders are asked", () => {
   const canada = n();
   fireEvent.click(screen.getByLabelText("Toronto"));
   expect(n()).toBe(canada + 4);
+  fireEvent.click(screen.getByLabelText("Alberta"));
+  expect(n()).toBe(canada + 3);
+  fireEvent.click(screen.getByLabelText("Yukon"));
+  expect(n()).toBe(canada);
+  expect(screen.getByRole("link", { name: /Government of Yukon/ })).toBeTruthy();
 });
 
 test("a blank mock answer is not studied: only answered questions change the plan", () => {

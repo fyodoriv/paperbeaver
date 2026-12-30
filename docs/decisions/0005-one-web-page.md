@@ -16,12 +16,14 @@ developer tools. A private claude.ai page gave phone access, but only to one per
 - **Paperwork checklists can be ticked in the page.** Ticks hold a step id and a time, nothing typed.
   The sealed Mac tracker stays the place for dates, trips and scans. The two never mix.
 - **Progress moves by file.** There is no account and no server. Two sides merge; the newest answer wins.
-- **Place is a choice of three.** It filters questions about local office holders. With no choice, a
-  learner gets only the questions about all of Canada.
+- **Place is one choice.** It filters questions about local office holders: Toronto, or a province or
+  territory. With no choice, a learner gets only the questions about all of Canada. (It was a choice of
+  three until 2026-12-29.)
 - **License**: PolyForm Noncommercial 1.0.0, the same as the owner's other public app.
 
 ## Consequences
 
 - Progress does not sync by itself.
-- Other provinces need their own office questions, each with an official page and a proof.
+- Each place needs its own office questions, each with an official page and a proof. A place whose sites
+  refuse automated reads gets links instead (today: Prince Edward Island and Yukon).
 - The website is deployed by `.github/workflows/ci.yml` after a green gate, only while the repo is public.

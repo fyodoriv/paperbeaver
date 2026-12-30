@@ -1,5 +1,6 @@
 import { Out } from "../ui/kit";
-import { EXAM, GUIDE, type Progress } from "./core";
+import { LookUp } from "./LookUp";
+import { EXAM, GUIDE, LOOK_UP, type Progress } from "./core";
 
 const IRCC = "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test";
 export const PAGES = {
@@ -89,19 +90,16 @@ export function TestDay({ progress: p, tick }: { progress: Progress; tick: (id: 
       <h2>Find your representatives</h2>
       <p>
         <Out href="https://www.ourcommons.ca/members/en/search">Your Member of Parliament</Out>, by postal code.{" "}
-        {!p.place || p.place.id === "other" ? (
-          <>
-            For your province or territory, look up four names on its official site: the Lieutenant Governor or
-            Commissioner, the Premier, the party in opposition, and your own representative. This app has those
-            questions only for Ontario.
-          </>
-        ) : (
+        {p.place?.id === "toronto" || p.place?.id === "ontario" ? (
           <>
             In Ontario:{" "}
             <Out href="https://www.ola.org/en/members/current">your Member of Provincial Parliament (MPP)</Out>.
           </>
+        ) : (
+          <>Your provincial or territorial legislature lists your own representative on its site.</>
         )}
       </p>
+      {p.place && LOOK_UP[p.place.id] && <LookUp id={p.place.id} />}
       <h2>If it does not go well</h2>
       <p>
         You have {EXAM.tries} tries in your {EXAM.windowDays} days. After three failed tries, the immigration department

@@ -2,6 +2,9 @@ import { expect, test } from "vitest";
 import {
   EMPTY,
   EXAM,
+  LOOK_UP,
+  PLACES,
+  type Place,
   type Progress,
   QUESTIONS,
   addDays,
@@ -40,14 +43,25 @@ test("a mock test has 20 different questions, at most two about office holders",
 });
 
 test("local office holders are only for people who live there", () => {
-  const at = (id?: "toronto" | "ontario" | "other") =>
+  const at = (id?: Place) =>
     bank({ ...EMPTY, place: id ? { id, t: 1 } : null })
       .filter((q) => q.place)
       .map((q) => q.place);
   expect(new Set(at("toronto"))).toEqual(new Set(["ontario", "toronto"]));
-  expect(new Set(at("ontario"))).toEqual(new Set(["ontario"]));
-  expect(at("other")).toEqual([]);
+  for (const id of Object.keys(PLACES) as Place[])
+    if (id !== "toronto") expect(new Set(at(id))).toEqual(new Set(at(id).length ? [id] : []));
   expect(at()).toEqual([]);
+});
+
+test("every province and territory has two office questions, or a link to its own site", () => {
+  const places = (Object.keys(PLACES) as Place[]).filter((id) => id !== "toronto");
+  expect(places).toHaveLength(13);
+  for (const id of places) {
+    const n = QUESTIONS.filter((q) => q.place === id).length;
+    if (LOOK_UP[id]) expect(n, id).toBe(0);
+    else expect(n, id).toBeGreaterThanOrEqual(2);
+  }
+  expect(Object.keys(LOOK_UP).sort()).toEqual(["prince-edward-island", "yukon"]);
 });
 
 test("options keep every answer; true or false keeps its order", () => {
@@ -185,6 +199,6 @@ test("a time after the year 2100 in a progress file is dropped, so it cannot win
 test("a local question met before a move does not shrink today's new questions", () => {
   const local = bank({ ...EMPTY, place: { id: "toronto", t: 1 } }).find((q) => q.place);
   if (!local) throw new Error("no local question");
-  const moved = { ...answer(EMPTY, local.id, true, NOW), place: { id: "other" as const, t: 2 } };
+  const moved = { ...answer(EMPTY, local.id, true, NOW), place: { id: "yukon" as const, t: 2 } };
   expect(today(moved, NOW).met).toBe(0);
 });

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Bar, Beaver, Button } from "../ui/kit";
 import { Listen } from "./Listen";
+import { LookUp } from "./LookUp";
 import {
   EXAM,
+  LOOK_UP,
   PLACES,
   type Place,
   type Progress,
@@ -146,6 +148,7 @@ export function Today({
             </label>
           ))}
         </div>
+        {p.place && LOOK_UP[p.place.id] && <LookUp id={p.place.id} />}
       </fieldset>
 
       <h2>{all ? "You are ready for the real test" : "You are ready when all three are done"}</h2>

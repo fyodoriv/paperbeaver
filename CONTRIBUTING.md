@@ -20,12 +20,14 @@ the official page.
 Your change is shared under the [project license](LICENSE). By opening a pull request you also let the
 maintainer license it under other terms, including paid commercial licences.
 
-## Add your province
+## Office holders
 
-Local questions cover Ontario and Toronto. To add yours, copy an entry with `place` in
-`web/src/exam/questions/office.json`, add the place to `PLACES` in `web/src/exam/core.ts`, and use an
-official page as `source`. Add its host to `HOSTS` in `scripts/check-guide.mjs`, and a link to your
-representative in `web/src/exam/TestDay.tsx`. Then run `node scripts/check-guide.mjs office`.
+Local questions are the entries with `place` in `web/src/exam/questions/office.json`. To add or change
+one, use the government's or legislature's own page as `source` and copy the words that prove the name.
+A new host goes into `HOSTS` in `scripts/check-guide.mjs`. Then run `node scripts/check-guide.mjs office`.
+
+Prince Edward Island and Yukon have links only (`LOOK_UP` in `web/src/exam/core.ts`): their official
+sites refused automated reads on 2026-12-29. If a page there can be read, add questions and remove the links.
 
 ## Report problems and ideas
 
