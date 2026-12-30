@@ -122,6 +122,18 @@ for event in pull_request push ""; do
   KEEP=1 FAKE=offline run "$event"; exits 3; has "NOT CHECKED: $PAGE" "no site answered"
 done
 
+# A login page answers every address with HTTP 200. That run fails. The next one, on a healthy
+# network with the saved pages kept, asks those pages again and passes.
+run pull_request "http wrong-words"; exits 1; has "quote not in canadas-history" "is not on $PAGE"
+KEEP=1 run pull_request; exits 0; lacks "NOT CHECKED" "is not on"; has "$ALL of $ALL questions"
+[ -z "$(grep "^ASKED" <<<"$OUT" | sort | uniq -d)" ] || fail "a page was asked twice"
+# Words that a site really removed still fail, and a saved copy that lacks them stays a failure
+# when the site is silent: never "not checked".
+run pull_request "$SITE wrong-words"; exits 1
+KEEP=1 run pull_request "$SITE wrong-words"; exits 1; has "is not on $PAGE"
+[ "$(asked "$PAGE")" -eq 1 ] || fail "asked $(asked "$PAGE") times, not 1"
+KEEP=1 run pull_request "$SITE silent"; exits 1; has "is not on $PAGE"; lacks "NOT CHECKED"
+
 # A dead page, a wrong quote, an empty or unreadable page: always a problem.
 for event in pull_request schedule; do
   for status in 404 410; do

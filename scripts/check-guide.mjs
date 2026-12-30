@@ -118,11 +118,20 @@ async function download(url, headers) {
   return { down: why };
 }
 
-/** The saved copy, else a new one. `null` when the page was not read: `lost` then says why. */
-async function page(url, file, again, headers, lost) {
-  if (again) {
+const saved = (file) => norm(fs.readFileSync(file, "utf8"));
+
+/**
+ * The saved copy, else a new one. A saved copy that lacks some of the `words` is asked again: a
+ * login page saved on a bad network must not fail later runs. When that site refuses or is silent,
+ * the saved copy stays, and so does its problem.
+ * `null` when the page was not read: `lost` then says why.
+ */
+async function page(url, file, again, headers, lost, words) {
+  const stale = !again && words.some((w) => !saved(file).includes(norm(w)));
+  if (again || stale) {
     const got = await download(url, headers);
     if (got.text === undefined) {
+      if (stale && got.down) return saved(file);
       lost.push({ url, ...got });
       // Printed at once: a run that is cut off still shows why.
       if (got.down) {
@@ -134,16 +143,18 @@ async function page(url, file, again, headers, lost) {
     }
     fs.writeFileSync(file, got.text);
   }
-  return norm(fs.readFileSync(file, "utf8"));
+  return saved(file);
 }
 
+const strings = (words) => words.flat().filter((w) => typeof w === "string");
 const chapterUrl = (c) => `${BASE}/${c}.html`;
-async function guide(refresh, lost) {
+async function guide(lists, refresh, lost) {
   fs.mkdirSync(CACHE, { recursive: true });
   const out = {};
   for (const c of CHAPTERS) {
     const f = path.join(CACHE, `${c}.txt`);
-    out[c] = await page(chapterUrl(c), f, refresh || !fs.existsSync(f), {}, lost);
+    const words = strings(lists.flat().filter((q) => q.chapter === c).map((q) => q.quote));
+    out[c] = await page(chapterUrl(c), f, refresh || !fs.existsSync(f), {}, lost, words);
   }
   return out;
 }
@@ -164,7 +175,8 @@ async function officialPages(lists, refresh, lost) {
   for (const url of new Set(lists.flat().flatMap((q) => [q.source, q.now?.source]).filter(official))) {
     const f = path.join(OFFICIAL, `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.txt`);
     const fresh = fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < PAGE_DAYS * DAY_MS;
-    out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost);
+    const words = strings(lists.flat().flatMap((q) => [q, q.now].filter((x) => x?.source === url).map((x) => x.proof ?? [])));
+    out[url] = await page(url, f, refresh || !fresh, { "user-agent": "paperbeaver" }, lost, words);
   }
   return out;
 }
@@ -265,7 +277,7 @@ async function main() {
   const files = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
   const lists = files.map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")));
   const lost = [];
-  const text = await guide(args.includes("--refresh"), lost);
+  const text = await guide(lists, args.includes("--refresh"), lost);
   const pages = await officialPages(lists, args.includes("--refresh"), lost);
   const down = new Set(lost.filter((x) => x.down).map((x) => x.url));
   const dead = new Set(lost.filter((x) => x.dead).map((x) => x.url));
