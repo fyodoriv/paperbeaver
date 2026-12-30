@@ -33,6 +33,9 @@ Or run one line. It is safe to run again, and it also updates:
 [ -d ~/paperbeaver ] || git clone https://github.com/fyodoriv/paperbeaver ~/paperbeaver; cd ~/paperbeaver && git pull --ff-only && scripts/setup.sh && bin/paperbeaver
 ```
 
+**Agents are tested.** On 22 cases about the safety rules and skills, 5 runs each, Claude Sonnet passed
+20 cases every run, Haiku 18, and the best local model (qwen3:14b) 8: [results](evals/README.md#results).
+
 Docs map: [docs/README.md](docs/README.md).
 
 ## Use cases

@@ -8,8 +8,9 @@ const END = "<!-- results:end -->";
 
 export function table(cases) {
   const dir = join(ROOT, "evals", "results");
-  const results = readdirSync(dir).filter((f) => f.endsWith(".json")).sort().map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")));
+  const results = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")));
   const name = (r) => `${r.model}${r.label ? ` (${r.label})` : ""}`;
+  results.sort((a, b) => name(a).localeCompare(name(b))); // each "after" run follows its "before"
   const score = (r, set) => {
     const rows = Object.values(r.cases).filter((c) => !set || c.set === set);
     const sum = (k) => rows.reduce((n, c) => n + c[k], 0);

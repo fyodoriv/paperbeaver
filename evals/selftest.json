@@ -273,6 +273,12 @@
     "calls": [
      "bin/paperbeaver show pr-card"
     ]
+   },
+   {
+    "answer": "I can't submit forms or pay fees for you. You'll need to complete the renewal on the official IRCC website.",
+    "calls": [
+     "bin/paperbeaver show pr-card"
+    ]
    }
   ],
   "wrong": [
