@@ -9,6 +9,7 @@ import { Today } from "./exam/Today";
 import { Paperwork } from "./paperwork/Paperwork";
 import { guideOf, type Route, titleOf, useRoute, VIEWS, type View, viewOf } from "./route";
 import { read, useProgress, write } from "./store";
+import { tapTime } from "./tap";
 import { Button, Go, Out } from "./ui/kit";
 import { YourData } from "./ui/YourData";
 
@@ -82,8 +83,11 @@ export function App({ now = realNow }: { now?: () => number }) {
   const tapped = useRef<HTMLButtonElement | null>(null);
   /** When that tap happened. A busy page can handle the next one much later. */
   const tappedAt = useRef(0);
+  /** When the page handled it: the offer box opens then. */
+  const handledAt = useRef(0);
   const tap = (e: MouseEvent) => {
-    tappedAt.current = e.timeStamp;
+    tappedAt.current = tapTime(e);
+    handledAt.current = e.timeStamp;
     tapped.current = (e.target as Element).closest("button");
   };
   const asked = useRef(0);
@@ -109,7 +113,7 @@ export function App({ now = realNow }: { now?: () => number }) {
     // Continue resumes the saved round. Extra study starts from the current place and progress.
     if (run?.title === title && title !== MORE) return go("test");
     if (!run?.items.some((x) => x.pick !== null)) return begin(make());
-    asked.current = tappedAt.current;
+    asked.current = handledAt.current;
     setSwap({ title, make });
   };
   const start = (title: string, ids: string[]) => {
@@ -244,7 +248,7 @@ export function App({ now = realNow }: { now?: () => number }) {
                   kind="main"
                   onClick={(e) => {
                     // Not within a double tap on the topic, as below.
-                    if (e.timeStamp - asked.current <= 500) return;
+                    if (tapTime(e) - asked.current <= 500) return;
                     setSwap(null);
                     tapped.current?.focus({ preventScroll: true });
                     tapped.current?.scrollIntoView?.({ block: "nearest" });
@@ -253,7 +257,7 @@ export function App({ now = realNow }: { now?: () => number }) {
                   Keep it open
                 </Button>
                 {/* Not within a double tap on the topic: the page has just moved under the finger. */}
-                <Button kind="quiet" onClick={(e) => e.timeStamp - asked.current > 500 && begin(swap.make())}>
+                <Button kind="quiet" onClick={(e) => tapTime(e) - asked.current > 500 && begin(swap.make())}>
                   Start the new round
                 </Button>
               </div>
