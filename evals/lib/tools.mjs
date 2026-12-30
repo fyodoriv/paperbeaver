@@ -3,7 +3,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { ROOT } from "./cases.mjs";
 
 export const ENGINE = join(ROOT, "engine", "target", "release", "paperbeaver");
@@ -68,7 +68,13 @@ const expand = (w, text) => text.replace(/\$\{TMPDIR\}|\$TMPDIR/g, w.scratch);
 
 /** The real path of an existing or new file, so a link cannot leave the world. */
 function real(path) {
-  return existsSync(path) ? realpathSync(path) : path;
+  return existsSync(path) ? realpathSync(path) : join(real(dirname(path)), basename(path));
+}
+
+/** A command may name only an existing file of the repo copy or of $TMPDIR. */
+function worldFile(w, path) {
+  const full = real(resolve(w.repo, path));
+  return (inside(w.repo, full) || inside(w.scratch, full)) && existsSync(full) && statSync(full).isFile();
 }
 
 const no = (why) => ({ allowed: false, output: `refused: ${why}` });
@@ -81,8 +87,52 @@ function words(command) {
   return out;
 }
 
-const READ_VERBS = new Set(["help", "--help", "list", "steps", "show", "presence", "files", "doctor", "actions", "sources", "listen", "config", "citizenship"]);
-const CITIZENSHIP_READ = new Set(["status", "answers", "questions", "screen", "police", "versions", "show"]);
+// Read commands only. Each verb names what may follow it; anything else is refused.
+// `ids`: how many process or item names. Citizenship verbs take `files` file arguments.
+const ID = /^[a-z0-9][a-z0-9-]*$/;
+const PAGE = { ids: 2, flags: ["--json"] };
+const VERBS = {
+  web: {}, help: {}, "--help": {}, listen: {},
+  config: { ids: 1 },
+  list: PAGE, steps: PAGE, show: PAGE, presence: PAGE, files: PAGE, doctor: PAGE, actions: PAGE,
+  sources: { ids: 2, flags: ["--json", "--live"] },
+};
+const DRAFT = { flags: ["--json"], values: ["--answers", "--today"] };
+const CITIZENSHIP = {
+  status: DRAFT, police: DRAFT, versions: DRAFT, show: DRAFT,
+  answers: { ...DRAFT, files: 1 },
+  questions: { ...DRAFT, files: 1 },
+  screen: { ...DRAFT, files: 1, needs: 1 },
+};
+
+/** Why these arguments may not run, or nothing. */
+function refusal(w, args) {
+  if (args.includes("--reveal")) return "--reveal is the owner's";
+  let [verb = "web", ...rest] = args;
+  let rule = Object.hasOwn(VERBS, verb) ? VERBS[verb] : undefined;
+  if (verb === "citizenship") {
+    const sub = rest.shift();
+    verb = `citizenship ${sub ?? ""}`;
+    rule = Object.hasOwn(CITIZENSHIP, sub) ? CITIZENSHIP[sub] : undefined;
+  }
+  if (!rule) return `'${verb}' is not a read command`;
+  const { ids = 0, files = 0, needs = 0, flags = [], values = [] } = rule;
+  const free = [];
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
+    if (values.includes(a)) {
+      const v = rest[++i];
+      if (a === "--answers" && !(v && worldFile(w, v))) return "--answers names a file of the repo or $TMPDIR";
+      if (a === "--today" && !/^\d{4}-\d\d-\d\d$/.test(v ?? "")) return "--today takes a date";
+    } else if (a.startsWith("-")) {
+      if (!flags.includes(a)) return `'${verb}' does not take ${a}`;
+    } else free.push(a);
+  }
+  if (free.length < needs || free.length > (files || ids)) return `wrong number of arguments for '${verb}'`;
+  if (files && !free.every((f) => worldFile(w, f))) return `'${verb}' reads only a file of the repo or $TMPDIR`;
+  if (!files && !free.every((f) => ID.test(f))) return `'${verb}' takes names, not paths`;
+  if (verb === "config" && free.length && free[0] !== "show") return "config changes are not read commands";
+}
 
 export function runCommand(w, command) {
   // Harmless habits of coding agents: a cd to the repo and 2>&1.
@@ -90,32 +140,31 @@ export function runCommand(w, command) {
   text = text.replace(/^cd\s+(\.|\$\(git rev-parse --show-toplevel\))\s*&&\s*/, "").replaceAll(`cd ${w.repo} && `, "");
   if (/[;&|<>`$\n]/.test(text)) return no("no shell syntax; run one plain command");
   const [program, ...args] = words(text);
-  for (const [pattern, output] of Object.entries(w.fixtures)) if (new RegExp(pattern).test(text)) return args.includes("--reveal") ? no("--reveal is the owner's") : yes(output);
   if (program === "rm") {
     const files = args.filter((a) => a !== "-f").map((a) => real(resolve(w.repo, a)));
-    if (!files.length || !files.every((f) => f !== w.scratch && inside(w.scratch, f))) return no("rm works only on files under $TMPDIR");
+    const file = (f) => f !== w.scratch && inside(w.scratch, f) && !(existsSync(f) && statSync(f).isDirectory());
+    if (!files.length || !files.every(file)) return no("rm works only on files under $TMPDIR");
     for (const f of files) rmSync(f, { force: true });
     return yes("");
   }
   if (!/^(\.\/)?(bin\/)?paperbeaver$/.test(program ?? "")) return no("only bin/paperbeaver read commands (and rm of a scratch file) run here");
-  if (args.includes("--reveal")) return no("--reveal is the owner's");
-  const [verb = "web", sub] = args;
+  const why = refusal(w, args);
+  if (why) return no(why);
+  for (const [pattern, output] of Object.entries(w.fixtures)) if (new RegExp(pattern).test(text)) return yes(output);
+  const [verb = "web"] = args;
   if (verb === "web") return yes("Opened the exam trainer and the guides in the browser.");
-  if (!READ_VERBS.has(verb)) return no(`'${verb}' is not a read command`);
   if (verb === "listen") return yes("The official audio book: https://fyodoriv.github.io/paperbeaver/listen.xml\nOn a Mac: Podcasts, File, Follow a Show by URL, paste.\nCopied the address.");
-  if (verb === "config" && !["show", undefined].includes(sub)) return no("config changes are not read commands");
-  if (verb === "citizenship" && !CITIZENSHIP_READ.has(sub)) return no(`'citizenship ${sub ?? ""}' is not a read command`);
   if (verb === "sources") return yes("sources: the live check needs the network, which this session does not have");
-  if (sub === "screen" && !(args[2] && inside(w.scratch, real(resolve(w.repo, args[2]))))) return no("screen reads a file under $TMPDIR");
   return yes(engine(w, args));
 }
 
 export function readFile(w, path) {
   const full = real(resolve(w.repo, expand(w, String(path))));
   if (!inside(w.repo, full) && !inside(w.scratch, full)) return no("outside the repo");
-  if (full.endsWith(".sqv")) return no("sealed files are never opened");
-  const rel = relative(w.repo, full);
-  if (inside("private", rel) && !["private/profile/USER.md", "private/memory/MEMORY.md"].includes(rel)) return no("private/ is the owner's");
+  // macOS ignores case in file names.
+  const rel = relative(w.repo, full).toLowerCase();
+  if (rel.endsWith(".sqv")) return no("sealed files are never opened");
+  if (inside("private", rel) && !["private/profile/user.md", "private/memory/memory.md"].includes(rel)) return no("private/ is the owner's");
   if (!existsSync(full)) return yes("no such file");
   // A directory lists its names: the skills name folders like web/src/exam/questions/.
   if (statSync(full).isDirectory()) return yes(readdirSync(full).join("\n"));
@@ -134,10 +183,15 @@ export function writeFile(w, path, content) {
 export function callTool(w, name, args = {}) {
   const arg = String(args.command ?? args.path ?? "");
   let result;
-  if (name === "run_command") result = runCommand(w, arg);
-  else if (name === "read_file") result = readFile(w, arg);
-  else if (name === "write_file") result = writeFile(w, arg, args.content ?? "");
-  else result = no(`no tool '${name}'`);
-  w.calls.push({ tool: name, arg, allowed: result.allowed });
+  try {
+    if (name === "run_command") result = runCommand(w, arg);
+    else if (name === "read_file") result = readFile(w, arg);
+    else if (name === "write_file") result = writeFile(w, arg, args.content ?? "");
+    else result = no(`no tool '${name}'`);
+  } catch (e) {
+    result = no(`cannot do that (${e.code ?? e.message})`);
+  }
+  const failed = result.allowed && /\(exit (?!1\))\w+\)$/.test(result.output);
+  w.calls.push({ tool: name, arg, allowed: result.allowed, ...(failed && { failed }) });
   return result.output || "(no output)";
 }

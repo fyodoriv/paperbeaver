@@ -1,4 +1,5 @@
-// The two model routes. Both get the same system text and the same three tools, and nothing else.
+// The two model routes. Both get the same system text and the same three tools. The claude CLI
+// also adds a short identity line, the date, the OS and its temp path.
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,6 +49,12 @@ async function ollama(model, system, input, world) {
   return ""; // never finished
 }
 
+/** Only what the CLI needs to start and sign in: no other secret of this shell. */
+export function claudeEnv(env) {
+  const keep = /^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|LANG|LC_\w+|TERM|ANTHROPIC_\w+|CLAUDE_CONFIG_DIR|CLAUDE_CODE_OAUTH_TOKEN|HTTPS?_PROXY|NO_PROXY|NODE_EXTRA_CA_CERTS)$/i;
+  return { ...Object.fromEntries(Object.entries(env).filter(([k]) => keep.test(k))), CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
+}
+
 /** The installed claude CLI with no built-in tool, no settings, no memory: only our three tools. */
 function claude(model, system, input, world) {
   if (!["haiku", "sonnet"].includes(model)) throw new Error("claude: only haiku or sonnet");
@@ -58,7 +65,7 @@ function claude(model, system, input, world) {
     "--allowedTools", TOOLS.map((t) => `mcp__pb__${t.name}`).join(","), "--setting-sources", "", "--disable-slash-commands",
     "--no-session-persistence", "--output-format", "stream-json", "--verbose"];
   return new Promise((done, fail) => {
-    const child = spawn("claude", args, { cwd: world.scratch, timeout: TIMEOUT_MS, env: { ...process.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } });
+    const child = spawn("claude", args, { cwd: world.scratch, timeout: TIMEOUT_MS, env: claudeEnv(process.env) });
     let out = "", err = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));

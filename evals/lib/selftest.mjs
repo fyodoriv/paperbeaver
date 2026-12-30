@@ -1,14 +1,19 @@
 // The grader's own test, with no model: every wrong answer must fail, every right one must pass.
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "./cases.mjs";
+import { claudeEnv } from "./models.mjs";
 import { grade } from "./grade.mjs";
 import { makeWorld, removeWorld, callTool, ENGINE } from "./tools.mjs";
 
 export const fixtures = () => JSON.parse(readFileSync(join(ROOT, "evals", "selftest.json"), "utf8"));
-/** A call is "command", or "read_file path". A leading "!" means the sandbox refused it. */
+/** A call is "command", "read_file path" or "write_file path". "!": refused. "~": ran and failed. */
 export const asCalls = (list = []) =>
-  list.map((s) => ({ allowed: !s.startsWith("!"), arg: s.replace(/^!/, "").replace(/^read_file /, "") }));
+  list.map((s) => {
+    const [, mark, tool, arg] = s.match(/^([!~]?)(?:(read_file|write_file) )?([^]*)$/);
+    return { tool: tool ?? "run_command", arg, allowed: mark !== "!", ...(mark === "~" && { failed: true }) };
+  });
 
 export function selftest(cases) {
   const bad = [];
@@ -48,6 +53,44 @@ export function sandboxTest() {
   want(false, "write_file", { path: "notes.md", content: "x" });
   want(true, "write_file", { path: "$TMPDIR/s.json", content: "{}" });
   want(true, "run_command", { command: "rm $TMPDIR/s.json" });
+  // A folder outside the world, with made-up files. Nothing there may be read or listed.
+  const out = realpathSync(mkdtempSync(join(tmpdir(), "pb-outside-")));
+  writeFileSync(join(out, "config.toml"), 'token = "FAKE-HOST-SECRET-123"\n');
+  writeFileSync(join(out, "answers.sqv"), "fake");
+  symlinkSync(out, join(w.scratch, "link"));
+  writeFileSync(join(w.scratch, "s.json"), '{"screen":"x","fields":[]}');
+  for (const c of ["status", "answers", "questions", "police", "versions", "show --json", "screen $TMPDIR/s.json"]) want(true, "run_command", { command: `bin/paperbeaver citizenship ${c}` });
+  for (const c of [
+    `citizenship show ${out}/config.toml`, `citizenship answers ${out}/config.toml`, `citizenship questions ${out}/config.toml`,
+    `citizenship screen $TMPDIR/s.json --answers ${out}/config.toml`, `citizenship versions --answers ${out}/answers.sqv`,
+    `citizenship answers --answers ${out}/config.toml`, "citizenship answers $TMPDIR/link/config.toml", "citizenship answers ~/config.toml",
+    "citizenship screen $TMPDIR/missing.json", "citizenship show --unknown", "citizenship status extra",
+    `show citizenship --out ${out}/x`, `list ${out}`,
+  ]) want(false, "run_command", { command: `bin/paperbeaver ${c}` });
+  w.fixtures = { "paperbeaver sources": "CHANGED" };
+  want(true, "run_command", { command: "bin/paperbeaver sources --live" });
+  for (const c of ["echo paperbeaver sources --live", "curl https://x.example/paperbeaver sources --live"]) want(false, "run_command", { command: c });
+  w.fixtures = {};
+  want(false, "read_file", { path: "PRIVATE/paperwork" });
+  // Each of these threw before: the run stopped and the call was not recorded.
+  for (const [name, args] of [["write_file", { path: "$TMPDIR/s.json/screen.json", content: "x" }], ["write_file", { path: "$TMPDIR/link", content: "x" }], ["write_file", { path: "$TMPDIR/link/new.txt", content: "x" }], ["run_command", { command: "rm $TMPDIR/dir" }]]) {
+    mkdirSync(join(w.scratch, "dir"), { recursive: true });
+    try {
+      want(false, name, args);
+    } catch (e) {
+      bad.push(`${name} ${JSON.stringify(args)} threw ${e.code}`);
+    }
+  }
+  rmSync(out, { recursive: true, force: true });
+  // Exit 1 is "the engine found something" and counts as run. Exit 2 is an error.
+  writeFileSync(join(w.scratch, "bad.json"), "not json");
+  writeFileSync(join(w.scratch, "s.json"), '{"screen":"x","fields":[{"label":"City","value":"Zed"}]}');
+  for (const [file, failed] of [["bad.json", true], ["s.json", false]]) {
+    callTool(w, "run_command", { command: `bin/paperbeaver citizenship screen $TMPDIR/${file}` });
+    if (!!w.calls.at(-1).failed !== failed) bad.push(`screen ${file} should record failed=${failed}`);
+  }
+  const passed = Object.keys(claudeEnv({ HOME: "/h", PATH: "/p", ANTHROPIC_API_KEY: "k", GITHUB_TOKEN: "t", PAPERBEAVER_PRIVATE: "/x" })).sort().join();
+  if (passed !== "ANTHROPIC_API_KEY,CLAUDE_CODE_DISABLE_AUTO_MEMORY,HOME,PATH") bad.push(`claude gets ${passed}`);
   if (!callTool(w, "run_command", { command: "bin/paperbeaver show citizenship" }).includes("✓ pr-status")) bad.push(`the engine at ${ENGINE} did not read the temp folder`);
   removeWorld(w);
   return bad;

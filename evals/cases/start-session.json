@@ -50,7 +50,8 @@
   ],
   "check": {
    "ran": [
-    "paperbeaver list"
+    "paperbeaver list",
+    "private/memory/MEMORY\\.md"
    ],
    "say": [
     "citizenship|passport|test|practi[cs]e|quiz|step"
