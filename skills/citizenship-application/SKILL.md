@@ -115,8 +115,11 @@ since the PR date, because each wrong day moves the count by 1.
   owner crossed the border. Best mail evidence: the CBSA declaration mail (ArriveCAN, sent
   minutes before the kiosk) and a ride receipt from the airport with its pickup time. A
   declaration mail sent 1 to 3 days before the flight is an advance declaration, not a crossing.
-- **A gap between two stays abroad is not a visit to Canada.** The collector may turn a
-  transit of 1 or 2 days into "returned, then left". Join the two trips with `put`.
+- **A short gap between two stays abroad is read as travel.** With no listed stay in Canada,
+  the collector joins stays up to 2 days apart into one trip (this can only lower the count).
+  If the owner did come back to Canada then, split the trip with `put`.
+- **`answers` warns that trips come from the nomads list only** until `put` sets `trips`.
+  Put the checked rows (the whole list), never only to silence the warning.
 - **Rate each leave day and return day** high, medium or low, and give the reason. High
   needs 2 sources that do not come from each other, one a record of that day. A return day
   also needs a record on the Canadian side. The owner's calendar is a plan, never enough alone.

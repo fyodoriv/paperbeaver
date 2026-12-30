@@ -214,12 +214,18 @@ pub fn trips_from_stays(stays: &[Stay]) -> Vec<Value> {
     for s in stays.iter().filter(|s| !canada(Some(&s.country))) {
         if let Some(last) = trips.last_mut() {
             let gap = ndays(&last.returned, &s.from);
-            // A stay in Canada between splits them; with no record between, a gap of a day
-            // or less is travel between countries.
-            let in_canada = stays
-                .iter()
-                .any(|c| canada(Some(&c.country)) && c.from >= last.returned && c.to <= s.from);
-            if gap <= 1 && !in_canada {
+            // A stay in Canada between splits them; with no record between, a gap of up to
+            // 2 days is travel between countries (`answers` warns until the owner checks).
+            // A 2-day gap has a whole day in it: any Canada stay touching it splits.
+            let in_canada = stays.iter().any(|c| {
+                canada(Some(&c.country))
+                    && if gap > 1 {
+                        c.from < s.from && c.to > last.returned
+                    } else {
+                        c.from >= last.returned && c.to <= s.from
+                    }
+            });
+            if gap <= 2 && !in_canada {
                 if s.to > last.returned {
                     last.returned = s.to.clone();
                 }

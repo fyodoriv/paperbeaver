@@ -608,6 +608,44 @@ fn spans_of(v: &[Value], from: &str, to: &str) -> Vec<(String, String)> {
     v.iter().map(|x| (js(x.get(from)), js(x.get(to)))).collect()
 }
 
+/// nomads.com lists arrival days, so a leave or return day it gives can be 1 day off.
+/// Warns until the owner `put`s the trips.
+fn unchecked_border_days(a: &Answers, f: &mut F) {
+    let from_nomads = a.get("_sources").and_then(|s| sfield(s, "trips")) == Some("nomads");
+    let trips = list(a, "trips");
+    if !from_nomads || trips.is_empty() {
+        return;
+    }
+    // Trips whose stays abroad are 2 days apart: the collector read the gap as travel.
+    let joined = trips
+        .iter()
+        .filter(|t| {
+            let stays = t.get("stays").and_then(Value::as_array);
+            let stays = stays.map_or(&[][..], |v| v);
+            stays.windows(2).any(|w| {
+                matches!(
+                    (vday(w[0].get("to")), vday(w[1].get("from"))),
+                    (Some(to), Some(from)) if (d(from) - d(to)).num_days() == 2
+                )
+            })
+        })
+        .count();
+    let gap = match joined {
+        0 => String::new(),
+        n => format!(
+            "; {n} of them joins stays abroad across a 2-day gap (if you came back to Canada then, split it)"
+        ),
+    };
+    let n = trips.len();
+    let noun = if n == 1 { "trip has" } else { "trips have" };
+    f.warn(
+        "trips",
+        format!(
+            "{n} {noun} border days from the nomads list only, which holds arrival days{gap}: check each leave and return day against your tickets and CBSA travel history, then `put` the trips"
+        ),
+    );
+}
+
 pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
     let a = normalize(raw);
     let mut f = F(vec![]);
@@ -752,6 +790,8 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
             "pick the accommodation in the form; IRCC may contact you about it",
         );
     }
+
+    unchecked_border_days(&a, &mut f);
 
     let Some(sign) = vday(get(&a, "sign_date")).map(str::to_string) else {
         return f.0;

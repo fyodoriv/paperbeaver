@@ -739,3 +739,56 @@ fn nomads_reads_the_site_export_headers_and_refuses_an_empty_result() {
         trips
     );
 }
+
+// ---- border days from nomads.com ----
+
+#[test]
+fn nomads_joins_a_short_gap_between_stays_abroad() {
+    let trips = |csv: &str| C::trips_from_stays(&C::parse_nomads(csv).unwrap());
+    let head = "start,end,city,country\n";
+    // A long flight with a stop: no stay in Canada in the 2-day gap.
+    let flight =
+        format!("{head}2025-02-01,2025-02-10,Cancun,Mexico\n2025-02-12,2025-02-20,Tokyo,Japan\n");
+    let t = trips(&flight);
+    assert_eq!(t.len(), 1, "{t:?}");
+    assert_eq!(
+        (t[0]["left"].clone(), t[0]["returned"].clone()),
+        (json!("2025-02-01"), json!("2025-02-20"))
+    );
+    // A 3-day gap stays two trips, and so does a listed stay in Canada.
+    let long = flight.replace("2025-02-12", "2025-02-13");
+    assert_eq!(trips(&long).len(), 2);
+    let home = format!("{flight}2025-02-11,2025-02-11,Toronto,Canada\n");
+    assert_eq!(trips(&home).len(), 2);
+}
+
+#[test]
+fn unchecked_nomads_border_days_are_warned_until_put() {
+    let u = user("border");
+    let f = env().join("border-nomads.csv");
+    std::fs::write(
+        &f,
+        "start,end,city,country\n2025-02-01,2025-02-10,Cancun,Mexico\n2025-02-12,2025-02-20,Tokyo,Japan\n2025-06-01,2025-06-09,Austin,United States\n",
+    )
+    .unwrap();
+    run(&u, &["collect", "nomads", f.to_str().unwrap()]).unwrap();
+    let warns = || {
+        let a = D::read_answers(&D::answers_file(&u)).unwrap();
+        bad(&a)
+            .into_iter()
+            .filter(|m| m.starts_with("WARN trips"))
+            .collect::<Vec<_>>()
+    };
+    let w = warns();
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert!(w[0].contains("2 trips"), "{w:?}");
+    assert!(w[0].contains("1 of them joins"), "{w:?}");
+    let scratch = env().join("border-put.toml");
+    std::fs::write(
+        &scratch,
+        "[[trips]]\nleft = 2025-01-31\nreturned = 2025-02-20\ncountry = \"Mexico, Japan\"\n",
+    )
+    .unwrap();
+    run(&u, &["put", scratch.to_str().unwrap()]).unwrap();
+    assert_eq!(warns(), Vec::<String>::new());
+}
