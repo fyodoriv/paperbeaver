@@ -32,6 +32,9 @@ it names no current office holder.
   base, when more than 20 questions were not checked, when no site answered (up to 3 other
   sites are asked before it says so), and in the weekly run.
   A newer `checked` date is a change too: it says that someone looked at the page.
+- The audio check (`scripts/make-feed.mjs --live`) follows the same rule for its chapters, with no
+  limit of 20. Both checks share `scripts/download.mjs`. The weekly run runs every step of the gate
+  and then fails; a pull request gate stops at the first failed step.
 
 ## Consequences
 
