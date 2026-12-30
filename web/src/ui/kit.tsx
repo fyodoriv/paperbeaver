@@ -1,12 +1,12 @@
 /** The one place that draws a tappable control: 44 px or more, with hover, press and focus motion. */
-import { type HTMLMotionProps, motion } from "motion/react";
+import { type HTMLMotionProps, m } from "motion/react";
 import { forwardRef, type ReactNode, useState } from "react";
 
 type ButtonProps = HTMLMotionProps<"button"> & { kind?: "main" | "plain" | "quiet" | "option" };
 const press = { whileHover: { y: -1 }, whileTap: { scale: 0.98 }, transition: { duration: 0.15 } };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({ kind = "plain", className = "", ...rest }, ref) => (
-  <motion.button
+  <m.button
     ref={ref}
     type="button"
     className={`btn ${kind} ${className}`}
@@ -23,7 +23,7 @@ export function Go<T extends string>({
   ...rest
 }: Omit<HTMLMotionProps<"a">, "href" | "onClick"> & { to: T; go: (to: T) => void; kind?: "quiet" | "option" }) {
   return (
-    <motion.a
+    <m.a
       className={`btn ${kind}`}
       href={`#${to}`}
       onClick={(e) => {
