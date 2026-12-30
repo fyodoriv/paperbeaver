@@ -40,6 +40,8 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
 - **Extensions**: a browser extension that you
   installed can read any page, this one too.
 - **Another device**: you save a file and add it there. The page never sends your progress by itself.
+- **Guesses** stay with your answers. The app creates a random number for each attempt so an older
+  result cannot change a later guess. The number stays in browser storage and saved progress files.
 - **The website** is hosted by GitHub Pages. GitHub sees your IP address when you open it, as any host
   does ([its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
   GitHub gives us no list of visitors.

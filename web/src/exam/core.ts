@@ -160,6 +160,8 @@ export interface Card {
   right: number;
   wrong: number;
   last: boolean;
+  /** One random value per answer, so equal clocks on two devices cannot link unrelated attempts. */
+  attempt?: number;
   /** Only for this answer. Undo has its own timestamp so it also travels between devices. */
   guess?: { on: boolean; t: number };
   /** The day the question was first answered. */
@@ -222,8 +224,13 @@ export const GAPS = [1, 1, 3, 7, 14];
  */
 export const stamp = (now: number, before?: { t: number } | null) => Math.max(now, (before?.t ?? 0) + 1);
 
+export interface Choice {
+  attempt?: number;
+  guessed?: boolean;
+}
+
 /** The card after an answer. A miss goes back to the first box and returns tomorrow. */
-export function grade(card: Card | undefined, right: boolean, now: number, guessed = false): Card {
+export function grade(card: Card | undefined, right: boolean, now: number, choice: Choice = {}): Card {
   const today = localDay(now);
   // A second right answer on the same day proves short memory only: the box stays.
   const early = card !== undefined && localDay(card.t) === today;
@@ -236,14 +243,15 @@ export function grade(card: Card | undefined, right: boolean, now: number, guess
     right: (card?.right ?? 0) + (right ? 1 : 0),
     wrong: (card?.wrong ?? 0) + (right ? 0 : 1),
     last: right,
-    ...(right && guessed && { guess: { on: true, t: now } }),
+    ...(right && typeof choice.attempt === "number" && { attempt: choice.attempt }),
+    ...(right && choice.guessed === true && { guess: { on: true, t: now } }),
     first: card?.first ?? today,
     t: stamp(now, card),
   };
 }
-export const answer = (p: Progress, id: string, right: boolean, now: number, guessed = false): Progress => ({
+export const answer = (p: Progress, id: string, right: boolean, now: number, choice: Choice = {}): Progress => ({
   ...p,
-  cards: { ...p.cards, [id]: grade(p.cards[id], right, now, guessed) },
+  cards: { ...p.cards, [id]: grade(p.cards[id], right, now, choice) },
 });
 
 /** Flag a correct answer without grading it again or changing its original schedule. */
@@ -428,6 +436,7 @@ export function clean(raw: unknown): Progress {
         right: c.right,
         wrong: c.wrong,
         last: c.last === true,
+        ...(typeof c.attempt === "number" && { attempt: c.attempt }),
         ...(c.last === true &&
           typeof c.guess?.on === "boolean" &&
           num(c.guess.t) && {

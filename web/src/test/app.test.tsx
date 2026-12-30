@@ -24,6 +24,8 @@ const click = (name: string | RegExp) => fireEvent.click(control(name));
 let clock = 0;
 /** How long the busy page is behind: an event's time is when the finger touched, not when the page got it. */
 let lag = 0;
+/** An iPhone's click time, while its click is handled. */
+let stamped: number | null = null;
 /** Longer than a double tap: a question's buttons answer again. */
 const beat = () => {
   clock += 600;
@@ -34,6 +36,18 @@ const lateTap = (name: string | RegExp) => {
   clock += 130;
   lag = 570;
   click(name);
+};
+/**
+ * A tap as an iPhone reports it (issue #57): the touch keeps the time the finger left, and the
+ * click is stamped when the page handles it.
+ */
+const phoneTap = (name: string | RegExp) => {
+  const el = control(name);
+  fireEvent.pointerDown(el);
+  fireEvent.touchEnd(el);
+  stamped = clock + lag;
+  fireEvent.click(el, { detail: 1 });
+  stamped = null;
 };
 const asked = () => {
   const q = QUESTIONS.find((x) => x.q === screen.getByRole("heading", { level: 2 }).textContent);
@@ -65,7 +79,9 @@ beforeEach(() => {
   clock = 1000;
   lag = 0;
   vi.spyOn(performance, "now").mockImplementation(() => clock + lag);
-  vi.spyOn(Event.prototype, "timeStamp", "get").mockImplementation(() => clock);
+  vi.spyOn(Event.prototype, "timeStamp", "get").mockImplementation(function (this: Event) {
+    return this.type === "click" ? (stamped ?? clock) : clock;
+  });
   localStorage.clear();
   history.replaceState(null, "", "#today");
   window.scrollTo = vi.fn(async () => {}) as never; // Chrome returns a promise
@@ -160,6 +176,46 @@ test("a busy page: the second tap on Finish or Stop the test still presses nothi
   expect(screen.getByRole("alertdialog")).toBeTruthy();
   // A slow, deliberate press works.
   clock += 700;
+  click("Finish and see the score");
+  expect(screen.getByText("0 of 20")).toBeTruthy();
+});
+
+test("a busy iPhone: the second tap presses nothing, and a press 0.65 s later works", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 1; i < EXAM.questions; i++) click("Skip");
+  const box = () => screen.queryByRole("alertdialog")?.textContent ?? "";
+  /** A tap on Finish, then one 130 ms later that the page handles 700 ms after the first. */
+  const doubleTap = (name: string) => {
+    beat();
+    phoneTap("Finish");
+    clock += 130;
+    lag = 570;
+    phoneTap(name);
+    expect(box()).toContain("A blank answer is a wrong answer");
+    // 0.65 s after the box appeared.
+    clock += 520;
+    lag = 0;
+    phoneTap(name);
+  };
+  doubleTap("Keep going");
+  expect(box()).toBe("");
+  doubleTap("Stop without a score");
+  expect(box()).toContain("Stop this test?");
+  beat();
+  phoneTap("Keep going");
+  doubleTap("Finish and see the score");
+  expect(screen.getByText("0 of 20")).toBeTruthy();
+});
+
+test("a key press after a finger's scroll keeps its own time", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 1; i < EXAM.questions; i++) click("Skip");
+  // A scroll ends with a touch and no click. The key press that follows has no touch.
+  fireEvent.touchEnd(document.body);
+  click("Finish");
+  beat();
   click("Finish and see the score");
   expect(screen.getByText("0 of 20")).toBeTruthy();
 });
@@ -657,12 +713,18 @@ test("a right retry stays a miss: only first tries are listed as right", () => {
   click("Next");
   expect(asked().id).toBe(first.id);
   choose(first.answers[0]);
+  click("I guessed");
   click("Finish");
   expect(screen.getByText(`${total - 1} of ${total}`)).toBeTruthy();
   expect(headings()).toEqual(["Review what you missed (1)", `Review what you got right (${later.length})`]);
   const [missed, ...got] = screen.getAllByRole("article");
   explains([missed], [first], false);
   explains(got, later);
+  const retry = control("I guessed on the retry");
+  expect(retry.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(retry);
+  expect(retry.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByText(`${total - 1} of ${total}`)).toBeTruthy();
 });
 
 /** Today's work is done: all but `left` questions were answered today, so none is due. */
@@ -698,6 +760,32 @@ test("a practice guess survives reload, can be undone on the result, and returns
   click("Finish");
   click("Back to today");
   expect(page()).toContain("Today’s questions are done");
+});
+
+test.each([
+  [0, true],
+  [1000, true],
+  [0, false],
+] as const)("a saved result cannot edit another tab’s answer (delay %i, notified %s)", (delay, notified) => {
+  studied(1);
+  render(<App now={now} />);
+  click("Keep studying");
+  const q = asked();
+  choose(q.answers[0]);
+  click("Finish");
+  expect(control("I guessed")).toBeTruthy();
+  const key = "paperbeaver-progress";
+  const other = answer(EMPTY, q.id, true, NOW + delay, { attempt: 0.25 });
+  other.cards[q.id].guess = { on: true, t: NOW + 2000 };
+  const newValue = pack(other);
+  localStorage.setItem(key, newValue);
+  if (notified) act(() => void window.dispatchEvent(new StorageEvent("storage", { key, newValue })));
+  else {
+    time += 3000;
+    click("I guessed");
+    expect(JSON.parse(localStorage.getItem(key) ?? "{}").cards[q.id]).toEqual(other.cards[q.id]);
+  }
+  expect(screen.queryByRole("button", { name: "I guessed" })).toBeNull();
 });
 
 test("changing a mock answer clears its guess and stopping discards it", () => {
@@ -791,4 +879,59 @@ test("a mock result counts its answers as seen and offers Keep studying", () => 
   expect(screen.getByRole("button", { name: "Back to today" })).toBeTruthy();
   click("Keep studying");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Keep studying");
+});
+
+test("a page frozen before the first finger lifts: the second tap presses nothing", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 1; i < EXAM.questions; i++) click("Skip");
+  const finish = control("Finish");
+  // The page gets both touches first, then both clicks.
+  for (let i = 0; i < 2; i++) {
+    clock += 80;
+    fireEvent.pointerDown(finish);
+    clock += 40;
+    fireEvent.touchEnd(finish);
+  }
+  stamped = clock + 700;
+  fireEvent.click(finish, { detail: 1 });
+  stamped += 15;
+  fireEvent.click(control("Finish and see the score"), { detail: 1 });
+  stamped = null;
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+test("a busy iPhone: the second tap on a topic does not answer the new round's question", () => {
+  const practice = () =>
+    act(() => {
+      history.replaceState(null, "", "#practice");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  render(<App now={now} />);
+  practice();
+  click(/Canada’s history/);
+  choose(right()[0]);
+  practice();
+  phoneTap(/Who holds office now/);
+  clock += 130;
+  lag = 570;
+  phoneTap("Keep it open");
+  phoneTap("Start the new round");
+  phoneTap(/Canada’s history/);
+  expect(screen.getByRole("alertdialog").textContent).toContain("start Who holds office now");
+  clock += 700;
+  lag = 0;
+  phoneTap("Start the new round");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Who holds office now");
+});
+
+test("a key press after a scroll in the open box keeps its own time", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  for (let i = 1; i < EXAM.questions; i++) click("Skip");
+  click("Finish");
+  fireEvent.touchEnd(document.body);
+  beat();
+  click("Finish and see the score");
+  expect(screen.getByText("0 of 20")).toBeTruthy();
 });

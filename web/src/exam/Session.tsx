@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { type Tap, tapTime } from "../tap";
 import { Bar, Button, Out } from "../ui/kit";
 import {
+  type Choice,
   CROWN,
   EXAM,
   friendly,
@@ -14,12 +16,10 @@ import {
   TOPICS,
 } from "./core";
 
-export interface Item {
+export interface Item extends Choice {
   id: string;
   options: string[];
   pick: string | null;
-  /** Kept in the open mock until the test is scored or discarded. */
-  guessed?: boolean;
 }
 /** Saved in this browser as it changes, so a refresh never loses a test. */
 export interface Run {
@@ -96,22 +96,33 @@ interface Guesses {
   mark: (id: string, on: boolean) => void;
 }
 
-function Guess({ on, toggle, mock = false }: { on: boolean; toggle: () => void; mock?: boolean }) {
+function Guess({
+  on,
+  toggle,
+  mock = false,
+  retry = false,
+}: {
+  on: boolean;
+  toggle: () => void;
+  mock?: boolean;
+  retry?: boolean;
+}) {
   return (
     <div className="row guess">
       <Button aria-pressed={on} onClick={toggle}>
-        {on && <span aria-hidden="true">✓ </span>}I guessed
+        {on && <span aria-hidden="true">✓ </span>}
+        {retry ? "I guessed on the retry" : "I guessed"}
       </Button>
       {!mock && <span className="small">{on ? "Added to Today" : "Review sooner"}</span>}
     </div>
   );
 }
 
-function CorrectGuess({ id, guesses }: { id: string; guesses: Guesses }) {
-  const card = guesses.cards[id];
-  if (!card?.last) return null;
+function CorrectGuess({ item, guesses, retry }: { item: Item; guesses: Guesses; retry?: boolean }) {
+  const card = guesses.cards[item.id];
+  if (!card?.last || item.attempt === undefined || card.attempt !== item.attempt) return null;
   const on = card.guess?.on === true;
-  return <Guess on={on} toggle={() => guesses.mark(id, !on)} />;
+  return <Guess on={on} retry={retry} toggle={() => guesses.mark(item.id, !on)} />;
 }
 
 export function Session({
@@ -128,7 +139,7 @@ export function Session({
   now: () => number;
   change: (r: Run) => void;
   /** Practice mode: called once for each answer. */
-  answered: (id: string, right: boolean) => void;
+  answered: (item: Item) => void;
   finish: (r: Run) => void;
   stop: () => void;
 }) {
@@ -146,10 +157,11 @@ export function Session({
   const next = useRef<HTMLButtonElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
   // A question moves the buttons: the rest of a double tap must not press one. Its buttons wait 0.5 s.
-  // The times are those of the taps themselves: a busy page can handle the second tap much later.
+  // A press is timed by its own tap: a busy page can handle it much later. The box's opening is timed
+  // by when the page handled that click, so a touch the page already had cannot count as a later one.
   const asked = useRef(Number.NEGATIVE_INFINITY);
-  const settled = (tap: { timeStamp: number }) => tap.timeStamp - asked.current > 500;
-  const ask = (question: "finish" | "stop", tap: { timeStamp: number }) => {
+  const settled = (tap: Tap) => tapTime(tap) - asked.current > 500;
+  const ask = (question: "finish" | "stop", tap: Tap) => {
     asked.current = tap.timeStamp;
     setAsking(question);
   };
@@ -181,18 +193,19 @@ export function Session({
   }, [asking]);
 
   const pick = (o: string) => {
-    if (shown) return;
-    const items = run.items.map((x, i) => (i === run.at && x.pick !== o ? { ...x, pick: o, guessed: undefined } : x));
+    if (shown || it.pick === o) return;
+    // A different choice is a new attempt. Discard any pending guess on the previous choice.
+    const picked = { ...it, pick: o, attempt: Math.random(), guessed: undefined };
+    const items = run.items.map((x, i) => (i === run.at ? picked : x));
     if (!mock) {
-      const ok = o === q.answers[0];
-      answered(it.id, ok);
+      answered(picked);
       // A missed question comes back at the end of the round.
-      if (!ok) items.push(makeItem(it.id));
+      if (!isRight(picked)) items.push(makeItem(it.id));
     }
     change({ ...run, items });
   };
   const go = (at: number) => change({ ...run, at });
-  const forward = (tap: { timeStamp: number }) => {
+  const forward = (tap: Tap) => {
     if (!lastOne) go(run.at + 1);
     else if (mock) ask("finish", tap);
     else finish(run);
@@ -274,7 +287,7 @@ export function Session({
           <div className={`why ${right ? "good" : "bad"}`}>
             <b>{right ? "Right." : "Not right. This one comes back at the end of the round."}</b>
             <Why q={q} />
-            {right && <CorrectGuess id={it.id} guesses={guesses} />}
+            {right && <CorrectGuess item={it} guesses={guesses} />}
           </div>
         )}
       </div>
@@ -369,16 +382,18 @@ export function Result({
   );
   const right = score(firsts);
   const wrong = firsts.filter((x) => !isRight(x));
+  const last = new Map(run.items.map((x) => [x.id, x]));
   const ok = mock ? passed(right) : wrong.length === 0;
   const card = (x: Item) => {
     const q = question(x.id) as Question;
+    const attempt = last.get(x.id) ?? x;
     return (
       <article key={x.id} className="review">
         <h3>{q.q}</h3>
         {!isRight(x) && <p className="bad">Your answer: {x.pick ?? "none"}</p>}
         <p className="good">Right answer: {q.answers[0]}</p>
         <Why q={q} />
-        {isRight(x) && <CorrectGuess id={x.id} guesses={guesses} />}
+        {isRight(attempt) && <CorrectGuess item={attempt} guesses={guesses} retry={attempt !== x} />}
       </article>
     );
   };
