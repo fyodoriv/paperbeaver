@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
-import { EMPTY, EXAM, QUESTIONS, answer, bank, pack } from "../exam/core";
+import { answer, bank, EMPTY, EXAM, pack, QUESTIONS } from "../exam/core";
 import { ACTIONS, GUIDES } from "../paperwork/Paperwork";
 
 const NOW = new Date(2028, 4, 2, 11).getTime();

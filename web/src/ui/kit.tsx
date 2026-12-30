@@ -1,6 +1,6 @@
 /** The one place that draws a tappable control: 44 px or more, with hover, press and focus motion. */
 import { type HTMLMotionProps, motion } from "motion/react";
-import { type ReactNode, forwardRef, useState } from "react";
+import { forwardRef, type ReactNode, useState } from "react";
 
 type ButtonProps = HTMLMotionProps<"button"> & { kind?: "main" | "plain" | "quiet" | "option" };
 const press = { whileHover: { y: -1 }, whileTap: { scale: 0.98 }, transition: { duration: 0.15 } };

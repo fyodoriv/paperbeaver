@@ -1,10 +1,13 @@
 import { Bar, Button } from "../ui/kit";
-import { type Progress, TOPICS, TOPIC_IDS, type Topic, bank, missed } from "./core";
+import { bank, missed, type Progress, TOPIC_IDS, TOPICS, type Topic } from "./core";
 
 export function Practice({
   progress: p,
   start,
-}: { progress: Progress; start: (title: string, ids: string[]) => void }) {
+}: {
+  progress: Progress;
+  start: (title: string, ids: string[]) => void;
+}) {
   const wrong = missed(p);
   const topic = (t: Topic) => {
     const all = bank(p)

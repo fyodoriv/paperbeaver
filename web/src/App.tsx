@@ -1,16 +1,16 @@
 import { MotionConfig } from "motion/react";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countRound, countVisit } from "./count";
+import { answer, EXAM, localDay, missed, mockTest, shuffle, stamp, today } from "./exam/core";
 import { Practice } from "./exam/Practice";
-import { Result, type Run, Session, cleanRun, isRight, makeItem, score } from "./exam/Session";
+import { cleanRun, isRight, makeItem, Result, type Run, Session, score } from "./exam/Session";
 import { TestDay } from "./exam/TestDay";
 import { Today } from "./exam/Today";
-import { EXAM, answer, localDay, missed, mockTest, shuffle, stamp, today } from "./exam/core";
 import { Paperwork } from "./paperwork/Paperwork";
-import { type Route, VIEWS, type View, guideOf, titleOf, useRoute, viewOf } from "./route";
+import { guideOf, type Route, titleOf, useRoute, VIEWS, type View, viewOf } from "./route";
 import { read, useProgress, write } from "./store";
-import { YourData } from "./ui/YourData";
 import { Button, Go, Out } from "./ui/kit";
+import { YourData } from "./ui/YourData";
 
 const RUN_KEY = "paperbeaver-run";
 const SAVED = {

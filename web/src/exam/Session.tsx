@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bar, Button, Out } from "../ui/kit";
-import { EXAM, GUIDE, type Question, TOPICS, friendly, options, passed, question } from "./core";
+import { EXAM, friendly, GUIDE, options, passed, type Question, question, TOPICS } from "./core";
 
 export interface Item {
   id: string;
