@@ -297,6 +297,17 @@ export function Result({ run, home, again }: { run: Run; home: () => void; again
   const right = score(firsts);
   const wrong = firsts.filter((x) => !isRight(x));
   const ok = mock ? passed(right) : wrong.length === 0;
+  const card = (x: Item) => {
+    const q = question(x.id) as Question;
+    return (
+      <article key={x.id} className="review">
+        <h3>{q.q}</h3>
+        {!isRight(x) && <p className="bad">Your answer: {x.pick ?? "none"}</p>}
+        <p className="good">Right answer: {q.answers[0]}</p>
+        <Why q={q} />
+      </article>
+    );
+  };
   return (
     <section>
       <h1 ref={heading} tabIndex={-1}>
@@ -322,17 +333,9 @@ export function Result({ run, home, again }: { run: Run; home: () => void; again
         {mock && <Button onClick={again}>Take another mock test</Button>}
       </div>
       {wrong.length > 0 && <h2>Review what you missed ({wrong.length})</h2>}
-      {wrong.map((x) => {
-        const q = question(x.id) as Question;
-        return (
-          <article key={x.id} className="review">
-            <h3>{q.q}</h3>
-            <p className="bad">Your answer: {x.pick ?? "none"}</p>
-            <p className="good">Right answer: {q.answers[0]}</p>
-            <Why q={q} />
-          </article>
-        );
-      })}
+      {wrong.map(card)}
+      {right > 0 && <h2>Review what you got right ({right})</h2>}
+      {firsts.filter(isRight).map(card)}
     </section>
   );
 }
