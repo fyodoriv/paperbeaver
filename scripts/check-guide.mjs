@@ -10,7 +10,8 @@
 // A page that refuses (403, 429, 5xx) or does not answer is tried 3 times, then listed as NOT CHECKED,
 // and its site is not asked again in this run. That is a warning. It fails with exit 3 when a question
 // there is new or changed against the base, when more than 20 questions were not checked, when no
-// site answered, and in the weekly run.
+// site answered (saved pages can leave one site to ask, so up to 3 others are asked first), and in
+// the weekly run.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -77,6 +78,22 @@ function read(html) {
     return text ? { text } : { dead: "an empty page" };
   } catch (e) {
     return { dead: `cannot be read: ${e.message}` };
+  }
+}
+/**
+ * No site answered so far. With saved pages, a run may ask only one site, and that site can be the
+ * silent one. So up to 3 other sites are asked: any answer, also a refusal, means the network is up.
+ */
+async function askOthers(urls) {
+  const others = new Map(urls.map((u) => [new URL(u).host, u]).filter(([host]) => !silent.has(host)));
+  for (const url of [...others.values()].slice(0, 3)) {
+    try {
+      await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(10_000) });
+      net.answered = true;
+      return;
+    } catch {
+      // Silent too: ask the next one.
+    }
   }
 }
 /** The page's text, or `dead` (the page is gone or wrong) or `down` (the site refuses or is silent). */
@@ -287,6 +304,7 @@ async function main() {
   }
   if (!n) bad.push(`no topic named ${only.join(", ")}: nothing was checked`);
   for (const b of bad) console.log(`✗ ${b}`);
+  if (net.asked && !net.answered) await askOthers([chapterUrl(CHAPTERS[0]), ...Object.keys(pages)]);
   const stop = held(unread, down);
   for (const h of stop) console.log(`STOP: ${h}`);
   console.log(
