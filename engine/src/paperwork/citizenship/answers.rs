@@ -409,15 +409,28 @@ pub fn police_countries(a: &Answers) -> Vec<(String, String)> {
             .and_then(Value::as_array)
             .filter(|s| !s.is_empty());
         if let Some(inner) = inner {
+            let mut own: Vec<Stay> = vec![];
             for s in inner {
                 if let (Some(f), Some(to)) = (vday(s.get("from")), vday(s.get("to"))) {
-                    stays.push(Stay {
+                    own.push(Stay {
                         country: sfield(s, "country").unwrap_or("").into(),
                         from: f.into(),
                         to: to.into(),
                     });
                 }
             }
+            // Inside one trip a short gap is travel, as when the trip was made: it does not
+            // end a stay in a country.
+            own.sort_by_key(|s| (s.country.to_lowercase(), s.from.clone()));
+            own.dedup_by(|s, last| {
+                let same = last.country.eq_ignore_ascii_case(&s.country)
+                    && s.from <= plus_days(&last.to, 2);
+                if same && s.to > last.to {
+                    last.to = s.to.clone();
+                }
+                same
+            });
+            stays.extend(own);
         } else if let (Some(l), Some(r), Some(c)) = (
             vday(t.get("left")),
             vday(t.get("returned")),
@@ -582,40 +595,56 @@ fn spans_of(v: &[Value], from: &str, to: &str) -> Vec<(String, String)> {
     v.iter().map(|x| (js(x.get(from)), js(x.get(to)))).collect()
 }
 
-/// nomads.com lists arrival days, so a leave or return day it gives can be 1 day off.
-/// Warns until the owner `put`s the trips.
+/// nomads.com rows that were not read, and arrival days that can be 1 day off. Rows block
+/// until a later collect reads them all or the owner `put`s the trips.
 fn unchecked_border_days(a: &Answers, f: &mut F) {
-    let from_nomads = a.get("_sources").and_then(|s| sfield(s, "trips")) == Some("nomads");
+    let unread: Vec<&str> = list(a, "_unread")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    if !unread.is_empty() {
+        f.fail(
+            "trips",
+            format!(
+                "nomads rows not read, so an absence may be missing: {}; fix them and `collect nomads` again, or check every trip and `put` the trips",
+                unread.join("; ")
+            ),
+        );
+    }
+    let from_nomads = |k: &str| a.get("_sources").and_then(|s| sfield(s, k)) == Some("nomads");
+    let temps = list(a, "temp_periods").len();
+    if from_nomads("temp_periods") && temps > 0 {
+        f.warn(
+            "temp_periods",
+            format!(
+                "{temps} stay(s) in Canada before PR come from the nomads list only, which holds arrival days: check each day and status, then `put` temp_periods"
+            ),
+        );
+    }
     let trips = list(a, "trips");
-    if !from_nomads || trips.is_empty() {
+    if !from_nomads("trips") || trips.is_empty() {
         return;
     }
-    // Trips whose stays abroad are 2 days apart: the collector read the gap as travel.
-    let joined = trips
+    // The collector marks each trip where it read a 2-day gap as travel.
+    let joined: Vec<&str> = trips
         .iter()
-        .filter(|t| {
-            let stays = t.get("stays").and_then(Value::as_array);
-            let stays = stays.map_or(&[][..], |v| v);
-            stays.windows(2).any(|w| {
-                matches!(
-                    (vday(w[0].get("to")), vday(w[1].get("from"))),
-                    (Some(to), Some(from)) if (d(from) - d(to)).num_days() == 2
-                )
-            })
-        })
-        .count();
-    let gap = match joined {
-        0 => String::new(),
-        n => format!(
-            "; {n} of them joins stays abroad across a 2-day gap (if you came back to Canada then, split it)"
-        ),
+        .filter(|t| t.get("gap_joined") == Some(&Value::Bool(true)))
+        .filter_map(|t| vday(t.get("left")))
+        .collect();
+    let gap = if joined.is_empty() {
+        String::new()
+    } else {
+        format!(
+            ". Joined across a 2-day gap: the trip(s) that left {} (if you came back to Canada then, split it)",
+            joined.join(", ")
+        )
     };
     let n = trips.len();
     let noun = if n == 1 { "trip has" } else { "trips have" };
     f.warn(
         "trips",
         format!(
-            "{n} {noun} border days from the nomads list only, which holds arrival days{gap}: check each leave and return day against your tickets and CBSA travel history, then `put` the trips"
+            "{n} {noun} border days from the nomads list only, which holds arrival days: check each leave and return day against your tickets and CBSA travel history, then `put` the trips{gap}"
         ),
     );
 }

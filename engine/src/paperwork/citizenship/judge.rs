@@ -302,6 +302,10 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
                     src.insert(k.clone(), Value::String("owner".into()));
                 }
                 next.insert("_sources".into(), Value::Object(src));
+                // The owner's own trips settle the rows a collector could not read.
+                if keys.iter().any(|k| k == "trips") {
+                    next.remove("_unread");
+                }
                 let v = keep_version(&file, 100)?;
                 write_answers(&file, &next)?;
                 Ok(format!(
@@ -342,9 +346,7 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
                 return Err(format!("usage: collect <{}> <file...>", KINDS.join("|")));
             }
             let file = write_file()?;
-            let cur = read_answers(&file)?;
-            let (part, valid) = collect_part(kind, files, &cur, today, &mut out)?;
-            apply(&file, kind, &part, valid, today, &mut out)?;
+            collect_into(&file, kind, files, today, &mut out)?;
             Ok((out.trim_end().to_string(), 0))
         }
         "collect-all" => {
@@ -359,16 +361,11 @@ pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String
             for kind in KINDS {
                 let files: Vec<String> = all.iter().filter(|f| matches_kind(kind, f)).cloned().collect();
                 if !files.is_empty() {
-                    let cur = read_answers(&file)?;
-                    let (part, valid) = match collect_part(kind, &files, &cur, today, &mut out) {
+                    match collect_into(&file, kind, &files, today, &mut out) {
                         // An unreadable trips file must not stop the kinds after it.
-                        Err(e) if e.starts_with(NO_STAYS) => {
-                            writeln!(out, "note: {e}").unwrap();
-                            continue;
-                        }
+                        Err(e) if e.starts_with(NO_STAYS) => writeln!(out, "note: {e}").unwrap(),
                         r => r?,
-                    };
-                    apply(&file, kind, &part, valid, today, &mut out)?;
+                    }
                 }
             }
             Ok((out.trim_end().to_string(), 0))
@@ -559,6 +556,7 @@ fn collect_part(
     files: &[String],
     cur: &Answers,
     today: &str,
+    unread: &mut Vec<String>,
     out: &mut String,
 ) -> Result<(Partial, Option<bool>), String> {
     let texts: Vec<String> = files.iter().map(|f| read(f)).collect::<Result<_, _>>()?;
@@ -632,20 +630,29 @@ fn collect_part(
         }
         _ => {
             let mut stays = vec![];
+            let mut empty = None;
             for (f, t) in files.iter().zip(&texts) {
-                let found = c::parse_nomads(t)?;
+                let (found, skipped) = c::parse_nomads(t)?;
+                let name = Path::new(f)
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
+                unread.extend(skipped.iter().map(|s| format!("{name} {s}")));
                 // No readable stay is a file this reader does not know, never "no trips":
                 // saving the other files alone could drop trips.
                 if found.is_empty() {
-                    let name = Path::new(f)
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy();
-                    return Err(format!(
-                        "{NO_STAYS} in {name}, so the saved trips were kept; the file needs start, end and country columns (to say you took no trips, `put` a file with `trips = []`)"
-                    ));
+                    empty.get_or_insert(name);
                 }
                 stays.extend(found);
+            }
+            if !unread.is_empty() {
+                writeln!(out, "nomads: not read: {}", unread.join("; ")).unwrap();
+            }
+            if let Some(name) = empty {
+                return Err(format!(
+                    "{NO_STAYS} in {name}, so the saved trips were kept; the file needs start, end and country columns (to say you took no trips, `put` a file with `trips = []`)"
+                ));
             }
             stays.sort_by(|x, y| x.from.cmp(&y.from));
             let mut p = Partial::new();
@@ -659,6 +666,32 @@ fn collect_part(
             one(p)
         }
     }
+}
+
+/// Reads the files of one kind into the draft. nomads rows that were not read are saved
+/// with it, also when the collect fails, so `answers` cannot say ready without them.
+fn collect_into(
+    file: &Path,
+    kind: &str,
+    files: &[String],
+    today: &str,
+    out: &mut String,
+) -> Result<(), String> {
+    let cur = read_answers(file)?;
+    let mut unread = vec![];
+    let read = collect_part(kind, files, &cur, today, &mut unread, out);
+    let done = read.and_then(|(part, valid)| apply(file, kind, &part, valid, today, out));
+    if kind == "nomads" && (done.is_ok() || !unread.is_empty()) {
+        let mut next = read_answers(file)?;
+        let before = next.remove("_unread");
+        if !unread.is_empty() {
+            next.insert("_unread".into(), serde_json::json!(unread));
+        }
+        if before.as_ref() != next.get("_unread") {
+            write_answers(file, &next)?;
+        }
+    }
+    done
 }
 
 fn apply(

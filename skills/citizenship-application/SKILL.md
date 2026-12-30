@@ -73,7 +73,8 @@ The collector prints which keys it added, never a value.
 (`contact`, `taxes`, `name`) as the owner's: later collects only fill its missing keys. `put`
 cannot remove one key either. To hand it back, run `bin/paperbeaver citizenship versions` and
 `restore` the draft kept before that `put` (the newest one right after the `put`). This also
-undoes every later change, so `put` or collect those again.
+undoes every later change, so `put` or collect those again. If that `put` was the first write of
+the draft, `versions` says "no versions yet" and there is nothing to restore.
 
 | Source the owner gives | How you read it | Kind |
 |---|---|---|
@@ -81,7 +82,7 @@ undoes every later change, so `put` or collect those again.
 | Passport photo (data page), one file each | the "Date of issue" line and the 2 lines of `<` letters | `passport` |
 | Driver's licence or health card photo | only the kind of card (no number) | `id` |
 | Language test result or diploma | the file's text | `language` |
-| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses any file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country` | `nomads` |
+| nomads.com travel history | in the owner's Chrome, the trips list (get_page_text) or the profile JSON, or the site's CSV export ("Arrival date", "Departure date", "City", "Country"); `collect` refuses any file with no readable stay and keeps the saved trips, so then write it yourself as CSV `start,end,city,country`. Every row needs two whole days and a country. A row that is not read (open end, "present", a month only) is named, and `answers` fails until it is fixed or the owner `put`s the trips. Never guess an end date | `nomads` |
 | LinkedIn | the owner's data export (Positions.csv, Education.csv, Email Addresses.csv, PhoneNumbers.csv; the owner downloads it), or the Experience page written in the Positions.csv columns | `linkedin` |
 | Addresses | the owner's mail in Chrome (search lease, tenancy, utility, moving) and CRA My Account; write CSV `from,to,address,city,country,postal_code`, `to` = present for now | `leases` |
 | Marital status | a marriage, divorce or separation document | `marital` |
@@ -121,6 +122,8 @@ since the PR date, because each wrong day moves the count by 1.
   owner crossed the border. Best mail evidence: the CBSA declaration mail (ArriveCAN, sent
   minutes before the kiosk) and a ride receipt from the airport with its pickup time. A
   declaration mail sent 1 to 3 days before the flight is an advance declaration, not a crossing.
+- **A row that is not read blocks ready.** `collect` names it by row number. Ask the owner for
+  the missing day, fix the file and collect again. A trip still going on has no return day yet.
 - **A short gap between two stays abroad is read as travel.** With no listed stay in Canada,
   the collector joins stays up to 2 days apart into one trip (this can only lower the count).
   If the owner did come back to Canada then, split the trip with `put`.
@@ -233,8 +236,8 @@ they must be the same. If they differ, find the trip that differs before you go 
    - The application date in the physical presence calculation is the same as on the form.
 
    The other items: CIT 0002 (the application), the physical presence calculation, language
-   proof (ages 18 to 54), two photos, the fee receipt and the checklist itself (the last two
-   items in this sentence matter on paper). If they apply: IMM 5476, police certificates,
+   proof (ages 18 to 54), two photos and the fee receipt (needed online too). The checklist
+   itself goes in on paper only. If they apply: IMM 5476, police certificates,
    Indian Act registration proof, name change documents, IRM 0003 (date of birth correction),
    IRM 0002 (gender identifier), CIT 0177 (residence outside Canada), translations,
    guardianship documents, and waivers (CIT 0116, CIT 0547).

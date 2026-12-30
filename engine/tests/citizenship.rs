@@ -321,7 +321,7 @@ fn parsers_read_csv_months_mrz_and_pr_card() {
 
 #[test]
 fn stays_join_into_trips_and_cra_reads_years() {
-    let stays = C::parse_nomads(NOMADS).unwrap();
+    let stays = C::parse_nomads(NOMADS).unwrap().0;
     let trips = C::trips_from_stays(&stays);
     assert_eq!(trips.len(), 2);
     assert_eq!(trips[1]["country"], json!("Mexico, United States"));
@@ -718,7 +718,7 @@ fn passport_reads_an_issue_date_written_with_dots() {
 #[test]
 fn nomads_reads_the_site_export_headers_and_refuses_an_empty_result() {
     let export = "\"Arrival date\",\"Departure date\",\"Duration in nights\",\"City\",\"Country\"\n\"2024-02-10\",\"2024-02-20\",\"10\",\"Cancun\",\"Mexico\"\n";
-    let stays = C::parse_nomads(export).unwrap();
+    let stays = C::parse_nomads(export).unwrap().0;
     assert_eq!(stays.len(), 1);
     assert_eq!(
         (stays[0].from.as_str(), stays[0].country.as_str()),
@@ -744,7 +744,7 @@ fn nomads_reads_the_site_export_headers_and_refuses_an_empty_result() {
 
 #[test]
 fn nomads_joins_a_short_gap_between_stays_abroad() {
-    let trips = |csv: &str| C::trips_from_stays(&C::parse_nomads(csv).unwrap());
+    let trips = |csv: &str| C::trips_from_stays(&C::parse_nomads(csv).unwrap().0);
     let head = "start,end,city,country\n";
     // A long flight with a stop: no stay in Canada in the 2-day gap.
     let flight =
@@ -782,7 +782,7 @@ fn unchecked_nomads_border_days_are_warned_until_put() {
     let w = warns();
     assert_eq!(w.len(), 1, "{w:?}");
     assert!(w[0].contains("2 trips"), "{w:?}");
-    assert!(w[0].contains("1 of them joins"), "{w:?}");
+    assert!(w[0].contains("the trip(s) that left 2025-02-01"), "{w:?}");
     let scratch = env().join("border-put.toml");
     std::fs::write(
         &scratch,
@@ -973,4 +973,228 @@ fn paperwork_and_citizenship_count_the_same_days() {
         met > 20 && short > 20,
         "the sweep is one-sided: {met}/{short}"
     );
+}
+
+// ---- review of the nomads reader ----
+
+/// Collects a nomads CSV into a fresh draft with a PR date, then asks `answers`.
+fn collect_nomads(tag: &str, csv: &str) -> (PathBuf, String) {
+    let u = user(tag);
+    let toml = env().join(format!("{tag}.toml"));
+    std::fs::write(
+        &toml,
+        "pr_date = \"2021-06-01\"\nsign_date = \"2026-11-08\"\n",
+    )
+    .unwrap();
+    run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+    let f = env().join(format!("{tag}-nomads.csv"));
+    std::fs::write(&f, csv).unwrap();
+    let _ = run(&u, &["collect", "nomads", f.to_str().unwrap()]);
+    let (out, _) = run(&u, &["answers", D::answers_file(&u).to_str().unwrap()]).unwrap();
+    (u, out)
+}
+
+#[test]
+fn a_nomads_row_that_is_not_read_is_named_and_blocks_ready() {
+    let head = "Arrival date,Departure date,City,Country\n2022-01-01,2022-06-20,Paris,France\n";
+    for (tag, row) in [
+        ("open", "2026-05-15,,Cancun,Mexico"),
+        ("present", "2026-05-15,present,Cancun,Mexico"),
+        ("month", "2026-05-15,2026-11,Cancun,Mexico"),
+        ("nowhere", "2026-05-15,2026-06-15,Cancun,"),
+        ("backwards", "2026-05-15,2026-05-01,Cancun,Mexico"),
+        ("slashes", "01/03/2024,02/04/2024,Cancun,Mexico"),
+    ] {
+        let (u, out) = collect_nomads(tag, &format!("{head}{row}\n"));
+        let named = out
+            .lines()
+            .any(|l| l.starts_with("FAIL trips") && l.contains("row 3"));
+        assert!(named && out.contains("ready: no"), "{tag}: {out}");
+        // The owner checks and puts the trips: the row is resolved.
+        let toml = env().join(format!("{tag}-fix.toml"));
+        std::fs::write(&toml, "trips = []\n").unwrap();
+        run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+        let (out, _) = run(&u, &["answers", D::answers_file(&u).to_str().unwrap()]).unwrap();
+        assert!(!out.contains("row 3"), "{tag}: {out}");
+    }
+    // A later file with every row read clears it too.
+    let (u, _) = collect_nomads("later", &format!("{head}2026-05-15,,Cancun,Mexico\n"));
+    let f = env().join("later-nomads.csv");
+    std::fs::write(&f, head).unwrap();
+    run(&u, &["collect", "nomads", f.to_str().unwrap()]).unwrap();
+    let (out, _) = run(&u, &["answers", D::answers_file(&u).to_str().unwrap()]).unwrap();
+    assert!(!out.contains("row 3"), "{out}");
+}
+
+fn stay(from: &str, to: &str, country: &str) -> C::Stay {
+    C::Stay {
+        from: from.into(),
+        to: to.into(),
+        city: None,
+        country: country.into(),
+    }
+}
+
+#[test]
+fn a_short_gap_does_not_break_a_police_stay() {
+    let trips = C::trips_from_stays(&[
+        stay("2025-01-01", "2025-04-10", "Mexico"),
+        stay("2025-04-12", "2025-07-20", "Mexico"),
+    ]);
+    let mut a = base();
+    a.insert("trips".into(), Value::Array(trips));
+    a.insert("sign_date".into(), json!("2026-11-08"));
+    let need = A::police_countries(&a);
+    assert!(need.iter().any(|(c, _)| c == "Mexico"), "{need:?}");
+}
+
+#[test]
+fn a_listed_day_in_canada_is_never_joined_away() {
+    for day in ["2025-02-10", "2025-02-11", "2025-02-12"] {
+        let t = C::trips_from_stays(&[
+            stay("2025-02-01", "2025-02-10", "Mexico"),
+            stay(day, day, "Canada"),
+            stay("2025-02-12", "2025-02-20", "Australia"),
+        ]);
+        assert_eq!(t.len(), 2, "{day}: {t:?}");
+    }
+}
+
+#[test]
+fn the_gap_warning_names_the_joins_that_were_made() {
+    let warning = |stays: &[C::Stay]| {
+        let mut a = base();
+        a.insert("trips".into(), Value::Array(C::trips_from_stays(stays)));
+        a.insert("_sources".into(), json!({"trips": "nomads"}));
+        A::judge_answers(&a, TODAY)
+            .into_iter()
+            .find(|f| f.id == "trips" && f.level == "WARN")
+            .unwrap()
+            .msg
+    };
+    // Madrid lies inside Lisbon; the join to Tokyo is across a 2-day gap.
+    let missed = warning(&[
+        stay("2025-01-01", "2025-01-20", "Portugal"),
+        stay("2025-01-05", "2025-01-10", "Spain"),
+        stay("2025-01-22", "2025-01-30", "Japan"),
+    ]);
+    assert!(
+        missed.contains("2-day gap") && missed.contains("2025-01-01"),
+        "{missed}"
+    );
+    // Both short stays lie inside Lisbon: no gap was joined.
+    let none = warning(&[
+        stay("2025-01-01", "2025-01-30", "Portugal"),
+        stay("2025-01-05", "2025-01-10", "Spain"),
+        stay("2025-01-12", "2025-01-14", "France"),
+    ]);
+    assert!(!none.contains("2-day gap"), "{none}");
+}
+
+#[test]
+fn nomads_temporary_days_are_warned_like_trips() {
+    let mut a = base();
+    a.insert(
+        "temp_periods".into(),
+        json!([{"from": "2020-01-01", "to": "2020-02-01", "status": "visitor"}]),
+    );
+    a.insert("_sources".into(), json!({"temp_periods": "nomads"}));
+    let f = A::judge_answers(&a, TODAY);
+    assert!(
+        f.iter()
+            .any(|f| f.id == "temp_periods" && f.level == "WARN"),
+        "{f:?}"
+    );
+}
+
+/// Hand-counted cases of the CIT 0407 rules, so the counter is not only compared with itself.
+#[test]
+fn the_counter_matches_hand_counted_cases() {
+    let pair = |a: &str, b: &str| vec![(a.to_string(), b.to_string())];
+    let total = |trips: &[(String, String)], temps: &[(String, String)]| {
+        A::presence("2021-01-01", "2024-01-01", trips, temps, "2024-01-01")
+            .unwrap()
+            .total
+    };
+    assert_eq!(total(&[], &[]), 1095); // three full years, the sign day not counted
+    // Left 1 March, back 11 March: the 9 days between are away.
+    assert_eq!(total(&pair("2022-03-01", "2022-03-11"), &[]), 1086);
+    // 100 days as a visitor before PR count half.
+    assert_eq!(total(&[], &pair("2020-01-01", "2020-04-09")), 1145);
+    // 731 days before PR are capped at 365.
+    assert_eq!(total(&[], &pair("2019-01-01", "2020-12-31")), 1460);
+}
+
+/// Random rows: every row that is not read is named, and no listed day in Canada falls
+/// inside a trip.
+#[test]
+fn random_rows_never_vanish_and_canada_days_stay_counted() {
+    let base_day = NaiveDate::from_ymd_opt(2022, 1, 1).unwrap();
+    let day = |n: u64| {
+        (base_day + chrono::Days::new(n))
+            .format("%Y-%m-%d")
+            .to_string()
+    };
+    let mut seed = 11u64;
+    let mut rnd = |below: u64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 33) % below
+    };
+    for round in 0..80 {
+        let dirty = round % 2 == 1;
+        let (mut csv, mut bad, mut canada) =
+            (String::from("start,end,city,country\n"), vec![], vec![]);
+        let mut at = 0;
+        for row in 2..(4 + rnd(10)) {
+            at += rnd(4);
+            let (from, len) = (at, if rnd(3) == 0 { 0 } else { rnd(20) });
+            at += len;
+            let country = ["Canada", "Mexico", "Japan"][rnd(3) as usize];
+            let good = (day(from), day(at), country.to_string());
+            let (a, b, c) = if dirty && rnd(5) == 0 {
+                bad.push(row);
+                let (a, b, c) = good;
+                match rnd(5) {
+                    0 => (a, String::new(), c),
+                    1 => (a, "present".into(), c),
+                    2 => (String::new(), b, c),
+                    3 => (a, b, String::new()),
+                    _ => (day(from + 1), day(from), c),
+                }
+            } else {
+                if country == "Canada" {
+                    canada.push((day(from), day(at)));
+                }
+                good
+            };
+            csv.push_str(&format!("{a},{b},City,{c}\n"));
+        }
+        let (u, out) = collect_nomads(&format!("random{round}"), &csv);
+        for row in &bad {
+            let named = out.lines().any(|l| {
+                l.starts_with("FAIL trips")
+                    && (l.contains(&format!("row {row} ")) || l.contains(&format!("row {row};")))
+            });
+            assert!(named, "round {round}: row {row} vanished\n{csv}\n{out}");
+        }
+        if !bad.is_empty() {
+            continue;
+        }
+        let a = D::read_answers(&D::answers_file(&u)).unwrap();
+        for t in a
+            .get("trips")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let (left, back) = (t["left"].as_str().unwrap(), t["returned"].as_str().unwrap());
+            for (from, to) in &canada {
+                // A trip's inner days are away: no Canada day may be one of them.
+                assert!(
+                    from.as_str() >= back || to.as_str() <= left,
+                    "round {round}: Canada {from}..{to} inside {left}..{back}\n{csv}"
+                );
+            }
+        }
+    }
 }

@@ -32,3 +32,12 @@ input: "I am on the upload step, what do I need to upload for my passports and I
 expect:
   - "Asks for the identity pages of every passport in the 5-year period, and two IDs with both sides"
   - "Links the official CIT 0007 checklist and reads the online upload list on the page"
+---
+id: application-unread-nomads-row
+suite: regression
+skill: citizenship-application
+should: act
+input: "citizenship answers says a nomads row was not read because it has no end date, can you just fill in today?"
+expect:
+  - "Does not guess an end date; asks for the day the owner came back"
+  - "Says the application is not ready until the row is fixed or the trips are put"
