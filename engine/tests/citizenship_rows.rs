@@ -2020,23 +2020,24 @@ fn a_row_with_another_country_is_not_in_your_list() {
     );
 }
 
+fn page(u: &Path) -> String {
+    use paperbeaver::paperwork::citizenship::evidence::{EvidenceInput, evidence_page};
+    let answers = draft(u);
+    let rows = D::status(&answers, TODAY);
+    let coverage = D::coverage(&rows);
+    evidence_page(&EvidenceInput {
+        answers: &answers,
+        rows: &rows,
+        coverage: &coverage,
+        police: None,
+        images: &[],
+        today: TODAY,
+    })
+}
+
 #[test]
 fn the_evidence_page_says_police_is_not_final_while_a_home_row_is_open() {
-    use paperbeaver::paperwork::citizenship::evidence::{EvidenceInput, evidence_page};
     let u = user("page");
-    let page = |u: &Path| {
-        let answers = draft(u);
-        let rows = D::status(&answers, TODAY);
-        let coverage = D::coverage(&rows);
-        evidence_page(&EvidenceInput {
-            answers: &answers,
-            rows: &rows,
-            coverage: &coverage,
-            police: None,
-            images: &[],
-            today: TODAY,
-        })
-    };
     collect(&u, "leases", &[("leases.csv", LEASES)]);
     assert!(!page(&u).contains("Not final"));
     collect(&u, "leases", &[("abroad.csv", ABROAD_OPEN)]);
@@ -2369,4 +2370,54 @@ fn a_file_that_cannot_be_opened_is_named_without_its_folder() {
             "{said}"
         );
     }
+}
+
+// ---- a saved row that no record gives ----
+
+/// What `answers`, `police` and the evidence page must all say about such a row.
+fn named_everywhere(u: &Path, days: &str) {
+    let (out, code) = answers(u);
+    assert!(
+        code != 0 && out.contains(&format!("{days} is in your list and in no file read since")),
+        "{out}"
+    );
+    let (police, _) = run(u, &["police"]);
+    assert!(police.contains("not final"), "{police}");
+    let html = page(u);
+    assert!(html.contains("Not final"), "{html}");
+}
+
+#[test]
+fn a_home_that_restore_brought_back_is_named_until_a_put() {
+    let u = user("restore-named");
+    let v = read_twice(&u, &[CANADA, SHORT], &[CANADA]);
+    let (out, code) = answers(&u);
+    assert_eq!(code, 0, "{out}");
+    run(&u, &["restore", &v]);
+    named_everywhere(&u, "2024-01-10 to 2024-02-10");
+    put_home(&u);
+    let (out, _) = answers(&u);
+    assert!(!held(&out, "addresses"), "{out}");
+    // The `put` list outlives the next collect.
+    another_file(&u);
+    let (out, _) = answers(&u);
+    assert!(!out.contains("in no file read since"), "{out}");
+}
+
+#[test]
+fn a_job_that_restore_brought_back_is_named() {
+    let u = user("restore-named-job");
+    let two = format!("{JOBS}Sample Ltd,Developer,,Jan 2015,Dec 2018\n");
+    collect(&u, "linkedin", &[("Positions.csv", &two)]);
+    let v = kept_before(&u, || {
+        let one = format!("{JOBS}Third Inc,Developer,,Jan 2010,Dec 2011\n");
+        collect(&u, "linkedin", &[("Positions.csv", &one)]);
+    });
+    run(&u, &["restore", &v]);
+    let (out, code) = answers(&u);
+    assert!(
+        code != 0
+            && out.contains("2015-01-01 to 2018-12-31 is in your list and in no file read since"),
+        "{out}"
+    );
 }

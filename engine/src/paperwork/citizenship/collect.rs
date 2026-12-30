@@ -993,6 +993,12 @@ pub fn keep_rows(current: &Answers, restored: &mut Answers) {
     set_ledger(restored, &l);
 }
 
+/// The days of a row: all that a message says about it.
+fn days(entry: &Value) -> String {
+    let day = |k| sfield(entry, k).unwrap_or("");
+    format!("{} to {}", day("from"), day("to"))
+}
+
 /// Why each list is not ready: (the answer, what to say).
 pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
     let l = ledger(a);
@@ -1015,12 +1021,10 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
                     .iter()
                     .filter(|r| !done(&row_key(&r.entry)) && !in_list(saved, &r.entry))
                     .map(|r| {
-                        let day = |k| sfield(&r.entry, k).unwrap_or("");
                         format!(
-                            "{name} row {} ({} to {}, not in your list)",
+                            "{name} row {} ({}, not in your list)",
                             r.row,
-                            day("from"),
-                            day("to")
+                            days(&r.entry)
                         )
                     }),
             );
@@ -1062,6 +1066,32 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
             .flatten()
             .filter(|e| !done(&older_key(e)))
             .collect();
+        // A `restore` can bring back a row that no file gives now. The next `collect` of
+        // this kind would remove it, so it is named until then. The older-version block
+        // below names its own rows.
+        if from_reader(a, answer, kind) && has_records(&l, kind) {
+            let mut named: BTreeSet<String> = older.iter().map(|e| row_key(e)).collect();
+            named.extend(
+                l.read
+                    .iter()
+                    .filter(|f| f.kind == kind)
+                    .flat_map(|f| f.rows.iter().map(|r| row_key(&r.entry))),
+            );
+            let only: Vec<String> = saved
+                .iter()
+                .filter(|e| !named.contains(&row_key(e)))
+                .map(|e| format!("{} is in your list and in no file read since", days(e)))
+                .collect();
+            if !only.is_empty() {
+                out.push((
+                    answer,
+                    format!(
+                        "{}; the next `collect {kind}` removes it: add the row back to its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} to keep it",
+                        only.join("; ")
+                    ),
+                ));
+            }
+        }
         if !older.is_empty() || (from_reader(a, answer, kind) && !has_records(&l, kind)) {
             let read: Vec<Value> = l
                 .read
@@ -1072,10 +1102,7 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
             let gone: Vec<String> = older
                 .into_iter()
                 .filter(|e| !in_list(&read, e))
-                .map(|e| {
-                    let day = |k| sfield(e, k).unwrap_or("");
-                    format!("{} to {}", day("from"), day("to"))
-                })
+                .map(days)
                 .collect();
             let gone = if gone.is_empty() {
                 String::new()
