@@ -35,6 +35,9 @@ Read [the threat model](../../docs/threat-model.md) before you change anything h
 2. On CHANGED, read the page, then update the quote, rule and check date in
    `engine/processes/*.json` or `engine/src/paperwork/facts.rs`. Run the engine tests and
    `scripts/export-guides.sh`.
+3. On UNREACHABLE (exit 3), run it once more. Still there: open the page in a browser and compare
+   its quotes. If you cannot read it, say that fact is unchecked. Before anything is signed or
+   paid, need 0 CHANGED and 0 UNREACHABLE.
 
 ## Add a process
 

@@ -112,8 +112,17 @@ const FEES: &str = "https://ircc.canada.ca/english/information/fees/fees.asp";
 const PAY: &str = "https://ircc.canada.ca/english/information/fees/pay.asp";
 const ONLINE: &str = "https://citapply-citdemande.apps.cic.gc.ca/en/landing";
 const AFTER: &str = cit!("/adult-minor/after.html");
-const BRING: &str = cit!("/become-canadian-citizen/citizenship-ceremony/bring.html");
-const CERT_AFTER: &str = cit!("/become-canadian-citizen/citizenship-ceremony/after.html");
+// The "citizenship-ceremony" pages answered 404 on 2026-12-29, so the ceremony
+// facts cite other official pages.
+const CEREMONY_VIDEO: &str = "https://www.canada.ca/en/immigration-refugees-citizenship/news/video/canadian-citizenship-ceremony-what-you-need-know.html";
+const PR_CARD_ANSWER: &str = "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=067";
+const PROOF_ABOUT: &str = cit!("/proof-citizenship/about.html");
+const PROOF_VALID: &str = cit!("/proof-citizenship/valid.html");
+const CEREMONY_OPENING: &str = "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/canadian-citizenship/ceremony/ceremony-opening.html";
+// The double "ni" is in the live address.
+const PR_CARD_RULES: &str = "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/canadian-citizenship/admininistration/general-file-processing/revocation-permanent-resident-cards-upon-granting.html";
+const CEREMONY_TYPES: &str = "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/canadian-citizenship/ceremony/types.html";
+const CERT_MISTAKE: &str = "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=598";
 const PHOTOS: &str = guides!("/citizenship-application-photograph-specifications.html");
 const CHECKLIST: &str = guides!("/cit0007.html");
 const TEST_HOW: &str = cit!("/test/how-it-works.html");
@@ -137,7 +146,20 @@ const QUESTIONS: &str = "Application questions (CIT 0002)";
 const ADULT_FORMS: &str = "Adults: forms and documents";
 const HOW: &str = "Apply for citizenship: adults";
 const AFTER_T: &str = "After you apply";
-const CERT_T: &str = "After the citizenship ceremony";
+const VIDEO_T: &str = "Video (2015): The Canadian citizenship ceremony";
+const PR_CARD_T: &str = "Help Centre: your PR card when you become a citizen";
+const PROOF_T: &str = "Citizenship certificate: about the process";
+const OPENING_T: &str = "IRCC staff guide (2015): opening the ceremony";
+const PR_CARD_RULES_T: &str = "IRCC staff guide (2014): PR cards at the ceremony";
+const TYPES_T: &str = "IRCC staff guide (2023): types of ceremonies";
+const CERT_MISTAKE_T: &str = "Help Centre (2026): a mistake on your certificate";
+
+const fn ceremony(url: &'static str, title: &'static str, quote: &'static str) -> Source {
+    Source {
+        checked: "2026-12-29",
+        ..src(url, title, quote)
+    }
+}
 
 pub const PRESENCE: Source = src(ELIGIBILITY, PP, "at least 1,095 days");
 const BUFFER: Source = src(ELIGIBILITY, PP, "apply with more than 1,095 days");
@@ -433,31 +455,63 @@ const QUALITY: Source = src(
     AFTER_T,
     "Quality Assurance Program randomly selects applications",
 );
-const BRING_INVITE: Source = src(
-    BRING,
-    "What to bring to the ceremony",
-    "your ceremony invitation",
+const BRING_LISTED: Source = ceremony(
+    CEREMONY_VIDEO,
+    VIDEO_T,
+    "It also tells you what records or documents you need to bring",
 );
-const BRING_IDS: Source = src(
-    BRING,
-    "What to bring to the ceremony",
-    "At least 1 ID must have both your photo and signature on it",
+const PR_CARD_GONE: Source = ceremony(
+    PR_CARD_ANSWER,
+    PR_CARD_T,
+    "We will collect your PR card at the citizenship ceremony",
 );
-const PR_CARD_GONE: Source = src(
-    CERT_AFTER,
-    CERT_T,
-    "is destroyed or collected at the ceremony",
+const CHECK_CERT: Source = ceremony(
+    CEREMONY_VIDEO,
+    VIDEO_T,
+    "make sure the information on the front and back of your citizenship certificate is accurate",
 );
-const CHECK_CERT: Source = src(
-    CERT_AFTER,
-    CERT_T,
-    "check if the personal information on the front and back of your certificate is accurate",
+const KEEP_CONFIRMATION: Source = ceremony(
+    CEREMONY_OPENING,
+    OPENING_T,
+    "safeguarding their Confirmation of permanent residence papers",
 );
-const PASSPORT_AFTER: Source = src(
-    CERT_AFTER,
-    CERT_T,
-    "You can only apply for a passport after you get your Canadian citizenship certificate",
+const CARD_LOST: Source = ceremony(
+    PR_CARD_RULES,
+    PR_CARD_RULES_T,
+    "informs CIC staff that the PR card has been lost, stolen or destroyed",
 );
+const CARD_FORGOTTEN: Source = ceremony(
+    PR_CARD_RULES,
+    PR_CARD_RULES_T,
+    "return, with the PR card, to another ceremony",
+);
+const BY_VIDEO: Source = ceremony(
+    CEREMONY_TYPES,
+    TYPES_T,
+    "Each type of ceremony can be held either in person or by video",
+);
+const BEFORE_LEAVING: Source = ceremony(CEREMONY_VIDEO, VIDEO_T, "Before you leave the ceremony");
+const TELL_STAFF: Source = ceremony(
+    CEREMONY_VIDEO,
+    VIDEO_T,
+    "certificate has an error, tell the clerk or CIC staff",
+);
+const OUR_MISTAKE: Source = ceremony(
+    CERT_MISTAKE,
+    CERT_MISTAKE_T,
+    "made the mistake and it's been 90 days or less",
+);
+const NO_LAMINATE: Source = ceremony(
+    PROOF_VALID,
+    "Valid proofs of Canadian citizenship",
+    "laminating a proof of citizenship document will make it invalid",
+);
+const NOT_TRAVEL: Source = ceremony(
+    PROOF_ABOUT,
+    PROOF_T,
+    "The certificate is not a travel document",
+);
+const PASSPORT_AFTER: Source = ceremony(PROOF_ABOUT, PROOF_T, "or apply for a passport");
 const OATH: Source = src(
     AFTER,
     AFTER_T,
@@ -932,8 +986,15 @@ pub fn citizenship() -> Process {
                         None,
                         None,
                         "Get ready for the ceremony",
-                        "Bring your ceremony invitation, your PR card (even if it has expired) or your Confirmation of Permanent Residence, and 2 pieces of ID. At least 1 ID must have both your photo and your signature. A virtual ceremony also needs scissors to cut up your PR card. Keep your Confirmation of PR: you may need it later for benefits.",
-                        &[BRING_INVITE, BRING_IDS],
+                        "Your invitation lists what to bring, and it decides: get it ready before the day, in person or by video. IRCC collects your PR card at the ceremony. Lost or stolen card? Tell IRCC before the day. A 2014 staff guide says a forgotten card can mean another ceremony, or no certificate until IRCC has it. Keep your Confirmation of PR. Older official pages also said to bring 2 pieces of ID, to bring your PR card even if it has expired, and to have scissors for a video ceremony. Those pages are gone and we could not confirm this, so follow your invitation.",
+                        &[
+                            BRING_LISTED,
+                            PR_CARD_GONE,
+                            CARD_LOST,
+                            CARD_FORGOTTEN,
+                            BY_VIDEO,
+                            KEEP_CONFIRMATION,
+                        ],
                     ),
                     item(
                         "oath",
@@ -952,8 +1013,16 @@ pub fn citizenship() -> Process {
                         None,
                         None,
                         "Check your certificate, then apply for a passport",
-                        "Check that the details on the front and back of your citizenship certificate are right, and do not laminate it. Your PR card is collected or destroyed at the ceremony, so you need a Canadian passport to travel and come back. You can apply for one only after you get the certificate.",
-                        &[CHECK_CERT, PR_CARD_GONE, PASSPORT_AFTER],
+                        "Check the front and back of your citizenship certificate as soon as you get it. At an in-person ceremony, do it before you leave and tell staff about any error. If IRCC made a mistake, ask for a free replacement within 90 days of getting the certificate. Do not laminate the certificate. It is not a travel document, so get a Canadian passport before you travel. You can use the certificate to apply.",
+                        &[
+                            BEFORE_LEAVING,
+                            CHECK_CERT,
+                            TELL_STAFF,
+                            OUR_MISTAKE,
+                            NO_LAMINATE,
+                            NOT_TRAVEL,
+                            PASSPORT_AFTER,
+                        ],
                     ),
                 ],
             },
