@@ -27,6 +27,7 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
 - **What it is**: per question, how often you were right or wrong and when it returns; mock test
   scores and times; test-day and paperwork ticks; your two plan dates; the province or territory you chose (or Toronto).
 - **Where**: in this browser (`localStorage`). A running test is kept there too, so a refresh keeps it.
+  So is your last finished round, until you start another one, so a refresh keeps its review list.
 - **Sending is blocked**: the page carries a content security policy. The browser then refuses
   connections, forms, frames and files from every address except the counter below.
   `tests/e2e/us-02-private.sh` proves it.

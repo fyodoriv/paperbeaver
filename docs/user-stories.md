@@ -26,6 +26,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | moving around: every view by tap, Back, Forward, reload, direct link, wrong link, new tab and keyboard | `tests/e2e/us-02-navigation.sh` |
 | Windows and Android: the same steps in Edge, Chrome and Firefox, and with the Back button of an Android phone | `.github/workflows/devices.yml` |
 | an open mock test: no other round replaces it, and it counts once with two tabs | `web/src/test/app.test.tsx`: "an open mock test", "a test finished in another tab", "a test that another tab already closed", "a mock test whose time ran out" |
+| a reload keeps the score review; a mock test is dropped only after a second question; another round asks first when the open practice round has answers | `tests/e2e/us-02-navigation.sh` |
 | mock test: 20 questions, 45 minutes, 15 to pass, no hints until the end | `web/src/test/app.test.tsx`: "a full mock test" |
 | mock test: the timer ends the test on the last question | `web/src/test/app.test.tsx`: "the timer warns" |
 | spaced review: a right answer comes back later, a miss comes back tomorrow | `web/src/test/core.test.ts`: "a right answer comes back later" |

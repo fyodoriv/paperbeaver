@@ -9,6 +9,11 @@ let time = NOW;
 const now = () => time;
 const control = (name: string | RegExp) => screen.queryByRole("link", { name }) ?? screen.getByRole("button", { name });
 const click = (name: string | RegExp) => fireEvent.click(control(name));
+/** Longer than a double tap: a question's buttons answer again. */
+const beat = () => {
+  const later = performance.now() + 600;
+  vi.spyOn(performance, "now").mockReturnValue(later);
+};
 const right = () => {
   const q = QUESTIONS.find((x) => x.q === screen.getByRole("heading", { level: 2 }).textContent);
   if (!q) throw new Error("no question on the page");
@@ -52,9 +57,11 @@ test("stopping a mock test asks first, and keeps the test when the answer is no"
   click("Take a mock test");
   click("Stop the test");
   expect(document.activeElement?.textContent).toBe("Keep going");
+  beat();
   click("Keep going");
   expect(screen.getByText("Question 1 of 20")).toBeTruthy();
   click("Stop the test");
+  beat();
   click("Stop without a score");
   expect(screen.getByRole("button", { name: "Take a mock test" })).toBeTruthy();
   expect(screen.queryByText("Your last mock tests")).toBeNull();
@@ -182,6 +189,7 @@ test("Stop on the last question asks about stopping, and Finish asks about finis
   click("Stop the test");
   expect(screen.getByText(/^Stop this test\?/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Finish and see the score" })).toBeNull();
+  beat();
   click("Keep going");
   click("Finish");
   expect(screen.getByText(/^20 questions have no answer/)).toBeTruthy();

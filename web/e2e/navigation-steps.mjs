@@ -45,6 +45,8 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
     await settle();
     return hash() !== from;
   };
+  /** Longer than a double tap. */
+  const beat = () => p.waitForTimeout(600);
   const back = async () => {
     const from = hash();
     check(await moved(pressBack ?? (() => p.evaluate(() => history.back()))), `Back: the address stayed #${from}`);
@@ -67,6 +69,16 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       .locator(".question")
       .innerText({ timeout: 1500 })
       .catch(() => null);
+  /** Two taps on one spot, 130 ms apart: the page can change between them. */
+  const tapTwice = async (target) => {
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    const spot = [box.x + box.width / 2, box.y + box.height / 2];
+    await p.mouse.click(...spot);
+    await p.waitForTimeout(130);
+    await p.mouse.click(...spot);
+    await settle();
+  };
   const finishTest = async () => {
     while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
       await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
@@ -188,11 +200,169 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       await finishTest();
       await tap("Take another mock test");
       await tap("Stop the test");
+      await beat();
       await tap("Stop without a score");
       await settle();
       await at("today", VIEWS.Today[1], "stop the second test");
       await back();
       await at("practice", VIEWS.Practice[1], "Back after the second test");
+    },
+    "a reload on the score page": async () => {
+      await fresh("today");
+      await tap("Take a mock test");
+      await p.locator(".option").first().click();
+      await finishTest();
+      await at("result", /pass/i, "finish");
+      const review = () => p.locator(".review").allInnerTexts();
+      const before = await review();
+      check(before.length > 0, "the score page has no review list, so nothing is tested");
+      await p.reload();
+      await at("result", /pass/i, "reload");
+      check((await review()).join() === before.join(), "reload loses the review list");
+      check((await control("Continue").count()) === 0, "a finished test is offered as open");
+      await back();
+      await at("today", VIEWS.Today[1], "Back after a reload");
+      await p.reload();
+      check((await p.getByText(/^\d+ of 20,/).count()) >= 1, "the score is gone");
+      await forward();
+      await at("result", /pass/i, "Forward after a reload");
+      check((await review()).join() === before.join(), "Forward after a reload loses the review list");
+    },
+    "stop from the finish question": async () => {
+      await fresh("today");
+      await tap("Take a mock test");
+      await p.locator(".option").first().click();
+      while (await p.getByRole("button", { name: /^(Skip|Next)$/ }).count())
+        await p.getByRole("button", { name: /^(Skip|Next)$/ }).click();
+      await tap("Finish");
+      const stop = p.getByRole("button", { name: "Stop without a score" });
+      await stop.scrollIntoViewIfNeeded();
+      const box = await stop.boundingBox();
+      const spot = [box.x + box.width / 2, box.y + box.height / 2];
+      await p.mouse.click(...spot);
+      await settle();
+      check(Boolean(await question()), "one tap in the Finish box drops the test");
+      if (!(await question())) return;
+      // A double tap: the second one lands on the same spot.
+      await p.mouse.click(...spot);
+      await settle();
+      check(Boolean(await question()), "a double tap in the Finish box drops the test");
+      if (!(await question())) return;
+      check((await p.getByText("Stop this test?").count()) === 1, "no second question before the test is dropped");
+      await beat();
+      await tap("Keep going");
+      await tap("Finish");
+      await stop.click();
+      await beat();
+      await stop.click();
+      await settle();
+      await at("today", VIEWS.Today[1], "stop after the second question");
+      check((await control("Continue").count()) === 0, "a stopped test is still offered");
+    },
+    "another round while one is open": async () => {
+      await fresh("practice");
+      await tap("Who holds office now");
+      await p.locator(".option").first().click();
+      const q = await question();
+      await back();
+      const topic = () => p.locator("h1").first().innerText();
+      const focused = () => p.evaluate(() => document.activeElement.textContent);
+      const inView = () =>
+        p.evaluate(() => {
+          const r = document.activeElement.getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= innerHeight;
+        });
+      await tap("Canada’s history");
+      await settle();
+      check(hash() === "practice", "another topic replaced the open round without asking");
+      if (hash() !== "practice") return;
+      check((await focused()) === "Keep it open", `the keyboard is on "${await focused()}", not on "Keep it open"`);
+      check(await inView(), "the question about the open round is off the screen");
+      await tap("Keep it open");
+      await settle();
+      check((await control("Start the new round").count()) === 0, "the question stays after the answer");
+      check(/Canada’s history/.test(await focused()), "the keyboard does not return to the topic");
+      await tap("Continue");
+      check((await question()) === q, "Keep it open loses the round");
+      await back();
+      // A double tap on a topic drops nothing.
+      await control("Canada’s history").dblclick();
+      await settle();
+      check(hash() === "practice", "a double tap replaced the open round");
+      await view("Today").click();
+      await tap("Take a mock test");
+      await settle();
+      check(hash() === "today", "a mock test replaced the open round without asking");
+      // Leaving the page drops the question, not the round.
+      await view("Practice").click();
+      await settle();
+      check((await control("Start the new round").count()) === 0, "the question follows to another view");
+      await tap("Canada’s history");
+      await beat();
+      await tap("Start the new round");
+      await settle();
+      await at("test", /Canada’s history/, "Start the new round");
+      check(/Canada’s history/.test(await topic()), "the new round did not start");
+    },
+    "a double tap on Stop the test, small phone": async () => {
+      if (desktop || pressBack) return; // a real phone has one size
+      for (const height of [568, 454]) {
+        let dropped = 0;
+        // The questions are random: several rounds.
+        for (let i = 0; i < 3; i++) {
+          await fresh("today");
+          await p.setViewportSize({ width: 320, height });
+          await tap("Take a mock test");
+          await p.locator(".question").waitFor();
+          // The worst case: the second tap, 130 ms later, is on "Stop without a score". Where that
+          // button opens depends on the question's length, so the tap goes to the button itself.
+          await p.evaluate(async () => {
+            const press = (name) =>
+              [...document.querySelectorAll("button")].find((b) => b.textContent === name).click();
+            press("Stop the test");
+            await new Promise((r) => setTimeout(r, 130));
+            press("Stop without a score");
+          });
+          await settle();
+          if (!(await question())) dropped++;
+        }
+        check(dropped === 0, `320x${height}: a double tap dropped ${dropped} of 3 tests`);
+      }
+    },
+    "a double tap asks about the first round tapped": async () => {
+      if (desktop || pressBack) return;
+      for (const [id, button, title, height] of [
+        ["practice", "Canada’s history", "Canada’s history", 664],
+        ["today", "Take a mock test", "Mock test", 844],
+      ]) {
+        await fresh("practice");
+        await p.setViewportSize({ width: 390, height });
+        await tap("Who holds office now");
+        await p.locator(".option").first().click();
+        await back();
+        if (id === "today") await view("Today").click();
+        await settle();
+        await tapTwice(control(button));
+        const text = await p.locator("#swap-title").innerText({ timeout: 1500 });
+        check(text.includes(`start ${title}?`), `double tap on "${button}": the page asks "${text}"`);
+      }
+    },
+    "another round with no answer, or the same one": async () => {
+      await fresh("practice");
+      await tap("Who holds office now");
+      await back();
+      await tap("Canada’s history");
+      await settle();
+      check(hash() === "test", "a round with no answer: the page asks before it starts another");
+      if (hash() !== "test") await fresh("practice");
+      if (!(await question())) await tap("Canada’s history");
+      check((await h1()) === "Canada’s history", `the new round is "${await h1()}"`);
+      await p.locator(".option").first().click();
+      const q = await question();
+      await back();
+      await tap("Canada’s history");
+      await settle();
+      check(hash() === "test" && (await question()) === q, "the same topic does not continue the open round");
     },
     "two tabs": async () => {
       await fresh();
@@ -203,6 +373,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say }) {
       const go = two.getByRole("button", { name: "Continue" });
       check((await go.count()) === 1, "the second tab does not offer the open test");
       await tap("Stop the test");
+      await beat();
       await tap("Stop without a score");
       await settle();
       check((await go.count()) === 0, "a test stopped in one tab is still open in the other");

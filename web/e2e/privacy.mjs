@@ -95,6 +95,7 @@ check(other.got.at(-1) === "GET /?control", "the recording server records nothin
 // Delete: nothing is left, also after a reload.
 await p.reload();
 await tap("Stop the test");
+await p.waitForTimeout(600); // longer than a double tap
 await tap("Stop without a score");
 await p.getByText("What is saved, and how to delete it").click();
 await tap("Delete my data");
