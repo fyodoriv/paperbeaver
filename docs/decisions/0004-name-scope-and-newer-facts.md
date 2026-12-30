@@ -28,6 +28,7 @@ it names no current office holder.
   `NOT CHECKED`, and a refused page is never counted as checked.
 - `NOT CHECKED` is a warning. It fails the run when a question there is new or changed against the
   base, when more than 20 questions were not checked, when no site answered, and in the weekly run.
+  A newer `checked` date is a change too: it says that someone looked at the page.
 
 ## Consequences
 

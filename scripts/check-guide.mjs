@@ -199,7 +199,7 @@ export const uncovered = (lists) =>
   CHAPTERS.filter((c) => c !== "study-questions" && !lists.flat().some((q) => q.chapter === c));
 
 /** What a page must show for a question: a change here needs a look at the page. */
-const claim = (q) => JSON.stringify([q.quote, q.proof, q.source, q.chapter, q.now]);
+const claim = (q) => JSON.stringify([q.quote, q.proof, q.source, q.chapter, q.checked, q.now]);
 /**
  * The claims at the base: the pull request's base or the commit before the push in CI, else
  * origin/main. `null` when the base cannot be read.

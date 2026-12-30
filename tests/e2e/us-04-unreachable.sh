@@ -120,8 +120,16 @@ run pull_request "$SITE unreadable"; exits 1; has "✗ $PAGE: cannot be read"; l
 run pull_request "$SITE empty"; exits 1; has "✗ $PAGE: an empty page"
 [ -z "$(find "$COPY/.cache" -type f -empty)" ] || fail "an empty page was saved"
 
-# A new or changed question whose page was not read must not pass.
+# A new "checked" date says that someone looked. With the page refused, nobody did.
 OFFICE="$COPY/web/src/exam/questions/office.json"
+cp "$OFFICE" "$E2E_TMP/same.json"
+jq '(now | strftime("%Y-%m-%d")) as $today | (now - 86400 | strftime("%Y-%m-%d")) as $yesterday
+  | map(.checked = if .checked == $today then $yesterday else $today end)' "$E2E_TMP/same.json" > "$OFFICE"
+run pull_request "$SITE 403"; exits 3; has "new or changed" "office/party-official-opposition-ontario"
+run pull_request; exits 0
+cp "$E2E_TMP/same.json" "$OFFICE"
+
+# A new or changed question whose page was not read must not pass.
 jq 'map(if .id == "party-official-opposition-ontario" then .proof = ["Leader of the Beavers since 1492"] else . end)' \
   "$OFFICE" > "$E2E_TMP/office.json"
 cp "$E2E_TMP/office.json" "$OFFICE"
