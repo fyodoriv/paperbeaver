@@ -23,7 +23,8 @@ they move on. Every rule comes from an official page: `engine/src/paperwork/fact
   screen with their yes, and never an ID number.
 - **Private data stays private.** The answers live only in the sealed draft,
   `<data folder>/paperwork/citizenship/answers.sqv`. Read them with `bin/paperbeaver citizenship show`:
-  it hides ID numbers, but not names, dates or addresses. Never run `show --reveal`: only the owner
+  it hides ID numbers, but not names, dates or addresses. `put` refuses a field it does not know.
+  Never guess an ID number with `screen`. Never run `show --reveal`: only the owner
   does, in their own terminal. Never open the file another way. Never copy a value into git, a PR,
   an issue, a test, a log, memory, an artifact or a published page. Never repeat an ID number in
   chat: say where it is ("your UCI: answers key `uci`, also next to the photo on your PR card").

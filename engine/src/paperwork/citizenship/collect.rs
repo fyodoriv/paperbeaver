@@ -9,7 +9,7 @@ use super::answers::{
     Answers, get, is_day, iso, list, plus_days, police_countries, presence, sfield, temp_spans,
     trip_spans, truthy, vday,
 };
-use super::draft::mark;
+use super::draft::marked;
 use chrono::{DateTime, Duration, Months, NaiveDate};
 use regex::Regex;
 use serde_json::{Map, Value, json};
@@ -807,7 +807,7 @@ pub fn parse_marital(text: &str) -> Partial {
 
 /// Answers that follow from the others: the contact address from the current home, the
 /// city, other names, the sign day, police certificates, stays before PR, tax years.
-pub fn derive(a: &Answers, stays: &[Stay], today: &str) -> Partial {
+pub fn derive(a: &Answers, stays: &[Stay], today: &str, vault_key: &[u8; 32]) -> Partial {
     let mut out = Partial::new();
     let cur = list(a, "addresses")
         .iter()
@@ -883,7 +883,7 @@ pub fn derive(a: &Answers, stays: &[Stay], today: &str) -> Partial {
     };
     let sd = get(a, "sign_date");
     let derived = src("_sources") == Some("derived")
-        && src("_marks") == Some(&mark(sd.unwrap_or(&Value::Null)));
+        && src("_marks").is_some_and(|m| marked(m, sd.unwrap_or(&Value::Null), vault_key));
     let mine = truthy(sd) && !derived;
     let sign = if mine {
         sd.cloned()

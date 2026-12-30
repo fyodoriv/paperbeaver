@@ -79,7 +79,9 @@ private tracker progress.
 ## The guided application
 
 This is a trade-off you choose. To guide you, your agent reads your answers.
-`citizenship show` hides ID numbers, but prints names, dates, addresses, trips and jobs.
+`citizenship show` hides the ID number fields and anything it does not know, but prints names,
+dates, addresses, trips and jobs. A program can still test guesses with `screen`, one per call
+([threat-model.md](threat-model.md#not-protected)).
 `show --reveal` and `report` give out ID numbers only after Touch ID or your login password.
 Your agent's model provider receives what the agent reads, including screens and source files you share.
 If you do not want that, use only the tracker.

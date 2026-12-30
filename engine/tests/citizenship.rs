@@ -345,7 +345,7 @@ fn merge_keeps_the_owners_answers_and_refreshes_its_own() {
         .as_object()
         .unwrap()
         .clone();
-    let (n, added, kept) = D::merge(&a, &part, "leases", Some(TODAY));
+    let (n, added, kept) = D::merge(&a, &part, "leases", Some(TODAY), &[0xab; 32]);
     assert_eq!(
         (n["city"].clone(), added, kept),
         (
@@ -355,12 +355,12 @@ fn merge_keeps_the_owners_answers_and_refreshes_its_own() {
         )
     );
     let part2 = json!({"uci": "2"}).as_object().unwrap().clone();
-    let (n2, ..) = D::merge(&n, &part2, "pr-card", None);
+    let (n2, ..) = D::merge(&n, &part2, "pr-card", None, &[0xab; 32]);
     assert_eq!(n2["uci"], json!("2"));
     // An edit of a collected value survives the next collect.
     let mut e = n2.clone();
     e.insert("uci".into(), json!("3"));
-    let (n3, _, kept) = D::merge(&e, &part2, "pr-card", None);
+    let (n3, _, kept) = D::merge(&e, &part2, "pr-card", None, &[0xab; 32]);
     assert_eq!(
         (n3["uci"].clone(), kept),
         (json!("3"), vec!["uci".to_string()])
@@ -445,6 +445,8 @@ fn collect_all_fills_95_percent_sealed_and_prints_no_canary() {
     assert!(police.contains("no police certificate needed"), "{police}");
     assert!(versions.contains(".sqv"));
     assert!(shown.contains("hidden: an ID number"));
+    // Everything a collector writes is a known field.
+    assert!(!shown.contains("not shown"), "{shown}");
     for secret in [
         SIN,
         "0000000000",
@@ -573,6 +575,8 @@ fn ready_answers_say_yes_and_exit_0() {
     let (o, code) = run(&u, &["answers"]).unwrap();
     assert!(o.contains("ready: yes"), "{o}");
     assert_eq!(code, 0);
+    let (shown, _) = run(&u, &["show"]).unwrap();
+    assert!(!shown.contains("not shown"), "{shown}");
     for c in [UCI, SIN, PASSNO] {
         assert!(!o.contains(c), "canary printed");
     }

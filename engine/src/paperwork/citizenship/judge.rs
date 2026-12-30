@@ -20,12 +20,14 @@
 use super::answers::{Answers, judge_answers, judge_screen, police_countries, questions};
 use super::collect::{self as c, Partial};
 use super::draft::{
-    self, add_proof, answers_file, citizenship_dir, coverage, keep_version, list_versions, masked,
-    merge, open_scratch, read_answers, read_proof, sealed, status, versions_dir, write_answers,
+    self, add_proof, answers_file, citizenship_dir, coverage, keep_version, list_versions, merge,
+    open_scratch, read_answers, read_proof, sealed, status, upgrade_marks, versions_dir,
+    write_answers,
 };
 use super::evidence::{EvidenceInput, evidence_page};
+use super::safe::{check_part, masked};
 use crate::paperwork::cli::{self, Owner};
-use crate::paperwork::presence;
+use crate::paperwork::{presence, vault};
 use chrono::NaiveDate;
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -36,6 +38,10 @@ const NO_STAYS: &str = "collect nomads: no stay could be read";
 pub const KINDS: &[&str] = &[
     "pr-card", "passport", "id", "marital", "language", "leases", "linkedin", "nomads", "cra",
 ];
+/// The longest the evidence page may live.
+const PAGE_SECS: u64 = 600;
+/// A full path, so a fake `sh` first on PATH never gets the page. Windows has no /bin/sh.
+const SHELL: &str = if cfg!(windows) { "sh" } else { "/bin/sh" };
 const EVIDENCE_TTL_ENV: &str = "PAPERBEAVER_EVIDENCE_TTL_SECS";
 
 struct Args {
@@ -84,7 +90,8 @@ fn ttl() -> u64 {
     std::env::var(EVIDENCE_TTL_ENV)
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(600)
+        .unwrap_or(PAGE_SECS)
+        .min(PAGE_SECS)
 }
 fn mode_open(p: &Path) -> bool {
     #[cfg(unix)]
@@ -107,13 +114,17 @@ fn chmod600(p: &Path) -> Result<(), String> {
     }
     Ok(())
 }
-fn load(file: &Path) -> Result<(Answers, bool), String> {
+fn load_exists(file: &Path) -> Result<(), String> {
     if !file.exists() {
         return Err(format!(
             "no answers file at {}: run `template --out <file>`, fill it, then `put <file>`",
             file.display()
         ));
     }
+    Ok(())
+}
+fn load(file: &Path) -> Result<(Answers, bool), String> {
+    load_exists(file)?;
     Ok((read_answers(file)?, mode_open(file)))
 }
 fn read(p: &str) -> Result<String, String> {
@@ -136,16 +147,57 @@ fn confirm_owner(what: &str) -> Result<(), String> {
 }
 
 /// The evidence page lives at most its time to live: any command removes an older one.
+/// A temp file that a stopped `report` left behind holds the same page, so it goes too.
 pub fn remove_old_page(user_dir: &Path) {
-    let page = citizenship_dir(user_dir).join("evidence.html");
-    if let Ok(m) = std::fs::metadata(&page)
+    let dir = citizenship_dir(user_dir);
+    remove_if_older(&dir.join("evidence.html"), ttl());
+    remove_old_temps(&dir);
+}
+
+fn remove_old_temps(dir: &Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.starts_with("evidence.") && name.ends_with(".tmp") {
+            // A minute, so a `report` that is writing right now keeps its file.
+            remove_if_older(&e.path(), 60);
+        }
+    }
+}
+
+fn remove_if_older(file: &Path, secs: u64) {
+    if let Ok(m) = std::fs::metadata(file)
         && m.modified()
             .ok()
             .and_then(|t| t.elapsed().ok())
-            .is_some_and(|e| e.as_secs() > ttl())
+            .is_some_and(|e| e.as_secs() > secs)
     {
-        let _ = std::fs::remove_file(&page);
+        let _ = std::fs::remove_file(file);
     }
+}
+
+/// Starts the detached timer that removes the page. When it cannot start, the page is
+/// removed now: a plain page must never be left with nothing to remove it.
+fn start_removal(shell: &str, secs: u64, page: &Path) -> Result<(), String> {
+    let mut timer = std::process::Command::new(shell);
+    // Its own process group: stopping this command must not stop the timer.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut timer, 0);
+    let started = timer
+        .args(["-c", "sleep \"$1\"; rm -f \"$2\"", "sh", &secs.to_string()])
+        .arg(page)
+        // The timer needs `sleep` and `rm`, whatever the caller's PATH is.
+        .env("PATH", "/usr/bin:/bin")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    started.map(|_| ()).map_err(|_| {
+        let _ = std::fs::remove_file(page);
+        "report: the timer that removes the page could not start, so the page was removed".into()
+    })
 }
 
 pub fn run(args: &[String], user_dir: &Path, today: NaiveDate) -> Result<(String, i32), String> {
@@ -305,10 +357,12 @@ pub fn run_as(
             let r = (|| -> Result<String, String> {
                 chmod600(&p)?;
                 let part = draft::parse_toml(&read(arg)?)?;
+                check_part(&part)?;
                 let file = write_file()?;
                 let before = read_answers(&file)?;
                 let keys: Vec<String> = part.keys().filter(|k| !k.starts_with('_')).cloned().collect();
                 let mut next = before.clone();
+                upgrade_marks(&mut next, &vault::ensure_key()?);
                 let mut src = before.get("_sources").and_then(Value::as_object).cloned().unwrap_or_default();
                 for k in &keys {
                     // A section (a table) merges key by key, so a file with one key of
@@ -341,17 +395,22 @@ pub fn run_as(
             if a.reveal && !owner.terminal {
                 return Err("show --reveal: only in your own terminal; nothing was shown".into());
             }
-            if a.reveal {
+            let file = arg.map_or(default.clone(), PathBuf::from);
+            // With no draft there is nothing to reveal, so the owner is not asked.
+            if a.reveal && file.exists() {
                 confirm_owner("show --reveal")?;
             }
-            let file = arg.map_or(default.clone(), PathBuf::from);
             let ans = load(&file)?.0;
             let mut reveal = false;
             if a.reveal {
                 let line = (owner.ask)("ID numbers will show on this screen. Type \"reveal\" to go on");
                 reveal = line.is_some_and(|l| l.trim() == "reveal");
             }
-            out = draft::to_toml(&if reveal { ans } else { masked(&ans) });
+            let (shown, hidden) = if reveal { (ans, 0) } else { masked(&ans) };
+            out = draft::to_toml(&shown);
+            if hidden > 0 {
+                writeln!(out, "# {} not shown: paperbeaver does not know the field or its form", plural(hidden, "value is", "values are")).unwrap();
+            }
             if !reveal {
                 out.push_str("# ID numbers are hidden: to see them, run `show --reveal` in your own terminal");
             }
@@ -448,9 +507,11 @@ pub fn run_as(
             Ok((format!("{key}: proof kept ({name}); run report to see it"), 0))
         }
         "report" => {
+            let file = file_of();
+            // With no draft there is nothing to show, so the owner is not asked.
+            load_exists(&file)?;
             // No terminal needed, so the agent can run it: the owner answers on screen.
             confirm_owner("report")?;
-            let file = file_of();
             let ans = read_answers(&file)?;
             let rows = status(&ans, today);
             let cv = coverage(&rows);
@@ -483,21 +544,12 @@ pub fn run_as(
                 today,
             });
             let folder = crate::paperwork::vault::private_dir(file.parent().unwrap_or(&dir))?;
+            remove_old_temps(&folder);
             let page = folder.join("evidence.html");
             write_private(&page, html.as_bytes())?;
             // The page holds every answer in plain text: a detached timer removes it.
             let t = ttl();
-            let mut timer = std::process::Command::new("sh");
-            // Its own process group: stopping this command must not stop the timer.
-            #[cfg(unix)]
-            std::os::unix::process::CommandExt::process_group(&mut timer, 0);
-            let _ = timer
-                .args(["-c", "sleep \"$1\"; rm -f \"$2\"", "sh", &t.to_string()])
-                .arg(&page)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .spawn();
+            start_removal(SHELL, t, &page)?;
             writeln!(out, "report: {}", page.display()).unwrap();
             write!(
                 out,
@@ -530,10 +582,16 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
         o.mode(0o600);
     }
     let err = |e: std::io::Error| format!("cannot write {}: {e}", path.display());
-    let mut f = o.open(&tmp).map_err(err)?;
-    std::io::Write::write_all(&mut f, bytes).map_err(err)?;
-    chmod600(&tmp)?;
-    std::fs::rename(&tmp, path).map_err(err)
+    let written = (|| {
+        let mut f = o.open(&tmp).map_err(err)?;
+        std::io::Write::write_all(&mut f, bytes).map_err(err)?;
+        chmod600(&tmp)?;
+        std::fs::rename(&tmp, path).map_err(err)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
 }
 
 pub fn base64(b: &[u8]) -> String {
@@ -691,8 +749,10 @@ fn apply(
         writeln!(out, "{kind}: the machine readable zone fails its check digits: read it again (a letter is misread)").unwrap();
     }
     let before = read_answers(file)?;
-    let (next, mut added, kept) = merge(&before, part, kind, Some(today));
-    let (next, der, _) = merge(&next, &c::derive(&next, &[], today), "derived", Some(today));
+    let key = vault::ensure_key()?;
+    let (next, mut added, kept) = merge(&before, part, kind, Some(today), &key);
+    let derived = c::derive(&next, &[], today, &key);
+    let (next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
     added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
     if added.is_empty() {
         writeln!(out, "{kind}: nothing new").unwrap();
@@ -713,4 +773,20 @@ fn apply(
     )
     .unwrap();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_timer_that_cannot_start_removes_the_page() {
+        let dir = std::env::temp_dir().join(format!("paperbeaver-timer-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let page = dir.join("evidence.html");
+        std::fs::write(&page, "synthetic").unwrap();
+        let r = start_removal("/nonexistent/shell", 600, &page);
+        assert!(r.is_err() && !page.exists(), "{r:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
