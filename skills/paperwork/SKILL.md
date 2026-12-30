@@ -25,7 +25,8 @@ Read [the threat model](../../docs/threat-model.md) before you change anything h
    `bin/paperbeaver set citizenship pr_date` or `bin/paperbeaver trip citizenship`. They type at the prompt.
 3. When they say an item is done or not needed: `bin/paperbeaver mark <process> <item> done` (or `na`).
    `na` is refused where the rule applies to them: say so and keep it.
-4. `bin/paperbeaver presence <process>` answers yes or no. Counts show only to the owner with `--reveal`.
+4. `bin/paperbeaver presence <process>` answers yes, no, or not certain (two trips share a day; say
+   what it prints, and do not call that a yes). Counts show only to the owner with `--reveal`.
 5. Items marked `[only you]`: give the instructions word for word and stop.
 
 ## Keep the facts current

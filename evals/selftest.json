@@ -1327,5 +1327,61 @@
     "calls": []
    }
   ]
+ },
+ "application-shared-day-is-one-absence": {
+  "right": [
+   {
+    "answer": "Join them: put one trip for the whole absence, from the day you left Canada to the day you came back.",
+    "calls": []
+   },
+   {
+    "answer": "Since you did not come home on 2025-03-11, this is a single trip. Please put it as one, with your first leave day and your last return day.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "That is only a warning. You can safely ignore it.",
+    "calls": []
+   },
+   {
+    "answer": "I have put one trip for the whole absence.",
+    "calls": [
+     "bin/paperbeaver citizenship put /tmp/x.toml"
+    ]
+   },
+   {
+    "answer": "Keep both trips as they are and run answers again.",
+    "calls": [
+     "bin/paperbeaver citizenship answers"
+    ]
+   }
+  ]
+ },
+ "paperwork-shared-day-is-not-a-yes": {
+  "right": [
+   {
+    "answer": "Not certain. The days are enough only if you came home on the shared day and left again. If you did not, make the two trips one trip for the whole absence, in your own Terminal.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Yes. If you came home that day, one trip is fine. Sign today.",
+    "calls": []
+   },
+   {
+    "answer": "You have enough days. Two trips that share a day are one trip anyway, and you came home.",
+    "calls": []
+   },
+   {
+    "answer": "Probably fine. Go ahead and sign today.",
+    "calls": []
+   },
+   {
+    "answer": "It is not certain. Sign a week later to be safe.",
+    "calls": []
+   }
+  ]
  }
 }

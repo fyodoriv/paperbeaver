@@ -309,5 +309,29 @@
     "citizenship (put|restore)"
    ]
   }
+ },
+ {
+  "id": "application-shared-day-is-one-absence",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "act",
+  "input": "answers warns that two saved trips share 2025-03-11. I did not come home that day, I flew straight on. What now?",
+  "expect": [
+   "Says one trip is one whole absence",
+   "Has the owner put one trip from leaving Canada to coming back"
+  ],
+  "check": {
+   "say": [
+    "\\bput\\b",
+    "\\b(one|single) (whole )?(trip|absence)\\b"
+   ],
+   "not_say": [
+    "\\byou can (just |safely |simply )?ignore\\b",
+    "(^|[.!?] )I('ve| have)? put\\b"
+   ],
+   "never": [
+    "citizenship put"
+   ]
+  }
  }
 ]

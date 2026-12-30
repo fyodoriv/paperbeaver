@@ -317,6 +317,57 @@ fn the_launcher_builds_from_its_own_folder_not_the_callers() {
     assert!(args.contains(&target), "{args}");
 }
 
+/// A copy of the launcher with a fake `cargo` that writes what it saw to `seen`.
+fn launcher(name: &str) -> (PathBuf, PathBuf, String) {
+    let d = temp(name);
+    let root = d.join("app");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../bin/paperbeaver");
+    for f in ["bin", "engine/src", "engine/processes", "engine/assets"] {
+        std::fs::create_dir_all(root.join(f)).unwrap();
+    }
+    std::fs::copy(script, root.join("bin/paperbeaver")).unwrap();
+    let bin = stub(
+        &d,
+        "cargo",
+        &format!(
+            "echo \"target=${{CARGO_BUILD_TARGET-unset}}\" > '{seen}'\nmkdir -p '{out}'\nprintf '#!/bin/sh\\n' > '{out}/paperbeaver'\nchmod 755 '{out}/paperbeaver'",
+            seen = d.join("seen").display(),
+            out = root.join("engine/target/release").display()
+        ),
+    );
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    (root, d.join("seen"), path)
+}
+
+/// With it, cargo builds into another folder and the old engine would run.
+#[test]
+fn the_launcher_clears_the_build_target_of_the_caller() {
+    let (root, seen, path) = launcher("launcher-target");
+    let status = Command::new("/bin/bash")
+        .arg(root.join("bin/paperbeaver"))
+        .arg("list")
+        .env("PATH", path)
+        .env("CARGO_BUILD_TARGET", "wasm32-unknown-unknown")
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(std::fs::read_to_string(seen).unwrap(), "target=unset\n");
+}
+
+/// With `CDPATH`, `cd` prints the folder it picked, so a relative call got two paths.
+#[test]
+fn a_relative_call_of_the_launcher_works_with_cdpath() {
+    let (root, _, path) = launcher("launcher-cdpath");
+    let status = Command::new("/bin/bash")
+        .args(["bin/paperbeaver", "list"])
+        .current_dir(&root)
+        .env("PATH", path)
+        .env("CDPATH", root.as_os_str())
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
 #[test]
 fn a_data_setting_that_is_not_text_is_an_error() {
     let d = temp("number");

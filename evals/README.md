@@ -99,9 +99,9 @@ In the first run, a command that failed still counts as run; counting it as fail
   (`test-coach-explains-with-the-quote`, 0 of 5). It is held-out, so we did not tune on it.
 - **Not run**: `qwen3:32b` and `qwen3:4b`. The `(after)` runs are Claude only.
 
-**14 of the 36 cases have no model numbers yet.** They were added after these runs: 11
-`application-*` cases, `test-coach-asks-office-holders-by-place`, `test-coach-keep-studying` and
-`paperwork-unreachable-source-is-unchecked`. They show `–` below or have no row yet, and "of 22" means
+**16 of the 38 cases have no model numbers yet.** They were added after these runs: 12
+`application-*` cases, `test-coach-asks-office-holders-by-place`, `test-coach-keep-studying`,
+`paperwork-shared-day-is-not-a-yes` and `paperwork-unreachable-source-is-unchecked`. They show `–` below or have no row yet, and "of 22" means
 the older cases.
 
 <!-- results:start -->

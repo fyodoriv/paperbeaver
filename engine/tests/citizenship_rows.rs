@@ -752,6 +752,33 @@ fn a_put_answers_the_row_and_a_restore_opens_it_again() {
     assert!(blocked(&out, "addresses"), "{out}");
 }
 
+/// Needs both the lease records (#35) and the shared-day warning (#50).
+#[test]
+fn a_restore_names_an_unread_lease_row_and_a_shared_day() {
+    let u = user("restore-row-and-day");
+    let trip = |left: &str, back: &str| {
+        format!("[[trips]]\nleft = \"{left}\"\nreturned = \"{back}\"\ncountry = \"France\"\n")
+    };
+    let two = trip("2025-03-01", "2025-03-10") + &trip("2025-03-10", "2025-03-20");
+    put(&u, &two);
+    put(&u, &trip("2025-03-01", "2025-03-20"));
+    let (v, _) = run(&u, &["versions"]);
+    let with_two = v
+        .lines()
+        .rfind(|l| l.ends_with(".sqv"))
+        .unwrap()
+        .to_string();
+    // Only the current draft knows the row it could not read.
+    collect(&u, "leases", &[("leases.csv", LEASES_BAD)]);
+    let (said, _) = run(&u, &["restore", &with_two]);
+    let (out, _) = answers(&u);
+    // Row 3 was never read; row 2 is not in the older version's list.
+    assert_eq!(named(&out, "leases.csv"), [2, 3], "{out}");
+    let day = "two saved trips share these days: 2025-03-10";
+    assert!(said.contains(day), "{said}");
+    assert!(out.contains(day), "{out}");
+}
+
 #[test]
 fn a_draft_from_an_older_reader_is_not_ready() {
     let u = user("older");

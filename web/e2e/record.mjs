@@ -1,6 +1,7 @@
 // What a person needs to see why a browser check failed (issues #37, #39, #45): a picture, the
 // address, the last page and console messages, each Back and Forward press, and what stood in the
-// way of a click. It writes to dist/record/. CI uploads that folder only when a job fails.
+// way of a click. After a time limit it also asks the page and a new blank tab. It writes to
+// dist/record/. CI uploads that folder only when a job fails.
 // It only looks. It never throws: the first failure stays the failure.
 import fs from "node:fs";
 import path from "node:path";
@@ -10,6 +11,8 @@ const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "../dist/rec
 /** A broken page fails many checks: the first records are enough. */
 const MOST = 8;
 const KEEP = 80;
+/** How long the page and the blank tab each have to answer. */
+const ANSWER_MS = 5000;
 
 /** A part of the record that hangs or breaks says so and leaves the rest. */
 async function tried(f, ms = 5000) {
@@ -24,6 +27,33 @@ async function tried(f, ms = 5000) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Did `f` answer within its own time limit, and how long did it take? */
+async function timed(f) {
+  const start = Date.now();
+  const why = await tried(async () => void (await f()), ANSWER_MS);
+  return { answered: why === undefined, ms: Date.now() - start, why };
+}
+
+/**
+ * Asks the page and a new blank tab of the same browser at the same moment (issue #45).
+ * Only the page silent: look at the page. Both silent: the browser or the machine.
+ */
+async function ask(ctx, page) {
+  const opening = ctx.newPage();
+  const [asked, blankTab] = await Promise.all([
+    timed(() => page.evaluate(() => 1)),
+    timed(async () => (await opening).evaluate(() => 1)),
+  ]);
+  // The tab is closed when it opens, also when that is late.
+  const closed = opening.then((tab) => tab.close()).catch(() => {});
+  if (blankTab.answered) {
+    await tried(() => closed);
+    // On the phone a new tab comes to the front: the page goes back there.
+    await tried(() => page.bringToFront());
+  }
+  return { page: asked, blankTab };
 }
 
 /** Runs in the page: tells the console when the page itself sees a move, with the page's clock. */
@@ -92,11 +122,13 @@ export function recorder(ctx, { label, shot, dir = DIR }) {
   let messages = [];
   let presses = [];
   let saved = 0;
+  let asking = false; // the blank tab is the record's own: not watched
   const note = (type, text) => {
     messages.push({ at: Date.now(), type, text: String(text).slice(0, 300) });
     messages = messages.slice(-KEEP);
   };
   const watch = (p) => {
+    if (asking) return;
     try {
       keepTarget(p.locator("html"));
       p.on("console", (m) => note(`console ${m.type()}`, m.text()));
@@ -129,12 +161,22 @@ export function recorder(ctx, { label, shot, dir = DIR }) {
         // The picture first: it must show the moment of the failure.
         const png = await tried(() => (shot ? shot() : page.screenshot({ timeout: 4000 })));
         if (typeof png !== "string") fs.writeFileSync(`${file}.png`, png);
+        // Then, while it is still stuck: who answers? A check that failed with an answer needs no tab.
+        let answers;
+        if (/Timeout \d+ms exceeded/.test(error?.message)) {
+          asking = true;
+          answers = await ask(ctx, page);
+          asking = false;
+          const say = (a) => `${a.answered ? "answered" : "no answer"} (${a.ms} ms)`;
+          console.log(`record: page ${say(answers.page)}, blank tab ${say(answers.blankTab)}`);
+        }
         const record = {
           step,
           problem,
           error: error?.message,
           address: await tried(() => page.url()),
           picture: typeof png === "string" ? png : `${path.basename(file)}.png`,
+          answers,
           target: error?.target ? await look(error.target) : undefined,
           clock: {
             here: Date.now(),

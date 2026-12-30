@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { browser } from "./browser.mjs";
+import { recorder } from "./record.mjs";
 
 const web = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const page = pathToFileURL(path.join(web, "dist/index.html")).href;
@@ -128,6 +129,8 @@ for (const [screen, viewport] of Object.entries(SCREENS))
   for (const colorScheme of ["light", "dark"])
     for (const [name, go] of Object.entries(VIEWS)) {
       const ctx = await b.newContext({ viewport, colorScheme, reducedMotion: "reduce", hasTouch: screen === "phone" });
+      const rec = recorder(ctx, { label: `comfort-${name.replace(/\W+/g, "-")}-${screen}-${colorScheme}` });
+      await rec.ready();
       const p = await ctx.newPage();
       const say = (m) => problems.push(`${name}, ${screen}, ${colorScheme}: ${m}`);
       p.on("pageerror", (e) => say(`page error: ${e.message}`));
@@ -148,6 +151,14 @@ for (const [screen, viewport] of Object.entries(SCREENS))
           await p.screenshot({ path: path.join(shots, `${name.replace(/ /g, "-")}-${screen}-${colorScheme}.png`) });
       } catch (e) {
         say(`did not open: ${e.message.split("\n")[0]}`);
+        // The first line does not say what the step waited for: the whole call log does.
+        console.log(`${name}, ${screen}, ${colorScheme}:\n${e.message}`);
+        const asked = await p
+          .locator(".question")
+          .textContent({ timeout: 1000 })
+          .catch(() => "none on screen, or the page is silent");
+        console.log(`question: ${asked}`);
+        await rec.save(p, { step: name, problem: "did not open", error: e });
       }
       checked++;
       await ctx.close();
