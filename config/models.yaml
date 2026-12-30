@@ -1,4 +1,5 @@
 # paperbeaver calls no model: the app and the engine have no model route.
 # The skills run in the coding agent you choose, under that agent's model and data terms.
 # What that agent can see: docs/privacy.md. Adding a route needs a decision doc.
+# The one exception is a test tool, not the app: evals/run.sh --model (docs/decisions/0007-evals-call-a-model.md).
 routes: []
