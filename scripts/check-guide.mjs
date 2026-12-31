@@ -11,11 +11,13 @@
 // Exit 0: no problem found. Exit 1: problems, listed (a missing page, HTTP 404 or 410, is one).
 // A page that answers without a fact is asked 2 more times (60 seconds a run at most, in all).
 // A page that refuses (403, 429, 5xx) or does not answer is tried 3 times, then listed as NOT CHECKED,
-// and its site is not asked again in this run. That is a warning. It fails with exit 3 when a question
-// there is new or changed against the base, when more than 20 questions were not checked, when no
+// and its site is not asked again in this run. So is a robot's waiting page (HTTP 200, a known whole
+// title, without the fact). That is a warning. It fails with exit 3 when a question there is new or changed against the base, when more than 20 questions were not checked, when no
 // site answered (saved pages can leave one site to ask, so up to 3 others are asked first), and in
 // the weekly run. It stops with exit 3 after 8 minutes: then nothing counts as checked.
 // An office question whose only page is the Governor General's list is NOT CHECKED too.
+// On a push to main, CI sets CHECK_PROVEN to the last commit of the merged pull request when its
+// gate passed (scripts/proven-head.sh). A refused row with the same claim there does not stop the run.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -91,10 +93,14 @@ const flushed = () =>
   Promise.all([process.stdout, process.stderr].map((s) => new Promise((r) => s.once("error", r).write("", r))));
 /** How long the time-limit stop waits for a reader, before it ends the run anyway. */
 const FLUSH_MS = 2000;
+/** A robot check answers HTTP 200 with a waiting page. Only the whole title names it. Never try to pass it. */
+const WAITING = ["One moment, please..."];
+const titleOf = (html) =>
+  (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").replace(/\s+/g, " ").trim();
+
 /** What was read, so that a person can tell an odd page from a changed fact. */
 function seen(response, html) {
-  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "")
-    .replace(/https?:\/\/[^\s"<>]+/gi, bare).replace(/\s+/g, " ").trim().slice(0, 80);
+  const title = titleOf(html).replace(/https?:\/\/[^\s"<>]+/gi, bare).slice(0, 80);
   return `last answer: ${Buffer.byteLength(html)} bytes, title "${title}", from ${bare(response.url)}`;
 }
 
@@ -108,6 +114,7 @@ function seen(response, html) {
 async function page(url, file, again, headers, lost, words, notes) {
   const lacks = (text) => words.some((w) => !text.includes(norm(w)));
   const stale = !again && lacks(saved(file));
+  const wrong = (got) => got.text === undefined || lacks(norm(got.text));
   if (again || stale) {
     let worded; // what was read in the last answer that had words
     const answer = await download(
@@ -116,13 +123,15 @@ async function page(url, file, again, headers, lost, words, notes) {
       async (r) => {
         const html = await r.text();
         const got = { ...read(html), seen: seen(r, html) };
+        const title = titleOf(html);
+        if (WAITING.includes(title) && wrong(got)) return { refused: `a waiting page, title "${title}"` };
         if (got.text !== undefined) worded = got.seen;
         return got;
       },
-      (got) => got.text === undefined || lacks(norm(got.text)),
+      wrong,
     );
     const got = answer.value ?? answer;
-    if (answer.value && (got.text === undefined || lacks(norm(got.text)))) {
+    if (answer.value && wrong(got)) {
       const tries = `${answer.tries} ${answer.tries === 1 ? "try" : "tries"}`;
       notes[url] = `${tries}; ${got.seen}${answer.later ? `; later tries failed: ${answer.later}` : ""}`;
       if (got.dead && worded) notes[url] += `; an earlier answer had words: ${worded}`;
@@ -328,27 +337,42 @@ export const uncovered = (lists) =>
 
 /** What a page must show for a question: a change here needs a look at the page. */
 const claim = (q) => JSON.stringify([q.quote, q.proof, q.source, q.chapter, q.checked, q.now, q.also]);
-/** The claims at the base. `null` when the base cannot be read. */
-function baseClaims() {
+/** The claims at a commit, by default the base. `null` when they cannot be read. */
+function claimsAt(commit) {
   try {
     const { ref, git } = base();
-    const files = git("ls-tree", "--name-only", ref, "--", "web/src/exam/questions/").split("\n");
-    const all = files.filter((f) => f.endsWith(".json")).flatMap((f) => JSON.parse(git("show", `${ref}:${f}`)));
+    const at = commit ?? ref;
+    const files = git("ls-tree", "--name-only", at, "--", "web/src/exam/questions/").split("\n");
+    const all = files.filter((f) => f.endsWith(".json")).flatMap((f) => JSON.parse(git("show", `${at}:${f}`)));
     return new Map(all.map((q) => [q.id, claim(q)]));
   } catch {
     return null;
   }
 }
 
-/** Why the run cannot pass although nothing is known to be wrong. `unread`: `{ name, q, why }`. */
+/** The claims that the pull request of this push to main was green with. `null` in every other run. */
+function provenClaims() {
+  const { GITHUB_EVENT_NAME: event, GITHUB_REF: branch, CHECK_PROVEN: head } = process.env;
+  if (event !== "push" || branch !== "refs/heads/main" || !/^[0-9a-f]{40}$/.test(head ?? "")) return null;
+  return claimsAt(head);
+}
+
+/** Why the run cannot pass although nothing is known to be wrong. `unread`: `{ name, q, why, refused }`. */
 function held(unread, down) {
   const out = [];
   if (unread.length) {
-    const before = baseClaims();
+    const before = claimsAt();
+    const proven = provenClaims();
     if (!before) out.push("cannot read the base, so a new or changed question could be among those not checked");
     else
-      for (const { name, q, why } of unread)
-        if (before.get(q.id) !== claim(q)) out.push(`${name} is new or changed, and ${why}`);
+      for (const { name, q, why, refused } of unread) {
+        if (before.get(q.id) === claim(q)) continue;
+        if (refused && proven?.get(q.id) === claim(q)) {
+          const line = `NOT CHECKED NOW, read in the pull request: ${name}`;
+          console.log(line);
+          if (process.env.GITHUB_ACTIONS) console.log(`::warning title=check-guide::${line}`);
+        } else out.push(`${name} is new or changed, and ${why}`);
+      }
   }
   if (unread.length > MAX_UNREAD)
     out.push(`${unread.length} questions were not checked, more than the limit of ${MAX_UNREAD}`);
@@ -406,14 +430,16 @@ async function main() {
       const url = urls(q).find((u) => down.has(u));
       let why = url && `its page was not read: ${url}`;
       // One page that may be months late proves nothing alone: that must not read as fine.
-      if (topic === "office" && q.source === LATE_LIST && !q.also) {
+      const lone = topic === "office" && q.source === LATE_LIST && !q.also;
+      if (lone) {
         const line = `NOT CHECKED: ${topic}/${q.id}: no second official page, and the Governor General's list can be months late`;
         console.log(line);
         if (process.env.GITHUB_ACTIONS) console.log(`::warning title=check-guide::${line}`);
         why ??= "it has no second official page";
       }
       if (why) {
-        unread.push({ name: `${topic}/${q.id}`, q, why });
+        // Only a refusal can lean on the pull request: a row with no second page was never read.
+        unread.push({ name: `${topic}/${q.id}`, q, why, refused: Boolean(url) && !lone });
         skipped.add(q.id);
       }
     }

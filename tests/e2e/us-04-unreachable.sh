@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # US-04 (error): a website that refuses is "not checked", and an old question there does not stop a
 # pull request. A new or changed question there does, and so do more than 20 questions, no network,
-# a dead page or a missing quote. The real script runs on a copy, against a local fake server.
+# a dead page or a missing quote. A robot's waiting page is a refusal. On a push to main, a changed
+# row that the pull request read may stay not checked. The real script runs on a copy, against a
+# local fake server.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 COPY="$E2E_TMP/copy"
@@ -31,6 +33,7 @@ const words = (url) => facts.flatMap((q) =>
 let [part, answer, tries] = (process.env.FAULT ?? "").split(" ");
 const seen = new Map(); // how often each address was asked
 const page = (title, text) => `<title>${title}</title><main>${text}</main>`;
+const waiting = (text = "other words") => page("One moment, please...", text);
 let left = Number(tries ?? Infinity);
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://fake").searchParams.get("u");
@@ -38,6 +41,12 @@ const server = http.createServer((req, res) => {
   seen.set(url, n);
   if (process.env.CHANGED && url.includes(process.env.CHANGED)) return res.end(page("Changed", "other words"));
   if (part && url.includes(part) && left-- > 0) {
+    if (answer === "waiting") return res.end(waiting());
+    if (answer === "waiting-empty") return res.end(waiting(""));
+    if (answer === "waiting-words") return res.end(waiting(words(url)));
+    if (answer === "like-waiting") return res.end(page("One moment, please... | Members", "other words"));
+    if (answer === "body-waiting") return res.end(page("Members", "One moment, please..."));
+    if (answer === "odd-then-waiting") return res.end(n === 1 ? page("Changed", "other words") : waiting());
     if (answer === "two-odd") return res.end(page(n === 1 ? "First" : "Last", "other words"));
     if (answer === "odd-then-empty") return res.end(n === 1 ? page("Earlier", "other words") : "<main></main>");
     // Odd at once, then the right page after 3 s. "slow-third": odd twice first.
@@ -84,6 +93,7 @@ guide() {
   COPY="$COPY" FAULT="$FAULT" CHANGED="${CHANGED:-}" PAD="${PAD:-}" GITHUB_EVENT_NAME="$EVENT" \
     GITHUB_EVENT_PATH="${EVENT_PATH:-}" GITHUB_ACTIONS="${ACTIONS:-}" CHECK_GUIDE_WAIT_MS="${WAIT:-0}" \
     CHECK_GUIDE_AGAIN_MS="${AGAIN:-60000}" CHECK_GUIDE_LIMIT_MS="${LIMIT:-480000}" \
+    GITHUB_REF="${REF:-refs/heads/main}" CHECK_PROVEN="${PROVEN:-}" \
     node --import="file://$E2E_TMP/${FAKE:-fake}.mjs" "$COPY/scripts/check-guide.mjs" ${TOPIC:-} 2>&1
 }
 # run EVENT [FAULT]: sets OUT and CODE. No saved pages (unless KEEP=1), and no wait between tries.
@@ -222,6 +232,36 @@ AGAIN=500 run pull_request "$SITE slow-second"; exits 1; has "is not on $PAGE" "
 AGAIN=500 TOPIC=economy CHANGED=canadas-economy.html run pull_request "canadas-history.html slow-third"
 exits 1; has "quote not in canadas-economy"; lacks "NOT CHECKED"
 
+# A robot's waiting page (HTTP 200, known whole title, words missing) is a refusal: asked 3 times,
+# then NOT CHECKED. It never passes for a page that was read.
+WAITING='a waiting page, title "One moment, please..."'
+for fault in waiting waiting-empty; do
+  run pull_request "$SITE $fault"; exits 0
+  has "NOT CHECKED: $PAGE ($WAITING)" "$((ALL - 1)) of $ALL questions" "1 not checked" " 0 problem(s)"
+  lacks "is not on" "an empty page"
+  [ "$(asked "$PAGE")" -eq 3 ] || fail "asked $(asked "$PAGE") times, not 3"
+done
+ACTIONS=true run pull_request "$SITE waiting"; exits 0; has "::warning title=check-guide::NOT CHECKED: $PAGE"
+run schedule "$SITE waiting"; exits 3; has "the weekly run needs every page"
+run pull_request "www.canada.ca waiting"; exits 3; has "more than the limit of 20" " 0 problem(s)"
+[ "$(asked "$CANADA")" -eq 3 ] || fail "asked canada.ca $(asked "$CANADA") times, not 3"
+run pull_request "http waiting"; exits 3; has "no page could be read"
+# Waiting, then the page: it passes. A page that holds its words is read, whatever its title.
+run pull_request "$SITE waiting 2"; exits 0; lacks "NOT CHECKED" "is not on"; has "$ALL of $ALL questions"
+run pull_request "$SITE waiting-words"; exits 0; lacks "NOT CHECKED"; has "$ALL of $ALL questions"
+[ "$(asked "$PAGE")" -eq 1 ] || fail "asked $(asked "$PAGE") times, not 1"
+# A title that only contains the words, or words in the body, is still a wrong answer.
+for fault in like-waiting body-waiting; do
+  run pull_request "$SITE $fault"; exits 1; has "is not on $PAGE"; lacks "NOT CHECKED"
+done
+# A real page without the words, then a waiting page: the problem stays.
+run pull_request "$SITE odd-then-waiting"; exits 1; lacks "NOT CHECKED"
+has "is not on $PAGE" 'title "Changed"' "; later tries failed: $WAITING"
+# A saved copy, as with a refusal: the copy stays, and so does its problem.
+run pull_request "$SITE wrong-words"; exits 1
+KEEP=1 run pull_request "$SITE waiting"; exits 1
+has "is not on $PAGE" "from the saved copy; the site was not read now: $WAITING"
+
 # A slow reader gets every line: each problem and the last line. So does the time-limit stop.
 PAD=1 SLOW=3 run pull_request "http wrong-words"; exits 1
 total="$(sed -n 's/.* questions have their quote found.* \([0-9][0-9]*\) problem(s)$/\1/p' <<<"$OUT")"
@@ -261,7 +301,9 @@ jq 'map(if .id == "party-official-opposition-ontario" then .proof = ["Leader of 
   "$OFFICE" > "$E2E_TMP/office.json"
 cp "$E2E_TMP/office.json" "$OFFICE"
 for event in pull_request push ""; do
-  run "$event" "$SITE 403"; exits 3; has "new or changed" "office/party-official-opposition-ontario" "$PAGE"
+  for fault in 403 waiting; do
+    run "$event" "$SITE $fault"; exits 3; has "new or changed" "office/party-official-opposition-ontario" "$PAGE"
+  done
 done
 run pull_request; exits 0; lacks "new or changed"
 # In CI the base is the commit that the event names, not origin/main.
@@ -273,4 +315,80 @@ EVENT_PATH="$E2E_TMP/event.json" run pull_request "$SITE 403"; exits 3; has "new
 # No base to compare with: never guess.
 printf '{"pull_request":{"base":{"sha":"%040d"}}}' 1 > "$E2E_TMP/event.json"
 EVENT_PATH="$E2E_TMP/event.json" run pull_request "$SITE 403"; exits 3; has "cannot read the base"
+
+# A push to main, where the pull request of the push read a changed row: CI gives that pull
+# request's last commit as CHECK_PROVEN. A refusal of the row then passes, and says so.
+g reset -q --hard "$BASE_SHA"
+g update-ref refs/remotes/origin/main "$BASE_SHA"
+# commit_of: the question files as they are now, as a commit beside main. Then main is restored.
+commit_of() {
+  g commit -qam head
+  g rev-parse HEAD
+  g reset -q --hard "$BASE_SHA"
+}
+# recheck ID...: a new "checked" date, so the row's claim changes.
+recheck() {
+  jq --args '(now | strftime("%Y-%m-%d")) as $today | (now - 86400 | strftime("%Y-%m-%d")) as $yesterday
+    | map(if IN(.id; $ARGS.positional[]) then .checked = (if .checked == $today then $yesterday else $today end)
+      else . end)' "$@" < "$OFFICE" > "$E2E_TMP/rechecked.json"
+  cp "$E2E_TMP/rechecked.json" "$OFFICE"
+}
+cp "$E2E_TMP/office.json" "$OFFICE"
+HEAD_SHA="$(commit_of)"
+sed 's/since 1492/since 1500/' "$E2E_TMP/office.json" > "$OFFICE"
+OTHER_SHA="$(commit_of)"
+g branch pr-head "$HEAD_SHA"
+cp "$E2E_TMP/office.json" "$OFFICE" # what main holds after the merge
+ROW=office/party-official-opposition-ontario
+NOW="NOT CHECKED NOW, read in the pull request:"
+for fault in 403 503 silent waiting; do
+  PROVEN="$HEAD_SHA" run push "$SITE $fault"; exits 0
+  has "$NOW $ROW" "1 not checked" " 0 problem(s)"; lacks "STOP:" "::warning"
+done
+ACTIONS=true PROVEN="$HEAD_SHA" run push "$SITE 403"; exits 0; has "::warning title=check-guide::$NOW $ROW"
+# No proof: none found, another claim at that commit, a commit that is not there, or not a commit id.
+for proof in "" "$BASE_SHA" "$OTHER_SHA" "$(printf '%040d' 1)" pr-head "--full-tree"; do
+  PROVEN="$proof" run push "$SITE 403"; exits 3; has "$ROW is new or changed"; lacks "$NOW"
+done
+# Only a push to main. A pull request with the variable set still stops.
+for event in pull_request merge_group workflow_dispatch schedule ""; do
+  PROVEN="$HEAD_SHA" run "$event" "$SITE 403"; exits 3; has "$ROW is new or changed"; lacks "$NOW"
+done
+REF=refs/heads/other PROVEN="$HEAD_SHA" run push "$SITE 403"; exits 3; lacks "$NOW"
+# A proof excuses nothing else: a wrong answer, a dead page, no network, no base to compare with.
+PROVEN="$HEAD_SHA" run push "$SITE wrong-words"; exits 1; has "is not on $PAGE"
+PROVEN="$HEAD_SHA" run push "$SITE 404"; exits 1; has "$PAGE: HTTP 404"
+PROVEN="$HEAD_SHA" FAKE=offline run push; exits 3; has "no page could be read"
+printf '{"before":"%040d"}' 1 > "$E2E_TMP/event.json"
+EVENT_PATH="$E2E_TMP/event.json" PROVEN="$HEAD_SHA" run push "$SITE 403"; exits 3; has "cannot read the base"
+# Row by row: two rows on one page, and the pull request read only one of them.
+cp "$E2E_TMP/seeded.json" "$OFFICE"
+recheck premier-quebec
+ONE_SHA="$(commit_of)"
+recheck premier-quebec leader-opposition-quebec
+PROVEN="$ONE_SHA" run push "assnat.qc.ca 403"; exits 3
+has "$NOW office/premier-quebec" "office/leader-opposition-quebec is new or changed"
+lacks "office/premier-quebec is new or changed" "$NOW office/leader-opposition-quebec"
+# A row with no second page was not read by anyone: a refusal of its page does not excuse it.
+lone() {
+  jq 'map(if .id == "lieutenant-governor-quebec" then del(.also) else . end)' "$E2E_TMP/seeded.json" > "$OFFICE"
+}
+lone
+LONE_SHA="$(commit_of)"
+lone
+PROVEN="$LONE_SHA" run push "gg.ca/en/node/94 403"; exits 3
+has "office/lieutenant-governor-quebec is new or changed"; lacks "$NOW office/lieutenant-governor-quebec"
+# Proven rows still count in the limit of 20.
+g reset -q --hard "$BASE_SHA"
+regions() {
+  for f in "$COPY"/web/src/exam/questions/*.json; do
+    jq 'map(if .chapter == "canadas-regions" then .quote += " " else . end)' "$f" > "$E2E_TMP/regions.json"
+    cp "$E2E_TMP/regions.json" "$f"
+  done
+}
+regions
+MANY_SHA="$(commit_of)"
+regions
+PROVEN="$MANY_SHA" run push "canadas-regions.html 403"; exits 3
+has "$NOW " "more than the limit of 20"; lacks "is new or changed"
 echo "ok US-04 unreachable"

@@ -83,9 +83,9 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | happy: quotes, processes, web copy and action list agree | `tests/e2e/us-04-facts.sh` |
 | error: a made-up quote, a wrong or old office holder, a wrong first name, office or place, a wrong party, a list-only office with no second page, or a chapter with no question is reported | `tests/e2e/us-04-bad-quote.sh` |
 | error: with no network nothing passes, and a process with no source fails | `tests/e2e/us-04-fail-closed.sh` |
-| error: an old question on a refused page is a warning; a new or changed one, more than 20, no network, a dead page or a missing quote fails; one odd answer is asked again and passes | `tests/e2e/us-04-unreachable.sh` |
+| error: an old question on a refused page is a warning; a new or changed one, more than 20, no network, a dead page or a missing quote fails; one odd answer is asked again and passes; a robot's waiting page is a refusal; on a push to `main`, a refused row that the pull request read does not fail | `tests/e2e/us-04-unreachable.sh` |
 | error: the audio check waits and tries again; a refusal stops a pull request only for a new or changed chapter; a missing file always fails | `tests/e2e/us-04-audio.sh` |
 | error: an address that a website sent is printed without its query or fragment, so a bot check cannot put this computer's IP address in a log | `tests/e2e/us-04-redirect-address.sh` |
 | error: the weekly run runs every step and story file and then fails | `tests/e2e/us-04-weekly.sh` |
-| error: only a push run of this repository's `main` can be the base of the checks | `tests/e2e/us-04-green-main.sh` |
+| error: only a push run of this repository's `main` can be the base of the checks, and only a passed `gate` of the merged pull request can vouch for a refused row | `tests/e2e/us-04-green-main.sh` |
 | error: a new or changed item still fails after a slip in the check, after 8 minutes, or when it is on `main` already | `tests/e2e/us-04-broken-copies.sh` |
