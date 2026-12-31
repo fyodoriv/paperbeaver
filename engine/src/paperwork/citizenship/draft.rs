@@ -410,6 +410,15 @@ pub fn keep_version(file: &Path, max: usize) -> Result<Option<PathBuf>, String> 
     Ok(Some(to))
 }
 
+thread_local! {
+    static VERSION_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Lifecycle scope: one thread. How many kept versions it read, for the tests.
+pub fn version_reads() -> usize {
+    VERSION_READS.with(std::cell::Cell::get)
+}
+
 pub fn list_versions(file: &Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(versions_dir(file))
         .into_iter()
@@ -478,6 +487,9 @@ pub fn to_toml(a: &Answers) -> String {
 
 /// The answers of a sealed `.sqv` draft or a plain `.toml` file; empty when missing.
 pub fn read_answers(file: &Path) -> Result<Answers, String> {
+    if file.parent().is_some_and(|d| d.ends_with("versions")) {
+        VERSION_READS.with(|n| n.set(n.get() + 1));
+    }
     let text = if sealed(file) {
         match vault::read_sealed(file, PURPOSE)? {
             Some(b) => String::from_utf8(b).map_err(|_| "the draft is not text".to_string())?,
@@ -498,9 +510,10 @@ pub fn read_answers(file: &Path) -> Result<Answers, String> {
 }
 
 /// The one owner of `_taken`: a worked-out value is held back, so `put` works it out again.
-/// It stays while either rule cannot tell. `held` sets it.
+/// It stays while the police check cannot tell, which includes every draft with no sign day.
+/// `held` sets it.
 pub fn flag_taken(a: &mut Answers, held: bool) {
-    if presence_unknown(a).is_none() && police_countries(a).unknown.is_none() {
+    if police_countries(a).unknown.is_none() {
         a.remove("_taken");
     } else if held {
         a.insert("_taken".into(), json!(true));

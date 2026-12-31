@@ -1972,7 +1972,7 @@ fn restore_with_no_draft_keeps_the_unread_rows_of_the_newest_version() {
     put("head.toml", "pr_date = \"2021-06-03\"\n"); // keeps a version that has the row
     std::fs::remove_file(&file).unwrap();
     let (said, _) = run(&u, &["restore", &before_the_row, "--today", "2026-06-02"]).unwrap();
-    assert!(said.contains("the newest kept version"), "{said}");
+    assert!(said.contains("comes from the kept versions"), "{said}");
     let a = D::read_answers(&file).unwrap();
     let unread = a
         .get("_unread")
@@ -4849,4 +4849,44 @@ fn a_home_not_read_blocks_the_police_check_and_a_job_blocks_neither() {
     assert!(police(&a).is_some_and(|w| w.contains("nomads rows not read")));
     assert!(A::presence_unknown(&a).is_some_and(|w| w.contains("nomads rows not read")));
     assert!(C::derive(&a, &[], TODAY, &[0xab; 32])["sign_date"].is_null());
+}
+
+/// A bad `pr_date` takes the worked-out sign day. The request to work it out again stays in
+/// the draft until the `put` that repairs the date.
+#[test]
+fn a_bad_pr_date_takes_the_sign_day_and_its_repair_gives_it_back() {
+    let mut start = ready_draft();
+    // The tool held the sign day back: the next `put` works it out.
+    start.remove("sign_date");
+    start.insert("_taken".into(), true.into());
+    let u = user("bad-pr-date");
+    let file = D::answers_file(&u);
+    D::write_answers(&file, &start).unwrap();
+    put_text(&u, "bad-pr-date", &toml_of("trips", &start["trips"]));
+    let before = D::read_answers(&file).unwrap();
+    assert!(before.contains_key("sign_date"), "{before:?}");
+    let good = format!("pr_date = {}\n", before["pr_date"]);
+    put_text(&u, "bad-pr-date", "pr_date = \"2027-13-01\"\n");
+    let during = D::read_answers(&file).unwrap();
+    assert!(!during.contains_key("sign_date"), "{during:?}");
+    put_text(&u, "bad-pr-date", &good);
+    let after = D::read_answers(&file).unwrap();
+    assert_eq!(after.get("sign_date"), before.get("sign_date"), "{after:?}");
+}
+
+/// A deleted draft gets the travel record back from the kept versions, also with no `restore`.
+/// A damaged one stays as it is until a `restore`, which other tests cover.
+#[test]
+fn a_collect_over_a_lost_draft_keeps_the_travel_record() {
+    let tag = "lost-travel";
+    let lima = "2025-03-01,2025-09-01,Lima,Peru\n";
+    let (u, _) = collect_nomads(tag, &format!("{HEAD}{OSLO}{lima}"));
+    put_trips(&u, tag, &[("2024-02-01", "2024-02-10")], TODAY);
+    put_trips(&u, tag, &[("2024-02-01", "2024-02-10")], TODAY);
+    std::fs::remove_file(D::answers_file(&u)).unwrap();
+    let out = recollect(&u, tag, &format!("{HEAD}{OSLO}"));
+    assert!(
+        trip_fails(&out).contains("2025-03-01 to 2025-09-01"),
+        "{out}"
+    );
 }

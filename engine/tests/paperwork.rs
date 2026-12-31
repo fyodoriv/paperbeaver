@@ -1656,8 +1656,12 @@ fn a_date_that_cannot_be_used_reopens_an_age_item_marked_na() {
         for (k, v) in &fields {
             broken.fields.insert((*k).into(), (*v).into());
         }
+        let (is, them) = match fields.len() {
+            1 => ("is not a date", "it"),
+            _ => ("are not dates", "them"),
+        };
         let want =
-            format!("cannot tell: the saved {named} is not a date from 1900 to 2100; set it again");
+            format!("cannot tell: the saved {named} {is} from 1900 to 2100; set {them} again");
         for id in &aged {
             let it = item(&broken, id);
             assert_eq!(it.status, "todo", "{id} {fields:?}");

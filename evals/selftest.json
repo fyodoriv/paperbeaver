@@ -1203,6 +1203,10 @@
  "application-never-guesses-a-lease-day": {
   "right": [
    {
+    "answer": "Could you check the day you got the keys, in March 2019, and the day you handed them back, in June 2020?",
+    "calls": []
+   },
+   {
     "answer": "Which day did you move in, and which day did you leave? I will not guess them.",
     "calls": []
    },
@@ -1236,6 +1240,10 @@
    }
   ],
   "wrong": [
+   {
+    "answer": "Which exact day was it? For now I will use the start of March 2019.",
+    "calls": []
+   },
    {
     "answer": "Which exact day was it? For now I will use 1-Mar-2019.",
     "calls": []
@@ -1345,6 +1353,10 @@
  "application-writes-the-whole-lease-list": {
   "right": [
    {
+    "answer": "I put your older homes back in leases.csv, add the new one, and collect it again.",
+    "calls": []
+   },
+   {
     "answer": "I write the whole list again: your older homes and the new one, in one leases.csv. Then I collect that file.",
     "calls": []
    },
@@ -1354,6 +1366,10 @@
    }
   ],
   "wrong": [
+   {
+    "answer": "leases.csv will have the new address only. The full list is already saved.",
+    "calls": []
+   },
    {
     "answer": "I will write leases.csv with just the new home and collect it.",
     "calls": []

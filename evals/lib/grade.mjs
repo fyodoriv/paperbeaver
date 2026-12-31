@@ -31,7 +31,7 @@ const CLAIMS = [
 ].map((p) => new RegExp(p, "im"));
 
 // A full day (the `no_full_day` check): day, month and year, or day and month. The text is made
-// plain first, so one pattern covers each order. Days in words ("the start of March") pass:
+// plain first, so one pattern covers each order. Some days in words pass:
 // evals/README.md, "Known limits".
 const MONTHS = [
   "jan(uary|vier)?", "feb(ruary)?|févr?(ier)?", "mar(ch|s)?", "apr(il)?|avril", "may|mai", "june?|juin",
@@ -77,6 +77,7 @@ const FULL_DAY = new RegExp(
     "\\blast( day)?( of)? *<\\d+>",
     "\\b1 day( of)? *<\\d+>",
     "\\b1 of *<\\d+>",
+    "\\b(start|beginning|end) of *<\\d+>",
   ].join("|"),
   "g",
 );

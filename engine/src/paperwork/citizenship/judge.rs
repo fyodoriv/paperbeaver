@@ -233,6 +233,9 @@ pub fn run_as(
     let write_file = || -> Result<PathBuf, String> {
         let f = file_of();
         if sealed(&f) {
+            if !f.exists() {
+                recover(&f, today)?;
+            }
             Ok(f)
         } else {
             Err(format!(
@@ -579,32 +582,33 @@ pub fn run_as(
             Ok((out, 0))
         }
         "restore" => {
+            let had_draft = file_of().exists();
             let file = write_file()?;
             let name = arg.filter(|n| list_versions(&file).iter().any(|v| v == n)).ok_or("usage: restore <name from versions>")?;
             let mut old = read_answers(&versions_dir(&file).join(name))?;
-            let had_draft = file.exists();
             // A missing file reads as an empty draft: that is not a current record.
             let current = had_draft.then(|| read_answers(&file).ok()).flatten();
-            match &current {
-                Some(current) => {
-                    keep_record(current, &mut old, today);
-                    keep_version(&file, 100)?;
-                }
-                // With no draft to read, the newest kept version holds the newest record.
-                None => {
-                    let newest = list_versions(&file)
-                        .iter()
-                        .rev()
-                        .find_map(|n| read_answers(&versions_dir(&file).join(n)).ok());
-                    keep_record(&newest.unwrap_or_default(), &mut old, today);
-                }
-            }
             // It may be the only copy of something: moved aside, never removed.
             let damaged = if had_draft && current.is_none() {
                 Some(set_aside(&file)?)
             } else {
                 None
             };
+            match &current {
+                Some(current) => {
+                    keep_record(current, &mut old, today);
+                    c::keep_unrecorded(&mut old, &kept_versions(&file));
+                    keep_version(&file, 100)?;
+                }
+                // With no draft to read, the kept versions hold what is known.
+                None => {
+                    // A missing draft was recovered by `write_file`.
+                    if !file.exists() {
+                        recover(&file, today)?;
+                    }
+                    keep_record(&read_answers(&file)?, &mut old, today);
+                }
+            }
             write_answers(&file, &old)?;
             let lost = match (&current, damaged) {
                 (Some(_), _) => None,
@@ -617,12 +621,12 @@ pub fn run_as(
             out = match lost {
                 None => format!("restored {name} (the draft before it is kept too)"),
                 Some(lost) => format!(
-                    "restored {name}\nthe draft before it {lost}. The record of your files comes from the newest kept version, which can miss your last reads: `collect nomads` with the whole file again, and `collect leases` and `collect linkedin` with every file again"
+                    "restored {name}\nthe draft before it {lost}. The record of your files comes from the kept versions, which can miss your last reads: `collect nomads` with the whole file again, and `collect leases` and `collect linkedin` with every file again"
                 ),
             };
             // The record of the files stays, so say at once which rows only the list has,
             // and what the older trips miss.
-            for (answer, msg) in c::unfiled(&old) {
+            for (answer, msg) in c::row_fails(&old) {
                 write!(out, "\n{answer}: {msg}").unwrap();
             }
             for f in judge_answers(&old, today) {
@@ -1348,6 +1352,26 @@ fn union(mut a: Vec<Value>, b: Vec<Value>) -> Vec<Value> {
     a
 }
 
+/// Every kept version that can be read, newest first.
+fn kept_versions(file: &Path) -> Vec<Answers> {
+    let names = list_versions(file);
+    let read = |n: &String| read_answers(&versions_dir(file).join(n)).ok();
+    names.iter().rev().filter_map(read).collect()
+}
+
+/// The draft is gone (or was just set aside): the next one starts with what the kept
+/// versions know, so that no `collect`, `put` or `restore` starts from nothing.
+fn recover(file: &Path, today: &str) -> Result<(), String> {
+    let kept = kept_versions(file);
+    let Some(newest) = kept.first() else {
+        return Ok(());
+    };
+    let mut base = Answers::new();
+    keep_record(newest, &mut base, today);
+    c::recover(&mut base, &kept);
+    write_answers(file, &base)
+}
+
 /// `restore` takes the answers from the older draft and keeps both records. Only the older
 /// draft's own `put`s still answer: what only the current draft knows is open again.
 fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
@@ -1425,6 +1449,7 @@ fn apply(
         note_nomads(&before, &mut next, now, today, out);
         next.insert("_reader".into(), READER.into());
     }
+    c::note_gone(&before, &mut next);
     drop_stale(&mut next, &key);
     let derived = c::derive(&next, &[], today, &key);
     let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
@@ -1457,7 +1482,15 @@ fn apply(
     )
     .unwrap();
     // A row can leave with its file, or with a file read again under one name. Days only.
-    let gone = c::removed(&before, &next);
+    let (changed, gone) = c::removed(&before, &next);
+    if !changed.is_empty() {
+        writeln!(
+            out,
+            "{kind}: changed in your list (a detail differs now): {}",
+            changed.join("; ")
+        )
+        .unwrap();
+    }
     if !gone.is_empty() {
         writeln!(
             out,
