@@ -17,8 +17,8 @@
 // site answered (saved pages can leave one site to ask, so up to 3 others are asked first), and in
 // the weekly run. It stops with exit 3 after 8 minutes: then nothing counts as checked.
 // An office question whose only page is a list that can be months late is NOT CHECKED too.
-// An office page can keep the old proof line after the holder has left. Two wordings prove that the
-// holder left, and are a problem (see saysLeft). A listed possible sign close to the name makes the
+// An office page can keep the old proof line after the holder has left. One wording proves that the
+// holder left, and is a problem (see saysLeft). A listed possible sign close to the name makes the
 // question NOT CHECKED (see SIGNS). The check knows these wordings only: another one can pass.
 // On a push to main, CI sets CHECK_PROVEN to the last commit of the merged pull request when its
 // gate passed (scripts/proven-head.sh). A refused row with the same claim there does not stop the run.
@@ -274,11 +274,11 @@ const CLOSE = 80;
  * The listed possible signs that a holder may have left, with "past <office>" (see mayHaveLeft) and
  * a past date range. A wording that is not here is not seen.
  */
-const SIGNS = [
+export const SIGNS = [
   "resign(?:s|ed|ing|ation)?", "retir(?:e|es|ed|ing|ement)", "step(?:s|ped|ping)? (?:down|back|aside)",
   "replac(?:e|es|ed|ing)", "succeed(?:s|ed|ing)?", "remov(?:e|es|ed|ing|al)", "ended", "expired", "died",
   "the late", "acting", "interim", "outgoing", "until", "no longer", "(?:left|leaves|leaving) office",
-  "former(?:ly)?", "ex-(?!officio)(?=\\p{L})",
+  "former(?:ly)?", "ex-(?!officio)\\p{L}+",
 ];
 const MONTH =
   "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|" +
@@ -299,32 +299,18 @@ function past(date, today) {
 }
 
 /**
- * The words of one line that prove that the holder left, for this name and this office. Only two
- * forms count: "former" or "ex-" directly before the office and the name, or a stated end of the
- * term in the past with "served", "term", "in office" or "held office". A date range alone, or a
- * possessive ("former Premier Ada Someone's father"), proves nothing.
+ * The words of one line that prove that the holder left, for this name and this office. One form
+ * counts: "former" or "ex-" directly before the office and the name. A possessive ("former Premier
+ * Ada Someone's father") or a capital word after the name (a longer name) proves nothing.
  */
-function saysLeft(line, name, { words, place }, today) {
-  // Every form below has one of these words. Most lines have none, and the patterns are slow to build.
-  if (!/former|ex-|served|office|term/i.test(line)) return;
+function saysLeft(line, name, { words, place }) {
+  // The pattern is slow to build, and most lines have neither word.
+  if (!/former|ex-/i.test(line)) return;
   const at = place === "Canada" ? "" : escaped(place);
   const office = `(?<!(?:deputy|vice)[ -])(?:${at && `(?:${at} )?`}(?:${words})${at && `(?: of (?:the )?${at})?`})(?![\\p{L}'-])`;
-  const as = `(?: as (?:the )?${office})`;
-  const tenure = "(?:served|held office|(?:was )?in office)";
-  const last = `(${FULL})(?=\\)?\\s*(?:$|[.;|]))`;
-  const dates = `(?:(?:from )?${FULL}${TO}|(?:to|until) )${last}`;
-  // Group 1 is the name. Group 2, when there is one, is the day the term ended.
-  for (const pattern of [
-    `(?<![\\p{L}-])(?:former |ex-)${office} ${HONOURS}(${name})(?!')`,
-    `(${name}),? ${tenure}${as},? ${dates}`,
-    `${office},? ${HONOURS}(${name}),? ${tenure},?:? ${dates}`,
-    `(${name})'s term${as}? (?:ended|expired)(?: on)? ${last}`,
-    `term of (${name})${as}? (?:ended|expired)(?: on)? ${last}`,
-  ]) {
-    for (const m of line.matchAll(new RegExp(pattern, "dgiu")))
-      // After "former" and the office, the name starts where it stands.
-      if (!m[2] || (wholeName(line, m.indices[1][0]) && past(m[2], today))) return m[0];
-  }
+  const form = new RegExp(`(?<![\\p{L}-])(?:former |ex-)${office} ${HONOURS}${name}(?!')`, "giu");
+  for (const m of line.matchAll(form))
+    if (!/^ \p{Lu}/u.test(line.slice(m.index + m[0].length))) return m[0];
 }
 
 /**
@@ -339,9 +325,9 @@ function mayHaveLeft(text, answer, { words }, today) {
     "iu",
   );
   // A range that ends with a full date is over after that day. One with a year or a month only, in
-  // that year. Two full dates side by side, as in two cells of a row, are a range too.
+  // that year. Two dates side by side, as in two cells of a row, are a range too.
   const end = `(${FULL}|(?:${MONTH},? )?${YEAR})`;
-  const ranges = new RegExp(`(?:(?<!\\d)${YEAR}(?:-\\d\\d-\\d\\d)?\\)?${TO}|${FULL} (?=${FULL}))${end}(?!\\d)`, "giu");
+  const ranges = new RegExp(`(?:(?<!\\d)${YEAR}(?:-\\d\\d-\\d\\d)?\\)?${TO}|(?<!\\d)${end} (?=${end}))${end}(?!\\d)`, "giu");
   const full = new RegExp(`^${FULL}$`, "iu");
   const over = (date) => (full.test(date) ? past(date, today) : Number(date.slice(-4)) <= Number(today.slice(0, 4)));
   // "Charles III" has no surname without its number.
@@ -352,7 +338,7 @@ function mayHaveLeft(text, answer, { words }, today) {
     for (const m of text.matchAll(new RegExp(mention, "giu"))) {
       const close = text.slice(Math.max(0, m.index - CLOSE), m.index + m[0].length + CLOSE);
       if (needsOffice && !office.test(close)) continue;
-      if (sign.test(close) || [...close.matchAll(ranges)].some((r) => over(r[1]))) return close.trim();
+      if (sign.test(close) || [...close.matchAll(ranges)].some((r) => over(r.at(-1)))) return close.trim();
     }
   }
 }
@@ -367,7 +353,7 @@ function gone(page, answer, ask, today) {
   const post = new RegExp(`(${name})${POST}`, "gu");
   const lines = page.split("\n").map((l) => fold(l).replace(post, "$1"));
   for (const line of lines) {
-    const left = saysLeft(line, name, ask, today);
+    const left = saysLeft(line, name, ask);
     if (left) return { left };
   }
   const maybe = mayHaveLeft(lines.join(" "), answer, ask, today);

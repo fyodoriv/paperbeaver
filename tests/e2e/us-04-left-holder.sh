@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# US-04 (error): the old proof line can stay on a page after the holder has left. Only two wordings
-# prove it, and are a problem. A listed possible sign close to the name makes the question NOT
+# US-04 (error): the old proof line can stay on a page after the holder has left. Only one wording
+# proves it, and is a problem. A listed possible sign close to the name makes the question NOT
 # CHECKED. A wording that is not listed can pass.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -14,13 +14,26 @@ left former-before <p>Former Premier Ada Someone lives in Calgary.</p>
 left former-honours <p>The former Premier the Honourable Ada Someone lives in Calgary.</p>
 left former-place-before <p>Former Alberta Premier Ada Someone.</p>
 left ex <p>Ex-Premier Ada Someone.</p>
-left served-as <p>Ada Someone served as Premier from May 24, 2023 to December 1, 2027.</p>
-left served-office-first <p>Premier Ada Someone served from 2023-05-24 to 2027-12-01.</p>
-left served-until <p>Ada Someone served as Premier until December 1, 2027.</p>
-left in-office <p>Premier Ada Someone, in office 24 May 2023 - 1 December 2027</p>
-left held-office <p>Ada Someone held office as Premier until Dec. 1, 2027</p>
-left term-ended <p>Ada Someone's term as Premier ended on December 1, 2027.</p>
-left term-of <p>The term of Ada Someone as Premier expired December 1, 2027.</p>
+maybe served-as <p>Ada Someone served as Premier from May 24, 2023 to December 1, 2027.</p>
+maybe served-office-first <p>Premier Ada Someone served from 2023-05-24 to 2027-12-01.</p>
+maybe served-until <p>Ada Someone served as Premier until December 1, 2027.</p>
+maybe in-office <p>Premier Ada Someone, in office 24 May 2023 - 1 December 2027</p>
+maybe held-office <p>Ada Someone held office as Premier until Dec. 1, 2027</p>
+maybe term-ended <p>Ada Someone's term as Premier ended on December 1, 2027.</p>
+maybe term-of <p>The term of Ada Someone as Premier expired December 1, 2027.</p>
+maybe back-again <p>Ada Someone served as Premier from May 1, 2012 to May 1, 2015. Ada Someone returned in 2023.</p>
+maybe back-list <ul><li>Ada Someone served as Premier from May 1, 2012 to May 1, 2015.</li><li>Ada Someone, Premier 2023 to present</li></ul>
+maybe back-second-term <p>The first term of Ada Someone ended May 1, 2023. The second began that day.</p>
+maybe back-semicolon <p>Ada Someone served as Premier from May 1, 2012 to May 1, 2015; again since June 1, 2023.</p>
+maybe ex-after <p>Ada Someone, ex-Premier of Alberta.</p>
+maybe ex-other-office <p>Ex-Finance Minister Ada Someone spoke.</p>
+maybe ex-mla <p>Ada Someone is an ex-MLA.</p>
+maybe ex-leader <p>Ex-leader Ada Someone</p>
+maybe ex-surname <p>Ex-Premier Someone spoke.</p>
+maybe former-surname-after <p>Former Premier Ada Someone Brown spoke.</p>
+maybe former-junior <p>Former Premier Ada Someone Jr. spoke.</p>
+maybe split-years <table><tr><td>Ada Someone</td><td>2020</td><td>2021</td></tr></table>
+maybe split-months <table><tr><td>Ada Someone</td><td>May 2020</td><td>May 2021</td></tr></table>
 maybe former-after <p>Ada Someone, former Premier of Alberta.</p>
 maybe letters-former <p>Ada Someone, A.O.E., former Premier of Alberta.</p>
 maybe range-dated <p>Ada Someone, Premier from May 24, 2023 to December 1, 2027</p>
@@ -92,7 +105,7 @@ CASES
 export CASES="$E2E_TMP/cases"
 OUT="$(node --input-type=module -e '
 import fs from "node:fs";
-import { pageText, problems } from "./scripts/check-guide.mjs";
+import { pageText, problems, SIGNS } from "./scripts/check-guide.mjs";
 const url = "https://www.alberta.ca/premier";
 const q = { id: "holder", q: "Who is the Premier of Alberta?", place: "alberta", answers: ["Ada Someone", "b2", "c3", "d4"],
   why: "A synthetic question for the test.", level: 1, source: url, checked: "2028-03-01",
@@ -115,6 +128,18 @@ for (const line of fs.readFileSync(process.env.CASES, "utf8").trim().split("\n")
   if (got !== want) console.log(`wrong ${name}: ${got}, not ${want}`);
 }
 console.log(`${n} cases read`);
+// One sample for each listed sign, and each sample fits one sign only. So a sign that is taken off
+// the list, or that can never match, fails here, and so does a new sign with no sample.
+const samples = ["resigned", "retired", "stepped down", "replaced", "succeeded", "removed", "ended", "expired",
+  "died", "the late", "acting", "interim", "outgoing", "until", "no longer", "left office", "formerly", "ex-MLA"];
+const fits = (sign, s) => new RegExp(`(?<!\\p{L})(?:${sign})(?!\\p{L})`, "iu").test(s);
+for (const sign of SIGNS) if (samples.filter((s) => fits(sign, s)).length !== 1) console.log(`wrong sign with no sample: ${sign}`);
+for (const sample of samples)
+  for (const who of ["Ada Someone,", "Premier Someone,"]) {
+    const got = level(`<p>${who} ${sample}.</p>`);
+    if (got !== "maybe") console.log(`wrong sample ${who} ${sample}: ${got}, not maybe`);
+  }
+console.log(`${samples.length} signs read`);
 // The second page of a question is read the same way.
 const second = "https://manitobalg.ca/";
 const two = { ...q, also: { source: second, proof: ["Premier of Alberta, Ada Someone"] } };
@@ -128,7 +153,7 @@ for (const line of ["Ada Someone resigned at 203.0.113.7", "Ada Someone served a
   console.log(`quoted: ${said.join()} ${doubts.holder ?? ""}`);
 }
 ')"
-has "$(grep -c . "$CASES") cases read" "second page: none left maybe"
+has "$(grep -c . "$CASES") cases read" "18 signs read" "second page: none left maybe"
 lacks "wrong " "203.0.113.7" "2027-12-01"
 has 'resigned at ###.#.###.#' 'served as Premier from ####-##-## to ####-##-##'
 echo "ok US-04 left holder"

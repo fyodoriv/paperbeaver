@@ -73,14 +73,14 @@ it names no current office holder.
   Scotia and Yukon. Each run lists them as NOT CHECKED, and a new or changed one fails a pull
   request. The page tells the learner too, and sends them to the province's or territory's website.
 - A page can keep the old proof line after the holder has left. The check reads wording, and free
-  wording on a live page is not proof, so there are two levels. The check fails only on proof for the
-  office asked and the holder's name: "former" or "ex-" directly before them (not a possessive), or a
-  past end of the term with "served", "held office", "in office" or "term". A date range alone never
-  fails. A listed possible sign (`SIGNS` in the check, "past" with an office, or a past date range) at
+  wording on a live page is not proof, so there are two levels. The check fails only on one form, for
+  the office asked and the holder's name: "former" or "ex-" directly before them (not a possessive,
+  not a longer name). A stated end of a term does not fail, because the holder can have come back.
+  A listed possible sign (`SIGNS` in the check, "past" with an office, or a past date range) at
   most 80 characters from the full name, or from the surname with the office, makes the question NOT
   CHECKED with a warning, and a person looks. Lines are read together there.
 - **Limit**: the check knows a listed set of wordings. A wording outside it can pass while the old
-  proof line stays on the page.
+  proof line stays on the page. A longer name such as "..., Jr." or "... de Brown" can still fail.
 - Every digit in website text that the checks print is "#", and control characters are spaces. Known
   limits: hex letters of an address can stay, and named entities such as `&colon;` are not decoded.
 - Most other office questions have one page. The check proves that this page still says it, not that

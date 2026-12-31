@@ -37,14 +37,14 @@ own `source` and `proof`) that is not one of them.
 A page can keep the old proof line and also say the holder has left. The check knows a listed set of
 wordings. **A wording outside it can pass while the old proof line stays on the page.**
 
-- **A problem (the check fails)** only on proof, for the office asked and this holder's name:
-  - "former" or "ex-" directly before them. A possessive does not count ("former ... Ada Someone's father").
-  - A past end of the term with "served", "held office", "in office" or "term", such as "served as
-    Premier until May 1, 2025". The date has its day and ends the sentence.
-  - A date range alone never fails.
+- **A problem (the check fails)** only on one form, for the office asked and this holder's name:
+  "former" or "ex-" directly before them. A possessive does not count ("former ... Ada Someone's father").
+  A capital word right after the name means a longer name, and does not fail.
+  Limits: "..., Jr." and "... de Brown" after the name still fail. So does "former" for a holder who came back.
 - **NOT CHECKED, with a warning** for a listed sign close to the name: the words in `SIGNS` in
   `scripts/check-guide.mjs` (such as "resigned", "retired", "replaced", "succeeded", "died", "the
-  late", "acting", "former"), "past" with an office, or a past date range. The line quotes the words.
+  late", "acting", "former", "ex-"), "past" with an office, or a past date range. A stated end of a term is such a sign, not a
+  problem. The line quotes the words.
   Open the page and look. The row is not counted as checked. It does not turn main red, but a new or
   changed row does not pass a pull request.
 

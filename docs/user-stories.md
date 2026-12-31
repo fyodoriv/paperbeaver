@@ -83,7 +83,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 |---|---|
 | happy: quotes, processes, web copy and action list agree | `tests/e2e/us-04-facts.sh` |
 | error: a made-up quote, a wrong or old office holder, a wrong first name, office or place, a wrong party, a late-list office with no second page, or a chapter with no question is reported | `tests/e2e/us-04-bad-quote.sh` |
-| error: a page with proof that the holder left ("former Premier NAME", or a past end of the term) fails; a listed possible sign close to the name makes the question NOT CHECKED with a warning; a wording outside the list can pass | `tests/e2e/us-04-left-holder.sh` |
+| error: a page with "former Premier NAME" or "ex-Premier NAME" fails; a listed possible sign close to the name makes the question NOT CHECKED with a warning; a wording outside the list can pass | `tests/e2e/us-04-left-holder.sh` |
 | error: with no network nothing passes, and a process with no source fails | `tests/e2e/us-04-fail-closed.sh` |
 | error: an old question on a refused page is a warning; a new or changed one, more than 20, no network, a dead page or a missing quote fails; one odd answer is asked again and passes; a robot's waiting page is a refusal; on a push to `main`, up to 20 refused rows that the pull request read do not fail | `tests/e2e/us-04-unreachable.sh` |
 | error: the audio check waits and tries again; a refusal stops a pull request only for a new or changed chapter; a missing file always fails | `tests/e2e/us-04-audio.sh` |
