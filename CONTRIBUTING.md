@@ -28,6 +28,9 @@ page removal against the three-second test timer, with half a second to observe 
 It counts that run's cleanup processes at five seconds and stops any that are still running.
 The production timer checks are in `engine/tests/citizenship_safety.rs`.
 
+When a test needs the report text more than once for one draft, use a fresh report folder
+for each call and read the page immediately. An earlier timer can still remove a reused page.
+
 ## Office holders
 
 Local questions are the entries with `place` in `web/src/exam/questions/office.json`. To add or change

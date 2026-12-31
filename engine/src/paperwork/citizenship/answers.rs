@@ -9,7 +9,7 @@ use super::collect::{self as c, trips_from_stays};
 use crate::paperwork::facts::{
     self, CHECKLIST_AS_OF, CHECKLIST_PAGE, CHECKLIST_REVIEW_BY, CHECKLIST_VERSION,
 };
-use crate::paperwork::store::{self, Period, ProcessState, Trip};
+use crate::paperwork::store::{self, Period, ProcessState, Trip, real_year};
 use chrono::{Datelike, Duration, Months, NaiveDate};
 use regex::Regex;
 use serde::Serialize;
@@ -217,6 +217,10 @@ pub fn is_day(s: &str) -> bool {
 pub fn vday(v: Option<&Value>) -> Option<&str> {
     v.and_then(Value::as_str).filter(|s| is_day(s))
 }
+/// The sign day, if it is one that can be. Nothing is computed from 9999-12-31.
+fn sign_of(a: &Answers) -> Option<&str> {
+    vday(get(a, "sign_date")).filter(|s| parse_day(s).is_some_and(real_year))
+}
 pub fn iso(d: NaiveDate) -> String {
     d.format("%Y-%m-%d").to_string()
 }
@@ -324,37 +328,45 @@ pub struct Presence {
     pub shared_counted: i64,
 }
 
-/// Days in Canada before `sign`, from the answers. The counting rule and its search for the
-/// earliest sign day live in one place: `store::presence`, which `paperwork presence` uses.
-pub fn presence(
-    pr: &str,
-    sign: &str,
-    trips: &[(String, String)],
-    temps: &[(String, String)],
-    today: &str,
-) -> Option<Presence> {
-    if !is_day(pr) || !is_day(sign) {
-        return None;
-    }
+/// The rows of the day count, every one kept: the gate is in `store::presence`.
+fn count_state(a: &Answers) -> ProcessState {
+    let day = |v: Option<&Value>| match v {
+        None | Some(Value::Null) => String::new(),
+        Some(v) => v.as_str().map_or_else(|| v.to_string(), str::to_string),
+    };
     let mut ps = ProcessState::default();
-    ps.fields.insert("pr_date".into(), pr.into());
-    ps.trips = trips
+    ps.fields.insert("pr_date".into(), day(a.get("pr_date")));
+    ps.trips = list(a, "trips")
         .iter()
-        .map(|(left, returned)| Trip {
-            left: left.clone(),
-            returned: returned.clone(),
+        .map(|t| Trip {
+            left: day(t.get("left")),
+            returned: day(t.get("returned")),
             where_: None,
         })
         .collect();
-    ps.temp_periods = temps
+    ps.temp_periods = list(a, "temp_periods")
         .iter()
-        .map(|(from, to)| Period {
-            from: from.clone(),
-            to: to.clone(),
+        .map(|t| Period {
+            from: day(t.get("from")),
+            to: day(t.get("to")),
         })
         .collect();
+    ps
+}
+
+/// The one count of a draft: the days in Canada before `sign`, or None when the answers
+/// give no count. `presence_unknown` says why. The counting rule and its search for the
+/// earliest sign day live in `store::presence`, which `paperwork presence` uses.
+pub fn count(a: &Answers, sign: &str, today: &str) -> Option<Presence> {
+    vday(get(a, "pr_date"))?;
+    let no_list = |k| get(a, k).is_some_and(|v| !v.is_array());
+    // A row a collect could not read may be an absence.
+    if !is_day(sign) || no_list("trips") || no_list("temp_periods") || unread(a).is_some() {
+        return None;
+    }
     // It fails only for a sign day that is no date, which is refused above.
-    let p = store::presence(&facts::citizenship(), &ps, Some(sign), d(today)).ok()??;
+    let p =
+        store::presence(&facts::citizenship(), &count_state(a), Some(sign), d(today)).ok()??;
     Some(Presence {
         total: p.total,
         needed: p.needed,
@@ -367,24 +379,65 @@ pub fn presence(
     })
 }
 
-/// Trips and stays as (left, returned) pairs with valid days.
-pub fn trip_spans(a: &Answers) -> Vec<(String, String)> {
-    list(a, "trips")
-        .iter()
-        .filter_map(|t| {
-            let (l, r) = (vday(t.get("left"))?, vday(t.get("returned"))?);
-            Some((l.to_string(), r.to_string()))
-        })
-        .collect()
+/// The saved trips that have usable days.
+fn good_trips(a: &Answers) -> Vec<Trip> {
+    let mut trips = count_state(a).trips;
+    trips.retain(|t| store::row_why("left", &t.left, "returned", &t.returned).is_none());
+    trips
 }
-pub fn temp_spans(a: &Answers) -> Vec<(String, String)> {
-    list(a, "temp_periods")
-        .iter()
-        .filter_map(|t| {
-            let (f, to) = (vday(t.get("from"))?, vday(t.get("to"))?);
-            Some((f.to_string(), to.to_string()))
-        })
-        .collect()
+
+/// The rows a part of the application cannot use: one entry for each, naming the row and
+/// every field that is wrong.
+fn bad_rows(a: &Answers) -> Vec<(&'static str, String)> {
+    let mut out = vec![];
+    let lists: [(&str, &str, &str, &[&str]); 4] = [
+        ("trips", "left", "returned", &["country"]),
+        ("temp_periods", "from", "to", &[]),
+        ("addresses", "from", "to", &["address", "city", "country"]),
+        ("activities", "from", "to", &["what", "city", "country"]),
+    ];
+    for (k, first, last, need) in lists {
+        if get(a, k).is_some_and(|v| !v.is_array()) {
+            out.push((k, format!("`{k}` is not a list")));
+        }
+        for (i, row) in list(a, k).iter().enumerate() {
+            let at = format!("`{k}` row {}", i + 1);
+            let open = open_end(row).filter(|_| k != "trips" && k != "temp_periods");
+            out.extend(row_fault(row, first, last, open, need).map(|w| (k, format!("{at}: {w}"))));
+            match row.get("stays").filter(|_| k == "trips") {
+                None | Some(Value::Null) => {}
+                Some(Value::Array(stays)) => {
+                    for (j, s) in stays.iter().enumerate() {
+                        let why = row_fault(s, "from", "to", None, &["country"]);
+                        out.extend(why.map(|w| (k, format!("{at} stay {}: {w}", j + 1))));
+                    }
+                }
+                Some(_) => out.push((k, format!("{at}: `stays` is not a list"))),
+            }
+        }
+    }
+    out
+}
+
+/// A home or a job can still go on.
+fn open_end(row: &Value) -> Option<&'static str> {
+    (sfield(row, "to") == Some("present")).then_some("present")
+}
+
+fn row_fault(
+    row: &Value,
+    first: &str,
+    last: &str,
+    open: Option<&str>,
+    need: &[&str],
+) -> Option<String> {
+    let mut why: Vec<String> = span(row, first, last, open).err().into_iter().collect();
+    for k in need {
+        if !truthy(row.get(k)) || sfield(row, k).is_some_and(|s| s.trim().is_empty()) {
+            why.push(format!("`{k}` is missing"));
+        }
+    }
+    (!why.is_empty()).then(|| why.join(", "))
 }
 
 #[derive(Debug, Clone)]
@@ -394,14 +447,243 @@ struct Stay {
     to: String,
 }
 
+/// Why a value is no day a count can use.
+pub fn day_fault(v: Option<&Value>) -> Option<&'static str> {
+    match v {
+        None | Some(Value::Null) => Some("is missing"),
+        Some(v) => match v.as_str().and_then(parse_day) {
+            None => Some("is not a date"),
+            Some(d) if !real_year(d) => Some("is not a year from 1900 to 2100"),
+            Some(_) => None,
+        },
+    }
+}
+
+/// What is wrong with a day a count needs, or None when it can be used.
+fn unusable_day(a: &Answers, key: &str) -> Option<String> {
+    day_fault(get(a, key)).map(|why| format!("`{key}` {why}"))
+}
+
+/// The first and last day of a row, or why a count cannot use it. `open` is the day a row
+/// with no end day, or "present", runs to.
+fn span<'a>(
+    row: &'a Value,
+    from: &str,
+    to: &str,
+    open: Option<&'a str>,
+) -> Result<(&'a str, &'a str), String> {
+    let day = |k: &str| match day_fault(row.get(k)) {
+        Some(why) => Err(format!("`{k}` {why}")),
+        None => Ok(sfield(row, k).unwrap_or_default()),
+    };
+    let first = day(from)?;
+    if let Some(open) = open
+        && (!truthy(row.get(to)) || sfield(row, to) == Some("present"))
+    {
+        return Ok((first, open));
+    }
+    let last = day(to)?;
+    if last < first {
+        return Err(format!("`{to}` is before `{from}`"));
+    }
+    Ok((first, last))
+}
+
+/// The rows of a list a count reads. A value that is no list is said.
+fn count_rows<'a>(a: &'a Answers, k: &str, unusable: &mut Vec<String>) -> &'a [Value] {
+    if get(a, k).is_some_and(|v| !v.is_array()) {
+        unusable.push(format!("`{k}` is not a list"));
+    }
+    list(a, k)
+}
+
+/// The country of a row and its days, when both can be used. Each fault is added to
+/// `unusable`: no row is left out without a word.
+fn stay(
+    row: &Value,
+    at: &str,
+    days: Result<(&str, &str), String>,
+    unusable: &mut Vec<String>,
+) -> Option<Stay> {
+    let country = sfield(row, "country").unwrap_or("");
+    if country.trim().is_empty() {
+        unusable.push(format!("{at}: `country` is missing"));
+    }
+    let (from, to) = days
+        .map_err(|why| unusable.push(format!("{at}: {why}")))
+        .ok()?;
+    (!country.trim().is_empty()).then(|| Stay {
+        country: country.into(),
+        from: from.into(),
+        to: to.into(),
+    })
+}
+
+/// What the police count finds.
+#[derive(Debug, Clone)]
+pub struct Police {
+    /// Countries that need a certificate, each with the last day there.
+    pub need: Vec<(String, String)>,
+    /// Why there may be more. With this, an empty `need` is never "none needed".
+    pub unknown: Option<String>,
+}
+
 /// Countries that need a police certificate: 183+ days in a row there in the 4 years before
 /// signing, since age 18, before or after PR; not the country lived in right before PR.
-pub fn police_countries(a: &Answers) -> Vec<(String, String)> {
-    let Some(sign) = vday(get(a, "sign_date")) else {
+pub fn police_countries(a: &Answers) -> Police {
+    let mut why: Vec<String> = unusable_day(a, "sign_date").into_iter().collect();
+    if get(a, "trips").is_none() {
+        why.push("`trips` is missing".into());
+    }
+    if get(a, "addresses").is_none_or(|v| v.as_array().is_some_and(Vec::is_empty)) {
+        why.push("`addresses` is missing".into());
+    }
+    let need = countries_before(a, sign_of(a), &mut why);
+    why.extend(unread(a));
+    // A home a file gave and nobody answered may be the one abroad.
+    let homes = super::collect::row_fails(a).into_iter();
+    why.extend(homes.filter(|f| f.0 == "addresses").map(|f| f.1));
+    Police {
+        need,
+        unknown: (!why.is_empty()).then(|| {
+            format!(
+                "cannot tell if a police certificate is needed: {}",
+                why.join("; ")
+            )
+        }),
+    }
+}
+
+/// The travel rows a collect dropped. Each may be a trip or a stay abroad, so there is no
+/// count and no police check until a `put` of the trips or a new collect answers them.
+fn unread(a: &Answers) -> Option<String> {
+    let notes = list(a, "_unread").iter().filter_map(|u| sfield(u, "note"));
+    let notes: Vec<&str> = notes.collect();
+    (!list(a, "_unread").is_empty()).then(|| format!("nomads rows not read: {}", notes.join("; ")))
+}
+
+/// The rows of the day count in Canada that cannot be used.
+fn away_faults(a: &Answers) -> Vec<String> {
+    let mut unusable = vec![];
+    for k in ["trips", "temp_periods"] {
+        count_rows(a, k, &mut unusable);
+    }
+    unusable.extend(store::row_faults(&count_state(a)));
+    unusable
+}
+
+/// Says that the days in Canada cannot be counted, and which value is missing.
+pub fn presence_unknown(a: &Answers) -> Option<String> {
+    let mut why: Vec<String> = ["pr_date", "sign_date"]
+        .iter()
+        .filter_map(|k| unusable_day(a, k))
+        .collect();
+    if get(a, "trips").is_none() {
+        why.push("`trips` is missing".into());
+    }
+    why.extend(away_faults(a));
+    why.extend(unread(a));
+    (!why.is_empty()).then(|| {
+        format!(
+            "cannot tell if you have enough days in Canada: {}",
+            why.join("; ")
+        )
+    })
+}
+
+/// The checks of answered questions that start from the sign day, said when there is none
+/// to start from. Each entry is a finding id and what to say.
+pub fn window_unknown(a: &Answers) -> Vec<(&'static str, String)> {
+    let Some(why) = unusable_day(a, "sign_date") else {
+        return vec![];
+    };
+    [
+        ("birth_date", "age", "cannot tell your age on the sign day"),
+        (
+            "addresses",
+            "addresses",
+            "cannot tell if addresses cover the 5 years",
+        ),
+        (
+            "activities",
+            "activities",
+            "cannot tell if activities cover the 5 years",
+        ),
+        ("taxes", "taxes", "cannot tell which tax years are needed"),
+        (
+            "passports",
+            "passports",
+            "cannot tell if passports cover the 5 years",
+        ),
+    ]
+    .into_iter()
+    .filter(|(key, ..)| get(a, key).is_some())
+    .map(|(_, id, text)| (id, format!("{text}: {why}")))
+    .collect()
+}
+
+/// The count itself. It adds to `unusable` each row it could not use, with the reason.
+fn countries_before(
+    a: &Answers,
+    sign: Option<&str>,
+    unusable: &mut Vec<String>,
+) -> Vec<(String, String)> {
+    let open = sign.unwrap_or("present");
+    let mut stays: Vec<Stay> = vec![];
+    for (i, t) in count_rows(a, "trips", unusable).iter().enumerate() {
+        let at = format!("`trips` row {}", i + 1);
+        let whole = stay(t, &at, span(t, "left", "returned", None), unusable);
+        let inner = match t.get("stays") {
+            None | Some(Value::Null) => &[][..],
+            Some(Value::Array(s)) => s,
+            Some(_) => {
+                unusable.push(format!("{at}: `stays` is not a list"));
+                &[]
+            }
+        };
+        // The day you leave and the day you come back count too: a missing certificate
+        // costs more than an extra one.
+        if inner.is_empty() {
+            stays.extend(whole);
+            continue;
+        }
+        let mut own: Vec<Stay> = inner
+            .iter()
+            .enumerate()
+            .filter_map(|(j, s)| {
+                let at = format!("{at} stay {}", j + 1);
+                stay(s, &at, span(s, "from", "to", None), unusable)
+            })
+            .collect();
+        // Inside one trip a short gap is travel, as when the trip was made: it does not
+        // end a stay in a country.
+        own.sort_by_key(|s| (s.country.to_lowercase(), s.from.clone()));
+        own.dedup_by(|s, last| {
+            let same =
+                last.country.eq_ignore_ascii_case(&s.country) && s.from <= plus_days(&last.to, 2);
+            if same && s.to > last.to {
+                last.to = s.to.clone();
+            }
+            same
+        });
+        stays.extend(own);
+    }
+    let mut homes: Vec<Stay> = vec![];
+    for (i, x) in count_rows(a, "addresses", unusable).iter().enumerate() {
+        if !sfield(x, "country").is_some_and(|c| c.eq_ignore_ascii_case("canada")) {
+            let at = format!("`addresses` row {}", i + 1);
+            homes.extend(stay(x, &at, span(x, "from", "to", Some(open)), unusable));
+        }
+    }
+    stays.extend(homes.iter().cloned());
+    let Some(sign) = sign else {
         return vec![];
     };
     let back = minus_months(sign, 12 * POLICE_YEARS as u32);
-    let adult = vday(get(a, "birth_date"))
+    // A birth day that cannot be used cuts nothing off.
+    let adult = get(a, "birth_date")
+        .filter(|b| day_fault(Some(b)).is_none())
+        .and_then(Value::as_str)
         .map(|b| {
             iso(d(b)
                 .checked_add_months(Months::new(12 * AGE_MIN as u32))
@@ -409,73 +691,15 @@ pub fn police_countries(a: &Answers) -> Vec<(String, String)> {
         })
         .unwrap_or_else(|| back.clone());
     let from = if adult > back { adult } else { back };
-    let mut stays: Vec<Stay> = vec![];
-    for t in list(a, "trips") {
-        let inner = t
-            .get("stays")
-            .and_then(Value::as_array)
-            .filter(|s| !s.is_empty());
-        if let Some(inner) = inner {
-            let mut own: Vec<Stay> = vec![];
-            for s in inner {
-                if let (Some(f), Some(to)) = (vday(s.get("from")), vday(s.get("to"))) {
-                    own.push(Stay {
-                        country: sfield(s, "country").unwrap_or("").into(),
-                        from: f.into(),
-                        to: to.into(),
-                    });
-                }
-            }
-            // Inside one trip a short gap is travel, as when the trip was made: it does not
-            // end a stay in a country.
-            own.sort_by_key(|s| (s.country.to_lowercase(), s.from.clone()));
-            own.dedup_by(|s, last| {
-                let same = last.country.eq_ignore_ascii_case(&s.country)
-                    && s.from <= plus_days(&last.to, 2);
-                if same && s.to > last.to {
-                    last.to = s.to.clone();
-                }
-                same
-            });
-            stays.extend(own);
-        } else if let (Some(l), Some(r), Some(c)) = (
-            vday(t.get("left")),
-            vday(t.get("returned")),
-            sfield(t, "country"),
-        ) {
-            // The day you leave and the day you come back count too: a missing certificate
-            // costs more than an extra one.
-            if !c.is_empty() {
-                stays.push(Stay {
-                    country: c.into(),
-                    from: l.into(),
-                    to: r.into(),
-                });
-            }
-        }
-    }
-    let mut homes: Vec<Stay> = vec![];
-    for x in list(a, "addresses") {
-        let c = sfield(x, "country").unwrap_or("");
-        if let (false, Some(f)) = (
-            c.is_empty() || c.eq_ignore_ascii_case("canada"),
-            vday(x.get("from")),
-        ) {
-            let to = sfield(x, "to").unwrap_or("");
-            homes.push(Stay {
-                country: c.into(),
-                from: f.into(),
-                to: up_to(to, sign).into(),
-            });
-        }
-    }
-    stays.extend(homes.iter().cloned());
     // Join back-to-back stays in one country.
     stays.sort_by(|p, q| p.from.cmp(&q.from));
     let mut merged: Vec<Stay> = vec![];
     for s in stays {
-        if let Some(last) = merged.last_mut()
-            && last.country.eq_ignore_ascii_case(&s.country)
+        // The latest stay in the same country: a stay elsewhere may sort between the two.
+        if let Some(last) = merged
+            .iter_mut()
+            .rev()
+            .find(|m| m.country.eq_ignore_ascii_case(&s.country))
             && s.from <= plus_days(&last.to, 1)
         {
             if s.to > last.to {
@@ -595,15 +819,6 @@ impl F {
     }
     fn fail(&mut self, id: &str, m: impl Into<String>) {
         self.push(id, "FAIL", m)
-    }
-}
-
-/// A day or "present" as written; anything else is not repeated, as it could be an ID number.
-fn said(s: &str) -> &str {
-    if s.is_empty() || s == "present" || is_day(s) {
-        s
-    } else {
-        "(not a date)"
     }
 }
 
@@ -728,7 +943,7 @@ fn answered_stays(a: &Answers, today: &str) -> Vec<c::Stay> {
 
 /// The stays of one record, cut the way `answered_stays` says.
 fn past_stays(a: &Answers, record: &str, today: &str) -> Vec<c::Stay> {
-    let start = vday(get(a, "sign_date")).map(|s| minus_months(s, 12 * WINDOW_YEARS as u32));
+    let start = sign_of(a).map(|s| minus_months(s, 12 * WINDOW_YEARS as u32));
     let mut stays: Vec<c::Stay> = list(a, record)
         .iter()
         .filter_map(|s| {
@@ -897,14 +1112,7 @@ fn stays_text(stays: &[c::Stay]) -> String {
 /// Says which days two saved trips share, and what they do to the count and the sign day.
 /// It looks only at the saved trips, so it shows with or without any file.
 pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
-    let trips: Vec<store::Trip> = trip_spans(a)
-        .into_iter()
-        .map(|(left, returned)| store::Trip {
-            left,
-            returned,
-            where_: None,
-        })
-        .collect();
+    let trips = good_trips(a);
     let days: Vec<String> = store::shared_days(&trips).into_iter().map(iso).collect();
     if days.is_empty() {
         return None;
@@ -913,34 +1121,46 @@ pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
         "two saved trips share these days: {}; each counts as a day in Canada only if you came home that day and left again; if not, `put` one trip for the whole absence",
         days.join(", ")
     );
-    if let (Some(pr), Some(sign)) = (vday(get(a, "pr_date")), vday(get(a, "sign_date")))
-        && let Some(p) = presence(pr, sign, &trip_spans(a), &temp_spans(a), today)
+    if let Some(sign) = sign_of(a)
+        && let Some(p) = count(a, sign, today)
     {
         let derived = a.get("_sources").and_then(|s| sfield(s, "sign_date")) == Some("derived");
         let needs_shared = p.shared_counted > 0 && p.total - p.shared_counted < p.needed;
+        let short = p.total < p.needed;
         if !derived {
             write!(
                 msg,
-                "; {} of the days counted for your sign day are shared days",
-                p.shared_counted
+                "; {}",
+                store::counted_shared(p.shared_counted, " for your sign day")
             )
             .ok();
             // The owner's day stays. `earliest` is counted without the shared days.
             if needs_shared {
-                let safe = match p.earliest.as_deref() {
-                    Some(day) => format!(": the first day with enough days is {day}"),
+                // Searched from the typed day, or from today when it has passed: never a
+                // day before it, and never one the tool would refuse.
+                let from = sign.max(today);
+                let from_sign = count(a, sign, from);
+                let when = if sign < today { "from today, " } else { "" };
+                let safe = match from_sign.and_then(|p| p.earliest).as_deref() {
+                    Some(day) => format!(": {when}the first day with enough days is {day}"),
                     None => String::new(),
                 };
-                write!(
-                    msg,
-                    "; without them, your sign day {sign} is too early{safe}"
-                )
-                .ok();
+                let even = if short {
+                    "even with the shared days"
+                } else {
+                    "without them"
+                };
+                write!(msg, "; {even}, your sign day {sign} is too early{safe}").ok();
             }
         } else if needs_shared {
+            let needs = if short {
+                "is too early, even with the shared days"
+            } else {
+                "needs shared days"
+            };
             write!(
                 msg,
-                "; the saved sign day {sign} needs shared days: `collect` again, or `put` your own sign_date"
+                "; the saved sign day {sign} {needs}: `collect` again, or `put` your own sign_date"
             )
             .ok();
         } else if p.earliest != p.earliest_with_shared {
@@ -987,10 +1207,7 @@ fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
             },
         );
     }
-    for w in answered_warnings(a, today)
-        .into_iter()
-        .chain(shared_day_warning(a, today))
-    {
+    for w in answered_warnings(a, today) {
         f.warn("trips", w);
     }
     // An older reader skipped rows without a word, and kept no record of them.
@@ -1163,8 +1380,12 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         );
     }
     for k in ["birth_date", "pr_date", "sign_date"] {
-        if has(k) && vday(get(&a, k)).is_none() {
-            f.fail(k, format!("{k} must be a date YYYY-MM-DD"));
+        match vday(get(&a, k)) {
+            None if has(k) => f.fail(k, format!("{k} must be a date YYYY-MM-DD")),
+            Some(day) if !parse_day(day).is_some_and(real_year) => {
+                f.fail(k, format!("{k} must be a year from 1900 to 2100"));
+            }
+            _ => {}
         }
     }
     if let Some(c) = get(&a, "contact") {
@@ -1257,7 +1478,26 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         );
     }
 
-    let Some(sign) = vday(get(&a, "sign_date")).map(str::to_string) else {
+    let broken = bad_rows(&a);
+    for (id, msg) in &broken {
+        f.fail(id, msg.clone());
+    }
+    if let Some(w) = presence_unknown(&a) {
+        f.warn("presence", w);
+    }
+    let police = police_countries(&a);
+    if let Some(w) = &police.unknown {
+        f.warn("police", w.clone());
+    }
+    // Said once: by the presence check when that fails, else on its own.
+    let mut shared = shared_day_warning(&a, today);
+    let Some(sign) = sign_of(&a).map(str::to_string) else {
+        for (id, w) in window_unknown(&a) {
+            f.warn(id, w);
+        }
+        if let Some(w) = shared {
+            f.warn("trips", w);
+        }
         return f.0;
     };
     let sign = sign.as_str();
@@ -1310,34 +1550,34 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         }
     }
 
-    // Trips: well formed, in order, not overlapping.
-    for t in list(&a, "trips") {
-        let (l, r) = (vday(t.get("left")), vday(t.get("returned")));
-        let good = matches!((l, r), (Some(l), Some(r)) if r >= l) && truthy(t.get("country"));
-        if !good {
+    // Trips: in order, not overlapping.
+    let mut st = good_trips(&a);
+    st.sort_by(|p, q| p.left.cmp(&q.left));
+    for w in st.windows(2) {
+        if w[1].left < w[0].returned {
             f.fail(
                 "trips",
-                format!(
-                    "a trip needs left <= returned dates and a country: {} to {}",
-                    said(&js(t.get("left"))),
-                    said(&js(t.get("returned")))
-                ),
+                format!("trips overlap: {} and {}", w[0].left, w[1].left),
             );
-        }
-    }
-    let mut st = trip_spans(&a);
-    st.sort_by(|p, q| p.0.cmp(&q.0));
-    for w in st.windows(2) {
-        if w[1].0 < w[0].1 {
-            f.fail("trips", format!("trips overlap: {} and {}", w[0].0, w[1].0));
         }
     }
 
     // Physical presence.
-    if let (Some(pr), true) = (vday(get(&a, "pr_date")), has("trips"))
-        && let Some(p) = presence(pr, sign, &st, &temp_spans(&a), today)
+    if has("trips")
+        && let Some(p) = count(&a, sign, today)
     {
-        if !p.met {
+        if !p.met
+            && p.shared_counted > 0
+            && let Some(w) = shared.take()
+        {
+            f.fail(
+                "presence",
+                format!(
+                    "{} days in Canada in the 5 years before {sign}, {} needed: {w}",
+                    p.total, p.needed
+                ),
+            );
+        } else if !p.met {
             let e = p
                 .earliest
                 .as_ref()
@@ -1374,31 +1614,20 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
             continue;
         }
         let rows = list(&a, k);
+        // With a row that cannot be used, a gap would be a second thing to fix for one fault.
+        if rows
+            .iter()
+            .any(|x| row_fault(x, "from", "to", open_end(x), &[]).is_some())
+            || !a[k].is_array()
+        {
+            continue;
+        }
         for x in rows {
             let (fr, to) = (js(x.get("from")), js(x.get("to")));
-            if !is_day(&fr) || !(to == "present" || is_day(&to)) || up_to(&to, sign) < fr.as_str() {
+            if up_to(&to, sign) < fr.as_str() {
                 f.fail(
                     k,
-                    format!(
-                        "{k}: each row needs from <= to (a date or present): {} to {}",
-                        said(&fr),
-                        said(&to)
-                    ),
-                );
-            }
-            let need: &[&str] = if k == "addresses" {
-                &["address", "city", "country"]
-            } else {
-                &["what", "city", "country"]
-            };
-            if need.iter().any(|n| !truthy(x.get(*n))) {
-                let what = if k == "addresses" { "address" } else { "what" };
-                f.fail(
-                    k,
-                    format!(
-                        "{k}: the row from {} needs {what}, city and country",
-                        said(&fr)
-                    ),
+                    format!("{k}: the row from {fr} starts after the sign day"),
                 );
             }
         }
@@ -1518,12 +1747,16 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         }
     }
 
+    if let Some(w) = shared {
+        f.warn("trips", w);
+    }
+
     // Police certificates: each country with 183+ days in a row in the last 4 years.
-    if has("trips") && has("addresses") {
-        let need = police_countries(&a);
+    // Missing addresses can only add countries, so what the trips show is said without them.
+    {
         let have = list(&a, "police_certificates");
         let six = minus_months(sign, 6);
-        for (country, last) in &need {
+        for (country, last) in &police.need {
             let c = have
                 .iter()
                 .find(|x| sfield(x, "country").is_some_and(|c| c.eq_ignore_ascii_case(country)));
@@ -1543,7 +1776,7 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
                 Some(_) => f.ok("police", format!("police certificate from {country} is in time")),
             }
         }
-        if need.is_empty() {
+        if police.need.is_empty() && police.unknown.is_none() {
             f.ok("police", "no police certificate needed from the answers");
         }
     }

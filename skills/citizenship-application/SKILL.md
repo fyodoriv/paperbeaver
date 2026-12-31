@@ -117,7 +117,14 @@ kind. Before it, add the row back to the file, or have the owner `put` the check
   misread; zoom in and read it again.
 - A folder with every scratch file: `collect-all <dir>` (file names say the kind).
 - Run `pr-card` before `nomads`: time before PR needs the PR date. `police` also waits for
-  it: it prints "needs sign_date and trips first" until the PR card set the sign day.
+  it: it prints "cannot tell if a police certificate is needed" and names what is missing.
+- **"cannot tell" is not "no".** `police`, `answers`, `status`, `show` and the evidence page say
+  it when a day or list is missing or unusable. Get that value; never tell the owner that no
+  certificate is needed or that the days are enough.
+  `police` can name countries and also say "cannot tell". Say both: ask for those certificates
+  now, and fix the named row, which can add more.
+  A FAIL such as "`trips` row 1: `left` is not a date" means there is no day total and no sign
+  day until that row is right. Do not work one out from the other rows. Fix the row with `put`.
 - nomads.com: click "Expand all N trips" first. Page text and script results are cut near
   1,000 characters, so build the CSV in the page from the table cells' text and read it in
   slices of about 20 rows. Read cell text only: a result that holds link attributes is blocked.
@@ -173,7 +180,7 @@ since the PR date, because each wrong day moves the count by 1.
   - a row with no day, or one an older version answered;
   - a row not read from before the 5-year window, or a one-day trip whose row had no start day
     or no end day.
-- **A trip in another country than the files showed warns.** A `put` can change a stay's
+- **A trip in another country than the files showed warns** (in `put`, `answers`, `police`, `status` and the evidence page). A `put` can change a stay's
   country, and so can a later file. `answers` and `police` name it. Police certificates follow
   the trips. Ask the owner which country is right, then `put` it. If a file was wrong, the
   warning can stay.
@@ -182,7 +189,9 @@ since the PR date, because each wrong day moves the count by 1.
   whole absence. A true homecoming keeps this warning; it does not block. A trip that ends the
   day it starts shares no day. A sign day that the tool works out counts these days as days
   abroad. A sign day you `put` stays, and the warning says how many of its days are shared days.
-  If it needs them, the warning calls the day too early and names the first safe day.
+  If it needs them, or is short even with them, the warning calls the day too early and names the
+  first safe day from that day, or from today, on. It is said once: inside the `presence` FAIL
+  when that check fails. A `put` of trips, `sign_date`, `pr_date` or `temp_periods` prints it.
 - **Lease and LinkedIn rows stay with their file.** A collect replaces only the rows of the files
   it reads. An open row closes in two ways only: its own file (same name and folder) is read again
   and is fine, or the owner `put`s that list. A renamed or moved file is a new file, so then only

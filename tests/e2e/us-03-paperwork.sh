@@ -8,6 +8,15 @@ ok list
 has "Canadian citizenship (adult)" "passport" "permanent resident card"
 ok steps citizenship
 has "presence:" "[only you]"
+# The very first command that saves may be `put` (#68): every folder it makes is private.
+for who in "" sam; do
+  printf 'pr_date = "2022-01-01"\n' >"$E2E_TMP/first.toml"
+  ok ${who:+--user "$who"} citizenship put "$E2E_TMP/first.toml"
+  ok ${who:+--user "$who"} doctor
+  lacks FAIL
+  rm -rf "$PAPERBEAVER_PRIVATE" && mkdir -p "$PAPERBEAVER_PRIVATE"
+done
+
 ok mark citizenship pr-status done
 ok show citizenship
 has "✓ pr-status" "private: dates, notes and files show with --reveal"

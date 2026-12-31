@@ -146,6 +146,11 @@ pub fn parse_day(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
 }
 
+/// A year typed in part (0020) or a filler (9999) is a valid date too, but no one means it.
+pub fn real_year(d: NaiveDate) -> bool {
+    (1900..=2100).contains(&d.year())
+}
+
 fn iso(d: NaiveDate) -> String {
     d.format("%Y-%m-%d").to_string()
 }
@@ -195,7 +200,7 @@ pub fn find(id: &str) -> Result<Process, String> {
 // ── sealed state ─────────────────────────────────────────────────────────────
 /// The paperwork folder, made with mode 700.
 pub fn dir(user_dir: &Path) -> Result<PathBuf, String> {
-    vault::private_dir(&user_dir.join("paperwork"))
+    vault::private_dir(user_dir, &user_dir.join("paperwork"))
 }
 
 fn state_file(user_dir: &Path) -> PathBuf {
@@ -203,7 +208,7 @@ fn state_file(user_dir: &Path) -> PathBuf {
 }
 
 fn files_dir(user_dir: &Path) -> Result<PathBuf, String> {
-    vault::private_dir(&dir(user_dir)?.join("files"))
+    vault::private_dir(user_dir, &dir(user_dir)?.join("files"))
 }
 
 pub fn load(user_dir: &Path) -> Result<State, String> {
@@ -460,8 +465,7 @@ pub fn set_field(ps: &mut ProcessState, key: &str, value: &str) -> Result<(), St
     let Some(d) = parse_day(value) else {
         return Err(format!("{key} must be a date YYYY-MM-DD"));
     };
-    // A year typed in part (0020) is a valid date too, but no one means it.
-    if !(1900..=2100).contains(&d.year()) {
+    if !real_year(d) {
         return Err(format!("{key} must be a year from 1900 to 2100"));
     }
     ps.fields.insert(key.to_string(), value.to_string());
@@ -476,6 +480,9 @@ pub fn add_trip(
 ) -> Result<Trip, String> {
     if parse_day(left).is_none() || parse_day(returned).is_none() {
         return Err("trip dates must be YYYY-MM-DD".into());
+    }
+    if [left, returned].iter().any(|d| day_why(d).is_some()) {
+        return Err("trip dates must be a year from 1900 to 2100".into());
     }
     if returned < left {
         return Err("a trip must end on or after the day it starts".into());
@@ -533,6 +540,9 @@ pub fn remove_trip_on(
 pub fn add_temp_period(ps: &mut ProcessState, from: &str, to: &str) -> Result<(), String> {
     day_or(from)?;
     day_or(to)?;
+    if [from, to].iter().any(|d| day_why(d).is_some()) {
+        return Err("period dates must be a year from 1900 to 2100".into());
+    }
     if to < from {
         return Err("a period must end on or after it starts".into());
     }
@@ -660,6 +670,9 @@ pub struct Presence {
 /// Full days outside Canada on a trip: the day you leave and the day you
 /// return count as in.
 pub fn absent_days(t: &Trip) -> i64 {
+    if row_why("left", &t.left, "returned", &t.returned).is_some() {
+        return 0;
+    }
     match (parse_day(&t.left), parse_day(&t.returned)) {
         (Some(a), Some(b)) => ((b - a).num_days() - 1).max(0),
         _ => 0,
@@ -673,6 +686,74 @@ fn sign_day(ps: &ProcessState, today: NaiveDate) -> NaiveDate {
         .unwrap_or(today)
 }
 
+/// A saved value that is no date from 1900 to 2100.
+fn unusable_field(ps: &ProcessState, key: &str) -> bool {
+    ps.fields
+        .get(key)
+        .is_some_and(|s| !s.is_empty() && !parse_day(s).is_some_and(real_year))
+}
+
+/// Which of these saved dates cannot be used, and what to do.
+fn bad_dates(ps: &ProcessState, fields: [(&str, &str); 2]) -> Option<String> {
+    let bad = fields.iter().filter(|(key, _)| unusable_field(ps, key));
+    let names: Vec<&str> = bad.map(|(_, name)| *name).collect();
+    (!names.is_empty()).then(|| {
+        let names = names.join(" and the ");
+        format!("the saved {names} is not a date from 1900 to 2100; set it again")
+    })
+}
+
+fn day_why(s: &str) -> Option<&'static str> {
+    match parse_day(s) {
+        _ if s.is_empty() => Some("is missing"),
+        None => Some("is not a date"),
+        Some(d) if !real_year(d) => Some("is not a year from 1900 to 2100"),
+        Some(_) => None,
+    }
+}
+
+/// Why a count cannot use a row with these first and last days.
+pub fn row_why(first: &str, from: &str, last: &str, to: &str) -> Option<String> {
+    let day = |name: &str, s: &str| day_why(s).map(|why| format!("`{name}` {why}"));
+    day(first, from)
+        .or_else(|| day(last, to))
+        .or_else(|| (to < from).then(|| format!("`{last}` is before `{first}`")))
+}
+
+/// Each saved trip and temporary period that no count can use, by its place in the list.
+pub fn row_faults(ps: &ProcessState) -> Vec<String> {
+    let at = |list: &str, i: usize, why| format!("`{list}` row {}: {why}", i + 1);
+    let trips = ps.trips.iter().enumerate().filter_map(|(i, t)| {
+        row_why("left", &t.left, "returned", &t.returned).map(|why| at("trips", i, why))
+    });
+    let temps = ps.temp_periods.iter().enumerate().filter_map(|(i, t)| {
+        row_why("from", &t.from, "to", &t.to).map(|why| at("temp_periods", i, why))
+    });
+    trips.chain(temps).collect()
+}
+
+/// Why no day count can be made from the saved values, when one of them cannot be used.
+pub fn cannot_count(ps: &ProcessState) -> Option<String> {
+    let fields = [("pr_date", "PR day"), ("sign_date", "sign day")];
+    let mut why: Vec<String> = bad_dates(ps, fields).into_iter().collect();
+    let rows = row_faults(ps);
+    if !rows.is_empty() {
+        why.push(format!(
+            "{}; in a terminal, remove the row with `untrip` or `untemp`, then add it again",
+            rows.join("; ")
+        ));
+    }
+    (!why.is_empty()).then(|| format!("cannot tell: {}", why.join("; ")))
+}
+
+/// "1 of the days counted is a shared day", with `whose` after "counted".
+pub fn counted_shared(n: i64, whose: &str) -> String {
+    match n {
+        1 => format!("1 of the days counted{whose} is a shared day"),
+        n => format!("{n} of the days counted{whose} are shared days"),
+    }
+}
+
 struct Count {
     start: NaiveDate,
     end: NaiveDate,
@@ -681,6 +762,17 @@ struct Count {
     credit: i64,
     absent: i64,
     total: i64,
+}
+
+impl Presence {
+    /// How to name the shared days this answer stands on: one, or more than one.
+    pub fn shared_words(&self) -> (&'static str, &'static str) {
+        if self.shared_counted > 1 {
+            ("trips share days", "on those days")
+        } else {
+            ("two trips share a day", "that day")
+        }
+    }
 }
 
 // Day counts for any sign day in [lo, hi]: prefix sums over day numbers, so
@@ -800,7 +892,23 @@ pub fn presence(
         return Ok(None);
     };
     let r = &p.rules;
+    // The one gate: with a row that cannot be used there is no count and no sign day.
+    if !row_faults(ps).is_empty() {
+        return Ok(None);
+    }
+    // A saved sign day that cannot be read is not today.
+    if on.is_none() && unusable_field(ps, "sign_date") {
+        return Ok(None);
+    }
     let sign = on.unwrap_or_else(|| sign_day(ps, today));
+    // A date like 9999-12-31 would give a sign day that cannot be. A saved one gives no count,
+    // so that the rest of `status` still works; a typed one is refused.
+    if on.is_some_and(|d| !real_year(d)) {
+        return Err("the sign day must be a year from 1900 to 2100".into());
+    }
+    if !real_year(pr) || !real_year(sign) {
+        return Ok(None);
+    }
     let from = today.max(pr.succ_opt().unwrap_or(pr));
     let horizon = 366 * r.window_years as i64;
     let lo = dn(sign).min(dn(from)) - horizon - 2;
@@ -814,6 +922,8 @@ pub fn presence(
         (0..=horizon)
             .map(|n| from + chrono::Days::new(n as u64))
             .find(|x| counter.at(*x).total >= r.presence_days)
+            // A day after 2100 is one the tool refuses: it is never named.
+            .filter(|x| real_year(*x))
             .map(iso)
     };
     let earliest = first(&careful);
@@ -840,9 +950,10 @@ pub fn presence(
     }))
 }
 
-/// Trips with 183+ days in a row abroad in the 4 years before signing, since
-/// age 18: each may need a police certificate. Counts the day you left and the
-/// day you came back, so a trip right at the line asks for one.
+/// Times away of 183+ days in a row in the 4 years before signing, since age 18:
+/// each may need a police certificate. Counts the day you left and the day you
+/// came back, so a trip right at the line asks for one. Trips that touch count as
+/// one: nothing says you came home on the day one ended and the next began.
 pub fn police_trips(p: &Process, ps: &ProcessState, sign: NaiveDate) -> Vec<Trip> {
     let back = years_before(sign, p.rules.police_years);
     let adult = ps
@@ -851,17 +962,31 @@ pub fn police_trips(p: &Process, ps: &ProcessState, sign: NaiveDate) -> Vec<Trip
         .and_then(|b| parse_day(b))
         .map(|b| years_after(b, p.rules.age_min));
     let from = adult.map_or(back, |a| a.max(back));
-    ps.trips
+    let mut spans: Vec<(NaiveDate, NaiveDate)> = ps
+        .trips
         .iter()
-        .filter(|t| {
-            let (Some(l), Some(r)) = (parse_day(&t.left), parse_day(&t.returned)) else {
-                return false;
-            };
+        .filter_map(|t| Some((parse_day(&t.left)?, parse_day(&t.returned)?)))
+        .collect();
+    spans.sort();
+    let mut joined: Vec<(NaiveDate, NaiveDate)> = vec![];
+    for (left, returned) in spans {
+        match joined.last_mut() {
+            Some(last) if left <= last.1 => last.1 = last.1.max(returned),
+            _ => joined.push((left, returned)),
+        }
+    }
+    joined
+        .into_iter()
+        .filter(|&(l, r)| {
             let (a, b) = (l.max(from), r.min(sign));
             let days = if b < a { 0 } else { (b - a).num_days() + 1 };
             days >= p.rules.police_days
         })
-        .cloned()
+        .map(|(l, r)| Trip {
+            left: iso(l),
+            returned: iso(r),
+            where_: None,
+        })
         .collect()
 }
 
@@ -968,10 +1093,19 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
     let r = &p.rules;
     let sign = sign_day(ps, today);
     let pres = presence(p, ps, None, today)?;
-    let police = police_trips(p, ps, sign);
-    let age = ps
-        .fields
-        .get("birth_date")
+    // An age or a long trip before a sign day that cannot be rules nothing out.
+    let no_sign = unusable_field(ps, "sign_date");
+    let no_police = no_sign || !row_faults(ps).is_empty();
+    let police = if no_police {
+        Vec::new()
+    } else {
+        police_trips(p, ps, sign)
+    };
+    let born = ps.fields.get("birth_date").filter(|b| !b.is_empty());
+    let dates = [("birth_date", "birth date"), ("sign_date", "sign day")];
+    let no_age = born.and_then(|_| bad_dates(ps, dates));
+    let age = born
+        .filter(|_| no_age.is_none())
         .and_then(|b| parse_day(b))
         .map(|b| age_on(b, sign));
     let applies = |it: &Item| -> Applies {
@@ -1005,9 +1139,19 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                     // "Not needed" on a rule-based item comes back when the rule starts
                     // to apply. A police certificate comes back only for a long trip its
                     // "not needed" did not cover. A step with no rule is everyone's.
+                    // Why a rule cannot tell about this item, naming what to correct.
+                    let unknown = match (it.auto, it.when) {
+                        (Some("police"), _) if no_police => cannot_count(ps),
+                        (_, Some("age-18-54")) => {
+                            no_age.as_ref().map(|why| format!("cannot tell: {why}"))
+                        }
+                        _ => None,
+                    };
                     let reopened = saved.is_some_and(|s| {
                         s.mark == "na"
                             && (it.when.is_none()
+                                // A refusal reads no long trip and no age: unknown is never "no".
+                                || unknown.is_some()
                                 || (a == Applies::Yes(true)
                                     && (it.auto != Some("police")
                                         || police
@@ -1050,12 +1194,17 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                             "todo"
                         };
                         why = Some(match &pres {
-                            None => "enter the day you became a permanent resident".into(),
+                            None => cannot_count(ps).unwrap_or_else(|| {
+                                "enter the day you became a permanent resident".into()
+                            }),
                             Some(x) if x.met => {
                                 format!("{} days · {} needed", count(x.total), count(x.needed))
                             }
                             Some(x) if x.needs_shared_day => {
-                                "not certain: two trips share a day, and you have enough days only if you came home that day".into()
+                                let (trips, that) = x.shared_words();
+                                format!(
+                                    "not certain: {trips}, and you have enough days only if you came home {that}"
+                                )
                             }
                             Some(x) => format!("{} short", plural(x.short_by, "day")),
                         });
@@ -1070,6 +1219,9 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                             r.police_days,
                             r.police_years
                         ));
+                    }
+                    if unknown.is_some() && (reopened || it.auto == Some("police")) {
+                        why = unknown;
                     }
                     let files = ps.files.iter().filter(|f| f.item == it.id).count();
                     // Only a rule can make a step not needed, and never the day count.
@@ -1193,7 +1345,8 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
     })
 }
 
-/// The yes or no on the days, with no date and no count (threat model T4).
+/// The answer on the days (yes, no, or not certain), with no date and no count (threat
+/// model T4).
 pub fn presence_answer(p: &Presence) -> Value {
     json!({"met": p.met, "needed": p.needed, "needs_shared_day": p.needs_shared_day})
 }

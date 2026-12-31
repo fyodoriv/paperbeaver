@@ -266,6 +266,41 @@ fn the_police_rule_counts_the_day_you_left_and_came_back() {
 }
 
 #[test]
+fn police_joins_touching_trips() {
+    let sign = NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+    let count = |trips: &[(&str, &str)]| {
+        let mut ps = fresh();
+        store::set_field(&mut ps, "pr_date", "2024-01-01").unwrap();
+        for (l, r) in trips {
+            store::add_trip(&mut ps, l, r, "").unwrap();
+        }
+        store::police_trips(&proc_(), &ps, sign).len()
+    };
+    let (a, b) = (("2025-01-01", "2025-04-11"), ("2025-04-11", "2025-07-20"));
+    assert_eq!(count(&[a, b]), 1);
+    assert_eq!(count(&[b, a]), 1, "in any order");
+    assert_eq!(
+        count(&[a, ("2025-04-12", "2025-07-20")]),
+        0,
+        "a day at home between"
+    );
+    // A trip inside a long one does not cut it short.
+    assert_eq!(
+        count(&[("2025-01-01", "2025-07-20"), ("2025-02-01", "2025-02-03")]),
+        1
+    );
+
+    // "Not needed" comes back when two touching trips add up to a long one.
+    let mut ps = fresh();
+    store::set_field(&mut ps, "pr_date", "2024-01-01").unwrap();
+    store::mark(&mut ps, &proc_(), "police-certificate", "na", None, today()).unwrap();
+    store::add_trip(&mut ps, "2028-01-01", "2028-05-01", "").unwrap();
+    assert_eq!(item(&ps, "police-certificate").status, "na");
+    store::add_trip(&mut ps, "2028-05-01", "2028-08-29", "").unwrap();
+    assert_eq!(item(&ps, "police-certificate").status, "todo");
+}
+
+#[test]
 fn the_police_rule_counts_only_the_4_years_since_age_18() {
     let police = |l: &str, r: &str, birth: Option<&str>| {
         let mut ps = fresh();
@@ -1000,7 +1035,7 @@ fn enough_days_only_with_a_shared_day_is_not_certain() {
     unsure(&json(&owner(&u, &["show", P, "--reveal", "--json"], &[]).said)["presence"]);
     let shown = owner(&u, &["presence", P, "--reveal"], &[]).said;
     assert!(shown.contains("needed · not certain"), "{shown}");
-    let line = "two trips share a day: 1 of the days counted are shared days";
+    let line = "two trips share a day: 1 of the days counted is a shared day";
     assert!(shown.contains(line), "{shown}");
     let day_count = item(&ps_of(&u).unwrap(), "presence");
     assert_eq!(day_count.status, "todo");
@@ -1130,6 +1165,38 @@ fn doctor_finds_folders_that_lost_their_mode() {
 }
 
 #[test]
+fn every_folder_made_or_passed_on_the_way_is_private() {
+    let data = home();
+    let u = data.join("users/sam"); // nothing here yet
+    let deep = u.join("paperwork/citizenship/versions");
+    paperbeaver::paperwork::vault::private_dir(&data, &deep).unwrap();
+    assert_eq!(fails(&u), "", "a first save");
+    assert_eq!(mode(&u), 0o700, "a folder made above paperwork");
+    assert_eq!(mode(u.parent().unwrap()), 0o700);
+
+    // An older version left these open: the next save closes them.
+    chmod(&u.join("paperwork"), 0o755);
+    chmod(&u.join("paperwork/citizenship"), 0o755);
+    paperbeaver::paperwork::vault::private_dir(&data, &deep).unwrap();
+    assert_eq!(fails(&u), "", "a later save");
+}
+
+/// The owner may keep the data folder under a folder of their own that is named `paperwork`.
+#[test]
+fn a_folder_of_the_owner_named_paperwork_keeps_its_mode() {
+    let mine = home().join("own/paperwork");
+    let data = mine.join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    chmod(&mine, 0o755);
+    chmod(&data, 0o755);
+    for tail in ["paperwork", "paperwork/citizenship/versions"] {
+        paperbeaver::paperwork::vault::private_dir(&data, &data.join("users/sam").join(tail))
+            .unwrap();
+        assert_eq!((mode(&mine), mode(&data)), (0o755, 0o755), "{tail}");
+    }
+}
+
+#[test]
 fn doctor_warns_on_a_sealed_leftover_and_fails_on_a_plain_file() {
     let u = home();
     fill(&u);
@@ -1240,5 +1307,371 @@ fn live_check_sends_curls_own_user_agent() {
     assert!(
         !h.iter().any(|(k, _)| k.eq_ignore_ascii_case("user-agent")),
         "custom User-Agent sent: {h:?}"
+    );
+}
+
+#[test]
+fn a_saved_date_far_in_the_future_gives_no_count_and_status_still_works() {
+    for key in ["pr_date", "sign_date"] {
+        let mut ps = fresh();
+        ps.fields.insert("pr_date".into(), "2023-01-01".into());
+        // Saved before `set` refused such years.
+        ps.fields.insert(key.into(), "9999-12-31".into());
+        assert!(
+            store::presence(&proc_(), &ps, None, today())
+                .unwrap()
+                .is_none(),
+            "{key}"
+        );
+        assert!(store::view(&proc_(), &ps, today()).is_ok(), "{key}");
+    }
+    let mut ps = fresh();
+    ps.fields.insert("pr_date".into(), "2023-01-01".into());
+    let said = store::presence(&proc_(), &ps, Some("9999-12-31"), today()).unwrap_err();
+    assert!(said.contains("1900 to 2100"), "{said}");
+}
+
+/// Two days that trips share: the words are plural, and `show` says why the step is open.
+#[test]
+fn shared_days_are_said_in_the_plural_and_show_says_why() {
+    let u = home();
+    store::update(&u, P, |ps, _| {
+        store::set_field(ps, "pr_date", "2027-02-15")?;
+        for (left, back) in [
+            ("2028-03-01", "2028-03-10"),
+            ("2028-03-10", "2028-03-15"),
+            ("2028-03-15", "2028-03-20"),
+        ] {
+            store::add_trip(ps, left, back, "")?;
+        }
+        Ok(())
+    })
+    .unwrap();
+    let text = agent(&u, &["presence", P]).said;
+    assert!(text.contains("trips share days"), "{text}");
+    assert!(text.contains("came home on those days"), "{text}");
+    let shown = owner(&u, &["presence", P, "--reveal"], &[]).said;
+    assert!(
+        shown.contains("trips share days: 2 of the days counted are shared days"),
+        "{shown}"
+    );
+    let why = item(&ps_of(&u).unwrap(), "presence").why.unwrap();
+    assert!(why.contains("trips share days"), "{why}");
+    let show = agent(&u, &["show", P]).said;
+    assert!(show.contains(&why), "{show}");
+    // No date and no count, only what the law asks for (T4).
+    assert!(!why.contains(|c: char| c.is_ascii_digit()), "{why}");
+}
+
+/// Kept on purpose (#74): a saved sign day between the official day and the safe day stays
+/// "not certain", though the person may have come home that day.
+#[test]
+fn a_saved_sign_day_that_needs_a_shared_day_stays_not_certain() {
+    let mut ps = fresh();
+    ps.fields.insert("pr_date".into(), "2027-02-15".into());
+    for (left, back) in [("2028-03-01", "2028-03-10"), ("2028-03-10", "2028-03-20")] {
+        store::add_trip(&mut ps, left, back, "").unwrap();
+    }
+    let at = |ps: &ProcessState| {
+        store::presence(&proc_(), ps, None, today())
+            .unwrap()
+            .unwrap()
+    };
+    let safe = at(&ps).earliest.unwrap();
+    let official = at(&ps).earliest_with_shared.unwrap();
+    assert!(official < safe);
+    ps.fields.insert("sign_date".into(), official);
+    assert!(!at(&ps).met && at(&ps).needs_shared_day);
+    // It clears when the day is moved to the safe day.
+    ps.fields.insert("sign_date".into(), safe);
+    assert!(at(&ps).met && !at(&ps).needs_shared_day);
+}
+
+/// The person's folder may sit under folders of the owner named `paperwork`.
+#[cfg(unix)]
+#[test]
+fn a_saved_state_and_document_change_no_folder_of_the_owner() {
+    home(); // sets the test key and the data folder
+    // Outside the data folder: every folder here is the owner's.
+    let outside = std::env::temp_dir().join(format!("paperbeaver-own-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&outside);
+    let around = outside.join("theirs/paperwork/repo");
+    let u = around.join("private");
+    std::fs::create_dir_all(&u).unwrap();
+    let kept = [
+        around.parent().unwrap().to_path_buf(),
+        around.clone(),
+        u.clone(),
+    ];
+    for f in &kept {
+        chmod(f, 0o755);
+    }
+    fill(&u);
+    assert_eq!(kept.map(|f| mode(&f)), [0o755; 3]);
+    assert_eq!(mode(&u.join("paperwork/files")), 0o700);
+}
+
+/// A saved sign day that cannot be is never read as "not needed" or "no PR date".
+#[test]
+fn a_saved_sign_day_that_cannot_be_is_said_not_to_be_known() {
+    for sign in ["9999-12-31", "soon"] {
+        let u = home();
+        let mut st = store::State::default();
+        let ps = st.processes.entry(P.to_string()).or_default();
+        ps.fields.insert("pr_date".into(), "2024-02-01".into());
+        ps.fields.insert("birth_date".into(), "1990-04-02".into());
+        ps.fields.insert("sign_date".into(), sign.into());
+        // Inside the 4 years before today, so a count from today would use it.
+        ps.trips.push(store::Trip {
+            left: "2029-01-01".into(),
+            returned: "2029-08-01".into(),
+            where_: None,
+        });
+        // Past 54, and a long trip: neither rules anything in or out with no sign day.
+        ps.fields.insert("birth_date".into(), "1950-04-02".into());
+        let view = store::view(&proc_(), ps, today()).unwrap();
+        let mut seen = 0;
+        for i in view.steps.iter().flat_map(|s| &s.items) {
+            let police = i.item.auto == Some("police");
+            if police || i.item.when == Some("age-18-54") {
+                seen += 1;
+                assert_eq!(i.applies, store::MAYBE, "{sign} {}", i.item.id);
+                assert_ne!(i.status, "na", "{sign} {}", i.item.id);
+            }
+            if police {
+                let why = i.why.as_deref().unwrap_or_default();
+                assert!(why.contains("cannot tell"), "{sign}: {why}");
+            }
+        }
+        assert!(seen >= 2, "{seen}");
+        store::save(&u, &st).unwrap();
+        for args in [vec!["show", P], vec!["presence", P]] {
+            let out = run(&u, &args, false, &[]).said;
+            assert!(
+                out.contains("cannot tell") && out.contains("sign day"),
+                "{sign} {args:?}: {out}"
+            );
+            assert!(!out.contains("only ages"), "{sign}: {out}");
+            assert!(!out.contains("became a PR first"), "{sign}: {out}");
+        }
+    }
+}
+
+// ── one gate: a saved row that cannot be used ────────────────────────────────
+
+#[test]
+fn a_writer_refuses_a_year_no_one_could_mean() {
+    let mut ps = fresh();
+    for bad in [
+        "0023-01-01",
+        "0026-01-01",
+        "1899-12-31",
+        "2101-01-01",
+        "2205-01-01",
+    ] {
+        for (from, to) in [(bad, "2025-08-01"), ("2025-01-01", bad)] {
+            let trip = store::add_trip(&mut ps, from, to, "").map(|_| ());
+            let temp = store::add_temp_period(&mut ps, from, to);
+            for said in [trip, temp] {
+                let said = said.expect_err(bad);
+                assert!(
+                    said.contains("1900 to 2100") || said.contains("end"),
+                    "{said}"
+                );
+                assert!(!said.contains(bad), "{said}");
+            }
+        }
+    }
+    assert!(ps.trips.is_empty() && ps.temp_periods.is_empty());
+}
+
+/// A row an older version saved. A trip and a visit have a day each way, so these are all
+/// the faults a saved row can have: its days are typed, and its country is free text.
+#[test]
+fn a_saved_row_that_cannot_be_used_gives_no_count_until_it_is_removed() {
+    let faults = [
+        ("", "2025-08-01"),
+        ("2025-01-01", ""),
+        ("2025-01-01", "2026-13-01"),
+        ("0025-01-01", "2025-08-01"),
+        ("2025-01-01", "2205-08-01"),
+        ("2025-08-01", "2025-01-01"),
+    ];
+    for (from, to) in faults {
+        for trip in [true, false] {
+            let name = format!("trip={trip} {from:?} {to:?}");
+            let u = home();
+            store::update(&u, P, |ps, _| {
+                store::set_field(ps, "pr_date", "2024-02-01")?;
+                store::set_field(ps, "sign_date", "2030-03-01")?;
+                store::add_trip(ps, "2029-01-01", "2029-08-01", "")?;
+                if trip {
+                    ps.trips.push(store::Trip {
+                        left: from.into(),
+                        returned: to.into(),
+                        where_: None,
+                    });
+                } else {
+                    ps.temp_periods.push(store::Period {
+                        from: from.into(),
+                        to: to.into(),
+                    });
+                }
+                Ok(())
+            })
+            .unwrap();
+            let ps = ps_of(&u).unwrap();
+            for on in [None, Some("2030-03-01")] {
+                assert!(
+                    store::presence(&proc_(), &ps, on, today())
+                        .unwrap()
+                        .is_none(),
+                    "{name}"
+                );
+            }
+            let v = store::view(&proc_(), &ps, today()).unwrap();
+            assert!(v.presence.is_none() && v.deadlines.is_empty(), "{name}");
+            let list = if trip {
+                "`trips` row"
+            } else {
+                "`temp_periods` row"
+            };
+            for auto in ["presence", "police"] {
+                let it = items(&v)
+                    .into_iter()
+                    .find(|x| x.item.auto == Some(auto))
+                    .unwrap();
+                let why = it.why.clone().unwrap_or_default();
+                assert!(
+                    why.starts_with("cannot tell") && why.contains(list),
+                    "{name} {auto}: {why}"
+                );
+                assert!(!why.contains("2025"), "{name}: {why}");
+            }
+            assert!(v.trips.iter().all(|t| t.absent < 400), "{name}");
+            for argv in [vec!["show", P], vec!["presence", P]] {
+                for said in [agent(&u, &argv).said, owner(&u, &argv, &[]).said] {
+                    assert!(
+                        said.contains("cannot tell") && said.contains(list),
+                        "{name} {argv:?}: {said}"
+                    );
+                }
+            }
+            // The message names the command; it works on such a row.
+            let verb = if trip { "untrip" } else { "untemp" };
+            assert!(agent(&u, &["presence", P]).said.contains(verb), "{name}");
+            let typed: &[&str] = if trip { &[from, to, ""] } else { &[from, to] };
+            let ran = owner(&u, &[verb, P], typed);
+            assert_eq!(ran.code, 0, "{name}: {}", ran.said);
+            let ps = ps_of(&u).unwrap();
+            assert!(
+                store::presence(&proc_(), &ps, None, today())
+                    .unwrap()
+                    .is_some(),
+                "{name}"
+            );
+        }
+    }
+}
+
+/// The review's first example: a refusal never turns a needed certificate into "not needed".
+#[test]
+fn a_row_that_cannot_be_used_reopens_a_police_item_marked_na() {
+    let count = |ps: &ProcessState| {
+        let v = store::view(&proc_(), ps, today()).unwrap();
+        (v.open, v.total)
+    };
+    let mut ps = fresh();
+    store::set_field(&mut ps, "pr_date", "2024-02-01").unwrap();
+    store::set_field(&mut ps, "sign_date", "2027-03-01").unwrap();
+    store::mark(&mut ps, &proc_(), "police-certificate", "na", None, today()).unwrap();
+    let marked = count(&ps);
+    let row = |from: &str, to: &str| store::Trip {
+        left: from.into(),
+        returned: to.into(),
+        where_: None,
+    };
+    // With no long trip the mark holds, and a broken row opens the item until it is gone.
+    for (field, value) in [("", ""), ("sign_date", ""), ("sign_date", "2027-13-01")] {
+        let mut broken = ps.clone();
+        if !field.is_empty() {
+            broken.fields.insert(field.into(), value.into());
+        }
+        if value.is_empty() {
+            broken.trips.push(row("0025-01-01", "2025-08-01"));
+        }
+        let it = item(&broken, "police-certificate");
+        assert_eq!(it.status, "todo", "{field} {value}");
+        assert!(
+            it.why.unwrap().starts_with("cannot tell"),
+            "{field} {value}"
+        );
+        // It counts as if it was never marked.
+        let mut unmarked = broken.clone();
+        unmarked.items.remove("police-certificate");
+        assert_eq!(count(&broken), count(&unmarked), "{field} {value}");
+        assert_eq!(count(&broken).1, marked.1 + 1);
+    }
+    assert_eq!(item(&ps, "police-certificate").status, "na");
+
+    store::add_trip(&mut ps, "2025-01-01", "2025-09-01", "Mexico").unwrap();
+    let it = item(&ps, "police-certificate");
+    assert_eq!(it.status, "todo");
+    assert!(it.why.unwrap().contains("1 trip of 183+ days"));
+    let open = count(&ps);
+    ps.trips.push(row("0025-01-01", "2025-08-01"));
+    let it = item(&ps, "police-certificate");
+    assert_eq!(it.status, "todo");
+    assert!(it.why.unwrap().starts_with("cannot tell"));
+    assert_eq!(count(&ps), open);
+}
+
+/// The same path for the age rule: a date that cannot be used rules nothing out, and each
+/// item says which date to correct.
+#[test]
+fn a_date_that_cannot_be_used_reopens_an_age_item_marked_na() {
+    let aged: Vec<&str> = proc_()
+        .steps
+        .iter()
+        .flat_map(|s| s.items.iter())
+        .filter(|i| i.when == Some("age-18-54"))
+        .map(|i| i.id)
+        .collect();
+    let mut ps = fresh();
+    store::set_field(&mut ps, "birth_date", "1950-01-01").unwrap();
+    store::set_field(&mut ps, "sign_date", "2027-03-01").unwrap();
+    for id in &aged {
+        store::mark(&mut ps, &proc_(), id, "na", None, today()).unwrap();
+    }
+    for (fields, named) in [
+        (vec![("sign_date", "2027-13-01")], "sign day"),
+        (vec![("birth_date", "1950-13-01")], "birth date"),
+        (vec![("birth_date", "0050-01-01")], "birth date"),
+        (
+            vec![("birth_date", "soon"), ("sign_date", "2027-13-01")],
+            "birth date and the sign day",
+        ),
+    ] {
+        let mut broken = ps.clone();
+        for (k, v) in &fields {
+            broken.fields.insert((*k).into(), (*v).into());
+        }
+        let want =
+            format!("cannot tell: the saved {named} is not a date from 1900 to 2100; set it again");
+        for id in &aged {
+            let it = item(&broken, id);
+            assert_eq!(it.status, "todo", "{id} {fields:?}");
+            assert_eq!(it.why.as_deref(), Some(want.as_str()), "{id} {fields:?}");
+        }
+    }
+    // With good dates the mark holds, and a rule that does apply says so.
+    for id in &aged {
+        assert_eq!(item(&ps, id).status, "na", "{id}");
+    }
+    ps.fields.insert("birth_date".into(), "1990-01-01".into());
+    let it = item(&ps, aged[0]);
+    assert_eq!(
+        it.why.as_deref(),
+        Some("you marked it not needed, but it applies now")
     );
 }
