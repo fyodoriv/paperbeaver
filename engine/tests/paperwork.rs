@@ -1421,11 +1421,29 @@ fn a_saved_sign_day_that_cannot_be_is_said_not_to_be_known() {
         ps.fields.insert("pr_date".into(), "2024-02-01".into());
         ps.fields.insert("birth_date".into(), "1990-04-02".into());
         ps.fields.insert("sign_date".into(), sign.into());
+        // Inside the 4 years before today, so a count from today would use it.
         ps.trips.push(store::Trip {
-            left: "2025-01-01".into(),
-            returned: "2025-08-01".into(),
+            left: "2029-01-01".into(),
+            returned: "2029-08-01".into(),
             where_: None,
         });
+        // Past 54, and a long trip: neither rules anything in or out with no sign day.
+        ps.fields.insert("birth_date".into(), "1950-04-02".into());
+        let view = store::view(&proc_(), ps, today()).unwrap();
+        let mut seen = 0;
+        for i in view.steps.iter().flat_map(|s| &s.items) {
+            let police = i.item.auto == Some("police");
+            if police || i.item.when == Some("age-18-54") {
+                seen += 1;
+                assert_eq!(i.applies, store::MAYBE, "{sign} {}", i.item.id);
+                assert_ne!(i.status, "na", "{sign} {}", i.item.id);
+            }
+            if police {
+                let why = i.why.as_deref().unwrap_or_default();
+                assert!(why.contains("cannot tell"), "{sign}: {why}");
+            }
+        }
+        assert!(seen >= 2, "{seen}");
         store::save(&u, &st).unwrap();
         for args in [vec!["show", P], vec!["presence", P]] {
             let out = run(&u, &args, false, &[]).said;

@@ -408,13 +408,18 @@ pub fn private_dir(root: &Path, path: &Path) -> Result<PathBuf, String> {
     Ok(path.to_path_buf())
 }
 
+/// The folder a file is in. A bare file name is in the one the command runs in.
+pub fn folder_of(path: &Path) -> &Path {
+    match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    }
+}
+
 /// The new file is on disk (fsync) before it replaces the old one, and the
 /// folder after: a power cut leaves the old file or the new one.
 pub fn write_sealed(path: &Path, plain: &[u8], purpose: &str) -> Result<(), String> {
-    let folder = private_dir(
-        &crate::paths::private_root(),
-        path.parent().unwrap_or(Path::new(".")),
-    )?;
+    let folder = private_dir(&crate::paths::private_root(), folder_of(path))?;
     let blob = seal(&ensure_key()?, plain, purpose);
     let tmp = PathBuf::from(format!("{}.{}.tmp", path.display(), to_hex(&random(4))));
     let err = |e: std::io::Error| format!("cannot write {}: {e}", path.display());

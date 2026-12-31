@@ -18,8 +18,8 @@
 //! Errors (usage included) come back as `Err`, exit 2.
 
 use super::answers::{
-    Answers, OLDER_ROW, READER, answered_warnings, country_name, country_warning, judge_answers,
-    judge_screen, parse_day, police_countries, presence_unknown, questions, shared_day_warning,
+    Answers, OLDER_ROW, READER, answered_warnings, country_name, country_warning, day_fault,
+    judge_answers, judge_screen, police_countries, presence_unknown, questions, shared_day_warning,
     uncovered_text,
 };
 use super::collect::{self as c, Partial};
@@ -31,7 +31,6 @@ use super::draft::{
 use super::evidence::{EvidenceInput, evidence_page};
 use super::safe::{check_part, masked};
 use crate::paperwork::cli::{self, Owner};
-use crate::paperwork::store::real_year;
 use crate::paperwork::{presence, vault};
 use chrono::NaiveDate;
 use serde_json::Value;
@@ -422,8 +421,11 @@ pub fn run_as(
                     .flatten();
                 let years = keys
                     .iter()
-                    .filter(|k| odd_year(&part[k.as_str()]))
-                    .map(|k| format!("{k}: a date here is not a year from 1900 to 2100: check it"));
+                    .filter(|k| match k.as_str() {
+                        "pr_date" | "sign_date" | "birth_date" => day_fault(part.get(k.as_str())).is_some(),
+                        k => odd_day(&part[k]),
+                    })
+                    .map(|k| format!("{k}: a date here is not a day from 1900 to 2100: check it"));
                 for w in years.chain(stays).chain(shared) {
                     write!(said, "\nwarning: {w}").unwrap();
                 }
@@ -477,7 +479,7 @@ pub fn run_as(
             for w in [
                 shared_day_warning(&said, today),
                 presence_unknown(&said),
-                police_countries(&said).err(),
+                police_countries(&said).unknown,
             ]
             .into_iter()
             .flatten()
@@ -540,16 +542,16 @@ pub fn run_as(
         }
         "police" => {
             let ans = read_answers(&file_of())?;
-            match police_countries(&ans) {
-                Err(why) => out = why,
-                Ok(need) if need.is_empty() => {
+            let police = police_countries(&ans);
+            for (c, l) in &police.need {
+                writeln!(out, "{c}: needed (last stay ends {l}); issue after that day or within 6 months of signing").unwrap();
+            }
+            match police.unknown {
+                Some(why) => out.push_str(&why),
+                None if police.need.is_empty() => {
                     out = "no police certificate needed (no 183+ days in a row abroad in the last 4 years, from 18)".into();
                 }
-                Ok(need) => {
-                    for (c, l) in need {
-                        writeln!(out, "{c}: needed (last stay ends {l}); issue after that day or within 6 months of signing").unwrap();
-                    }
-                }
+                None => {}
             }
             if let Some(w) = country_warning(&ans, today) {
                 out = format!("{}\n{w}", out.trim_end());
@@ -678,7 +680,7 @@ pub fn run_as(
             });
             let folder = crate::paperwork::vault::private_dir(
                 &crate::paths::private_root(),
-                file.parent().unwrap_or(&dir),
+                crate::paperwork::vault::folder_of(&file),
             )?;
             remove_old_temps(&folder);
             let page = folder.join("evidence.html");
@@ -987,12 +989,18 @@ fn collect_part(
     }
 }
 
-/// A date in a typed value with a year that cannot be.
-fn odd_year(v: &Value) -> bool {
+/// A text in a typed value that is written as a date and is no day a count can use.
+fn odd_day(v: &Value) -> bool {
     match v {
-        Value::String(s) => parse_day(s).is_some_and(|d| !real_year(d)),
-        Value::Array(a) => a.iter().any(odd_year),
-        Value::Object(o) => o.values().any(odd_year),
+        Value::String(s) => {
+            let b = s.as_bytes();
+            b.len() >= 7
+                && b[..4].iter().all(u8::is_ascii_digit)
+                && b[4] == b'-'
+                && day_fault(Some(v)).is_some()
+        }
+        Value::Array(a) => a.iter().any(odd_day),
+        Value::Object(o) => o.values().any(odd_day),
         _ => false,
     }
 }

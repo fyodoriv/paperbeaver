@@ -300,7 +300,7 @@ pub fn status(a: &Answers, today: &str) -> Vec<Row> {
             // A count that could not be made is said, whatever the state of the answer.
             let unknown = match k {
                 "trips" => presence_unknown(a),
-                "police_certificates" => police_countries(a).err(),
+                "police_certificates" => police_countries(a).unknown,
                 _ => window_unknown(a)
                     .into_iter()
                     .find(|(id, _)| *id == k || owner(id) == k)
@@ -367,10 +367,10 @@ pub fn sealed(file: &Path) -> bool {
     file.extension().is_some_and(|e| e == "sqv")
 }
 pub fn versions_dir(file: &Path) -> PathBuf {
-    file.parent().unwrap_or(Path::new(".")).join("versions")
+    vault::folder_of(file).join("versions")
 }
 pub fn proofs_dir(file: &Path) -> PathBuf {
-    file.parent().unwrap_or(Path::new(".")).join("proofs")
+    vault::folder_of(file).join("proofs")
 }
 fn stamp() -> String {
     chrono::Utc::now().format("%Y%m%dT%H%M%S").to_string()

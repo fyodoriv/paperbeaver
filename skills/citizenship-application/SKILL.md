@@ -121,6 +121,8 @@ kind. Before it, add the row back to the file, or have the owner `put` the check
 - **"cannot tell" is not "no".** `police`, `answers`, `status`, `show` and the evidence page say
   it when a day or list is missing or unusable. Get that value; never tell the owner that no
   certificate is needed or that the days are enough.
+  `police` can name countries and also say "cannot tell". Say both: ask for those certificates
+  now, and fix the named row, which can add more.
 - nomads.com: click "Expand all N trips" first. Page text and script results are cut near
   1,000 characters, so build the CSV in the page from the table cells' text and read it in
   slices of about 20 rows. Read cell text only: a result that holds link attributes is blocked.

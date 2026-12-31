@@ -5,7 +5,7 @@
 //! folder (mode 600) and opened on this Mac; never published. Its
 //! Content-Security-Policy lets it load nothing from the network. Pure.
 
-use super::answers::{Answers, country_warning, judge_answers, parse_day, questions};
+use super::answers::{Answers, Police, country_warning, judge_answers, parse_day, questions};
 use super::draft::{Coverage, Row};
 use serde_json::Value;
 
@@ -130,8 +130,7 @@ pub struct EvidenceInput<'a> {
     pub answers: &'a Answers,
     pub rows: &'a [Row],
     pub coverage: &'a Coverage,
-    /// Countries that need a police certificate, or why that cannot be told.
-    pub police: Result<Vec<(String, String)>, String>,
+    pub police: Police,
     /// Proof file name to a data: URI; a missing one shows as "image missing".
     pub images: &'a [(String, String)],
     pub today: &'a str,
@@ -273,20 +272,24 @@ pub fn evidence_page(x: &EvidenceInput) -> String {
         .iter()
         .filter(|r| r.state == "fix" || r.state == "open")
         .collect();
-    let police = match &x.police {
-        Err(why) => format!("<p>{}</p>", esc(why)),
-        Ok(p) if p.is_empty() => "<p>None needed: no stay of 183 days or more in a row in one country in the 4 years before you sign.</p>".into(),
-        Ok(p) => format!(
-            "<ul>{}</ul>",
-            p.iter()
-                .map(|(c, l)| format!(
-                    "<li><b>{}</b>: needed. Your last long stay there ends {}. Ask for it early: it can take weeks.</li>",
-                    esc(c),
-                    day(l)
-                ))
-                .collect::<String>()
-        ),
+    let mut police = match &x.police.unknown {
+        Some(why) => format!("<p>{}</p>", esc(why)),
+        None if x.police.need.is_empty() => "<p>None needed: no stay of 183 days or more in a row in one country in the 4 years before you sign.</p>".into(),
+        None => String::new(),
     };
+    if !x.police.need.is_empty() {
+        let rows: String = x
+            .police
+            .need
+            .iter()
+            .map(|(c, l)| format!(
+                "<li><b>{}</b>: needed. Your last long stay there ends {}. Ask for it early: it can take weeks.</li>",
+                esc(c),
+                day(l)
+            ))
+            .collect();
+        police.push_str(&format!("<ul>{rows}</ul>"));
+    }
     let police = match country_warning(x.answers, x.today) {
         Some(w) => format!("{police}<p><b>Check:</b> {}</p>", esc(&w)),
         None => police,

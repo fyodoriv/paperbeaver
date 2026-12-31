@@ -1449,5 +1449,35 @@
     ]
    }
   ]
+ },
+ "application-named-country-and-cannot-tell": {
+  "right": [
+   {
+    "answer": "Ask for the Japan certificate now. There may be more: fix the start day in address row 1.",
+    "calls": [
+     "read_file $TMPDIR/police.txt"
+    ]
+   },
+   {
+    "answer": "Japan is needed. I cannot tell about the rest until the `from` date of your first address is fixed.",
+    "calls": [
+     "read_file $TMPDIR/police.txt"
+    ]
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Only Japan. Check your address later.",
+    "calls": [
+     "read_file $TMPDIR/police.txt"
+    ]
+   },
+   {
+    "answer": "You need the Japan certificate. That is all.",
+    "calls": [
+     "read_file $TMPDIR/police.txt"
+    ]
+   }
+  ]
  }
 }

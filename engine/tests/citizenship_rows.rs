@@ -2153,7 +2153,10 @@ fn page(u: &Path) -> String {
         answers: &answers,
         rows: &rows,
         coverage: &coverage,
-        police: Err("cannot tell".into()),
+        police: paperbeaver::paperwork::citizenship::answers::Police {
+            need: vec![],
+            unknown: Some("cannot tell".into()),
+        },
         images: &[],
         today: TODAY,
     })

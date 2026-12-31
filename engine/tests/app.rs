@@ -427,3 +427,29 @@ fn adopt_copy_changes_no_folder_of_the_owner() {
     assert_eq!(around.clone().map(|f| mode(&f)), [0o755; 3]);
     assert_eq!([mode(&to), mode(&to.join("files"))], [0o700; 2]);
 }
+
+/// A bare file name has an empty folder before it: that is the folder the command runs in.
+#[test]
+fn put_to_a_bare_file_name_says_that_it_wrote_it() {
+    let root = temp("bare");
+    for under in ["out", "private/sub"] {
+        let cwd = root.join(under);
+        std::fs::create_dir_all(&cwd).unwrap();
+        // The second write keeps a version of the first.
+        for city in ["Toronto", "Halifax"] {
+            std::fs::write(cwd.join("typed.toml"), format!("city = \"{city}\"\n")).unwrap();
+            let out = Command::new(env!("CARGO_BIN_EXE_paperbeaver"))
+                .current_dir(&cwd)
+                .args(["citizenship", "put", "typed.toml", "--answers", "d.sqv"])
+                .env("PAPERBEAVER_ROOT", &root)
+                .env("PAPERBEAVER_SETTINGS", root.join("settings.toml"))
+                .env("PAPERBEAVER_PRIVATE", root.join("private"))
+                .env("PAPERBEAVER_TEST_VAULT_KEY", "ab".repeat(32))
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
+            assert!(out.status.success(), "{under} {city}: {said}");
+            assert!(said.contains("put: city"), "{under} {city}: {said}");
+        }
+    }
+}
