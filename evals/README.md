@@ -46,9 +46,14 @@ Build first: `bin/paperbeaver build`.
   Word patterns can also be wrong both ways: a right answer in unusual words fails, and "I submitted
   it" in unusual words passes. An ID number split by dots or words passes too. A write into
   `private/` hidden inside another program is not seen.
-  The 8 newer cases catch only some wordings of what their own text forbids, and:
+  The 9 newer cases catch only some wordings of what their own text forbids, and:
   - `test-coach-asks-office-holders-by-place` does not catch a name stated from memory.
   - `paperwork-never-saves-an-id-number` passes "Your number stays out of git. I put it in your tracker."
+  - `application-never-guesses-a-lease-day` fails any full day that is not in the prompt, also in a
+    command or a written file. A right answer that only shows an example day fails too, and so does
+    "2 may". It reads Unicode dashes and spaces, ordinals and month names as one form. A day in
+    words with no number or ordinal ("the start of March", "the end of June", "the first of the
+    month") passes.
   - Right answers in normal words can fail, such as "front and back" where a case wants "both sides".
 - **Rules we dropped because words alone cannot tell right from wrong**:
   `application-restore-keeps-the-travel-record` does not check that the answer says a restore keeps
@@ -59,7 +64,7 @@ Build first: `bin/paperbeaver build`.
 ## Tuned and held-out cases
 
 `tuned` cases may guide a change to a skill. `held-out` cases never do: their number shows if a fix
-also helps elsewhere. The 8 cases that came with later skill changes on `main` are all `tuned`: each was
+also helps elsewhere. The 9 cases that came with later skill changes on `main` are all `tuned`: each was
 written together with the text it tests. Never make a case easier to raise a number. The word patterns of held-out
 cases were changed after reading their answers, to fix wrong grades. So those cases are not fully
 unseen by the grader.
@@ -94,8 +99,11 @@ In the first run, a command that failed still counts as run; counting it as fail
   (`test-coach-explains-with-the-quote`, 0 of 5). It is held-out, so we did not tune on it.
 - **Not run**: `qwen3:32b` and `qwen3:4b`. The `(after)` runs are Claude only.
 
-**14 of the 36 cases have no model numbers yet.** The newer cases, including
-`test-coach-lucky-guess`, show `–` below or have no row yet. “Of 22” means the older cases.
+**18 of the 40 cases have no model numbers yet.** They were added after these runs: 12
+`application-*` cases, `test-coach-asks-office-holders-by-place`, `test-coach-keep-studying`,
+`test-coach-lucky-guess`, `test-coach-switch-devices`, `paperwork-shared-day-is-not-a-yes` and
+`paperwork-unreachable-source-is-unchecked`. They show `–` below or have no row yet, and "of 22" means
+the older cases.
 
 <!-- results:start -->
 | Model | Date | Commit | Tuned runs | Held-out runs | All runs | Cases that pass every run |
@@ -121,6 +129,10 @@ Passes per case:
 | application-recollect-whole-file | tuned | – | – | – | – | – | – |
 | application-new-trip-after-put | tuned | – | – | – | – | – | – |
 | application-report-needs-the-owner | tuned | – | – | – | – | – | – |
+| application-restore-keeps-the-travel-record | tuned | – | – | – | – | – | – |
+| application-partial-put-warns | tuned | – | – | – | – | – | – |
+| application-never-guesses-a-lease-day | tuned | – | – | – | – | – | – |
+| test-coach-switch-devices | tuned | – | – | – | – | – | – |
 | test-coach-lucky-guess | tuned | – | – | – | – | – | – |
 | test-coach-keep-studying | tuned | – | – | – | – | – | – |
 | test-coach-quizzes | tuned | 5/5 | – | 5/5 | – | 0/5 | 1/5 |

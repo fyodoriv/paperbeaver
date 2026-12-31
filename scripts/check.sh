@@ -120,7 +120,7 @@ step web-types web pnpm -s typecheck
 step no-raw-button bash -c '! grep -rnE "<(button|motion\.button|m\.button)" web/src --include="*.tsx" | grep -v "^web/src/ui/kit.tsx"'
 if [ "$mode" != fast ]; then
   step rust-lint engine cargo clippy --all-targets -- -D warnings
-  step rust-unit engine cargo test --quiet
+  step rust-unit scripts/engine-tests.sh
   step web-unit web pnpm -s test
   step build bin/paperbeaver build
   step export-guides scripts/export-guides.sh --check

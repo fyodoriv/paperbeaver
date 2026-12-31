@@ -14,6 +14,7 @@ use chrono::{DateTime, Duration, Months, NaiveDate};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub type Partial = Map<String, Value>;
 pub type Row = Vec<(String, String)>;
@@ -36,9 +37,36 @@ pub fn csv(text: &str) -> Vec<Row> {
 /// The same rows with their row number in the file (the first line is row 1). A row with
 /// more filled cells than the header keeps the extra ones under an empty name.
 fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
+    csv_table(text)
+        .rows
+        .into_iter()
+        .map(|r| (r.number, r.cells))
+        .collect()
+}
+
+/// One CSV row and what its shape says.
+struct Line {
+    number: usize,
+    cells: Row,
+    /// A quote where the format allows none: cells or rows can be hidden in it.
+    stray_quote: bool,
+    /// Fewer cells than the header, or more filled ones.
+    ragged: bool,
+}
+
+/// The header and the rows under it. `header` is None when no line has two filled cells.
+struct Table {
+    header: Option<(usize, Vec<String>, bool)>,
+    rows: Vec<Line>,
+    /// Lines with text above the header: the line number and its cells.
+    above: Vec<(usize, Vec<String>)>,
+}
+
+fn csv_table(text: &str) -> Table {
     let t: Vec<char> = text.trim_start_matches('\u{feff}').chars().collect();
     let (mut rows, mut row, mut c, mut q) = (vec![], vec![], String::new(), false);
     let mut i = 0;
+    let (mut stray, mut strays) = (false, vec![]);
     while i < t.len() {
         let ch = t[i];
         if q {
@@ -47,10 +75,13 @@ fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
                 i += 1;
             } else if ch == '"' {
                 q = false;
+                let after = t[i + 1..].iter().find(|c| **c != ' ' && **c != '\t');
+                stray |= after.is_some_and(|c| !matches!(c, ',' | '\n' | '\r'));
             } else {
                 c.push(ch);
             }
         } else if ch == '"' {
+            stray |= !c.trim().is_empty();
             q = true;
         } else if ch == ',' {
             row.push(std::mem::take(&mut c));
@@ -60,6 +91,7 @@ fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
             }
             row.push(std::mem::take(&mut c));
             rows.push(std::mem::take(&mut row));
+            strays.push(std::mem::take(&mut stray));
         } else {
             c.push(ch);
         }
@@ -68,15 +100,27 @@ fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
     if !c.is_empty() || !row.is_empty() {
         row.push(c);
         rows.push(row);
+        strays.push(stray || q);
     }
     let Some(start) = rows
         .iter()
         .position(|r: &Vec<String>| r.iter().filter(|x| !x.trim().is_empty()).count() > 1)
     else {
-        return vec![];
+        return Table {
+            header: None,
+            rows: vec![],
+            above: vec![],
+        };
     };
     let head: Vec<String> = rows[start].iter().map(|h| h.trim().to_string()).collect();
-    rows.iter()
+    let above = (0..start)
+        .filter(|n| rows[*n].iter().any(|x| !x.trim().is_empty()))
+        .map(|n| (n + 1, rows[n].clone()))
+        .collect();
+    // A spreadsheet can end every line with empty columns.
+    let width = head.len() - head.iter().rev().take_while(|h| h.is_empty()).count();
+    let lines = rows
+        .iter()
         .enumerate()
         .skip(start + 1)
         .filter(|(_, r)| r.iter().any(|x| !x.trim().is_empty()))
@@ -92,9 +136,20 @@ fn csv_numbered(text: &str) -> Vec<(usize, Row)> {
                     .filter(|x| !x.is_empty())
                     .map(|x| (String::new(), x.to_string())),
             );
-            (n + 1, row)
+            let ragged = r.len() < width || r.iter().skip(width).any(|x| !x.trim().is_empty());
+            Line {
+                number: n + 1,
+                cells: row,
+                stray_quote: strays[n],
+                ragged,
+            }
         })
-        .collect()
+        .collect();
+    Table {
+        header: Some((start + 1, head, strays[start])),
+        rows: lines,
+        above,
+    }
 }
 
 fn month_end(d: NaiveDate) -> NaiveDate {
@@ -171,15 +226,29 @@ pub struct Unread {
 }
 
 /// The same row always gives the same id (FNV-1a), unlike `draft::mark`, which needs the
-/// vault key and differs on each call. Not secret: hash only nomads rows, never an ID number.
-/// The id is kept in the sealed draft and is never printed.
+/// vault key and differs on each call. Not secret: hash only rows of travel, homes, jobs and
+/// schools, never an ID number. The id is kept in the sealed draft and is never printed.
 fn row_id(v: &Value) -> String {
+    fingerprint(serde_json::to_string(v).unwrap_or_default().as_bytes())
+}
+
+fn fingerprint(bytes: &[u8]) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
-    for b in serde_json::to_string(v).unwrap_or_default().bytes() {
-        h ^= u64::from(b);
+    for b in bytes {
+        h ^= u64::from(*b);
         h = h.wrapping_mul(0x100000001b3);
     }
     format!("{h:016x}")[..12].to_string()
+}
+
+/// A problem with a whole file. Its id holds the content, so a `put` answers only the file
+/// as it was: another bad file at the same path is open again.
+pub fn whole_file(note: String, content: &[u8]) -> Unread {
+    Unread {
+        id: row_id(&json!([note, fingerprint(content)])),
+        note,
+        ..Unread::default()
+    }
 }
 
 /// What a nomads file gives: the stays, each row that is not read (any of them could be an
@@ -416,6 +485,677 @@ pub fn temp_from_stays(stays: &[Stay], pr: &str) -> Vec<Value> {
         .collect()
 }
 
+// ---- Lists read row by row: leases and LinkedIn ----
+
+/// The columns of one table and how its dates are read.
+struct Spec {
+    /// The start and end columns, each with the names it may have.
+    start: &'static [&'static str],
+    end: &'static [&'static str],
+    /// Columns that must be there besides the two dates.
+    more: &'static [&'static [&'static str]],
+    /// Columns of free text, which may hold a line break.
+    free: &'static [&'static str],
+    /// The export writes months and years; elsewhere a date is a whole day.
+    months: bool,
+    /// An empty end cell means "still there".
+    blank_end_is_present: bool,
+}
+
+const LEASES: Spec = Spec {
+    start: &["from", "From"],
+    end: &["to", "To"],
+    more: &[&["country", "Country"]],
+    free: &[],
+    months: false,
+    blank_end_is_present: false,
+};
+const POSITIONS: Spec = Spec {
+    start: &["Started On"],
+    end: &["Finished On"],
+    more: &[],
+    free: &["Description"],
+    months: true,
+    blank_end_is_present: true,
+};
+const EDUCATION: Spec = Spec {
+    start: &["Start Date"],
+    end: &["End Date"],
+    more: &[],
+    free: &["Notes", "Activities"],
+    months: true,
+    blank_end_is_present: false,
+};
+
+fn any_cell<'a>(r: &'a Row, names: &[&str]) -> &'a str {
+    names.iter().find_map(|n| cell(r, n)).unwrap_or("")
+}
+
+/// The days of a row, or why the row is not read. Nothing is guessed.
+fn row_days(line: &Line, spec: &Spec) -> Result<(String, String), &'static str> {
+    let hidden = line
+        .cells
+        .iter()
+        .any(|(k, v)| v.contains(['\n', '\r']) && !spec.free.contains(&k.as_str()));
+    if line.stray_quote || line.ragged || hidden {
+        return Err("the columns or quotes are broken");
+    }
+    let read = |v: &str, end: bool| {
+        if spec.months {
+            day(v, end).filter(|d| d.as_str() >= "1900")
+        } else {
+            full_day(Some(&Value::String(v.to_string())))
+        }
+    };
+    let from = read(any_cell(&line.cells, spec.start), false).ok_or("no start date it can read")?;
+    let end = any_cell(&line.cells, spec.end);
+    let to = if end.eq_ignore_ascii_case("present") || (end.is_empty() && spec.blank_end_is_present)
+    {
+        "present".to_string()
+    } else {
+        read(end, true).ok_or("no end date it can read")?
+    };
+    if to != "present" && to < from {
+        return Err("ends before it starts");
+    }
+    if spec
+        .more
+        .iter()
+        .any(|c| any_cell(&line.cells, c).is_empty())
+    {
+        return Err("no country");
+    }
+    Ok((from, to))
+}
+
+fn not_read(note: String, cells: &Row) -> Unread {
+    Unread {
+        id: row_id(&json!([note, cells])),
+        note,
+        ..Unread::default()
+    }
+}
+
+/// Every row of one file, either with its days or in `unread` with the file and the reason.
+fn rows_of(
+    file: &str,
+    text: &str,
+    spec: &Spec,
+    unread: &mut Vec<Unread>,
+) -> Vec<(usize, Row, String, String)> {
+    let table = csv_table(text);
+    let Some((at, head, stray)) = table.header else {
+        if !text.trim_start_matches('\u{feff}').trim().is_empty() {
+            let note = format!("{file} (no line of column names it can read)");
+            unread.push(whole_file(note, text.as_bytes()));
+        }
+        return vec![];
+    };
+    let has = |names: &[&str]| head.iter().filter(|h| names.contains(&h.as_str())).count() == 1;
+    let known = has(spec.start) && has(spec.end) && spec.more.iter().all(|c| has(c));
+    if !known || stray {
+        // The line of column names can be a row of a file that has none.
+        let needs: Vec<&str> = [spec.start, spec.end]
+            .iter()
+            .chain(spec.more)
+            .map(|c| c[0])
+            .collect();
+        let note = format!(
+            "{file} row {at} (it needs the columns {})",
+            needs.join(", ")
+        );
+        unread.push(whole_file(note, text.as_bytes()));
+    }
+    // A row above the column names is a row too.
+    for (n, cells) in table.above {
+        let note = format!("{file} row {n} (a line above the column names)");
+        unread.push(Unread {
+            id: row_id(&json!([note, cells])),
+            note,
+            ..Unread::default()
+        });
+    }
+    let mut out = vec![];
+    for line in table.rows {
+        let days = if known && !stray {
+            row_days(&line, spec)
+        } else {
+            Err("its columns are not known")
+        };
+        match days {
+            Ok((from, to)) => out.push((line.number, line.cells, from, to)),
+            Err(why) => {
+                let note = format!("{file} row {} ({why})", line.number);
+                unread.push(not_read(note, &line.cells));
+            }
+        }
+    }
+    out
+}
+
+/// What one lease or LinkedIn file gave.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct FileRead {
+    /// The full path. It can be private: it stays in the sealed draft.
+    pub path: String,
+    /// `leases` or `linkedin`.
+    pub kind: String,
+    /// Each readable row, with its row number.
+    #[serde(default)]
+    pub rows: Vec<Saved>,
+    #[serde(default)]
+    pub unread: Vec<Unread>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Saved {
+    pub row: usize,
+    pub entry: Value,
+}
+
+/// The `_files` ledger.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Ledger {
+    /// One record for each file read, by kind and full path.
+    read: Vec<FileRead>,
+    /// Per answer: the rows a `put` answered.
+    put: BTreeMap<String, BTreeSet<String>>,
+    /// Per answer: the list an older version saved, which kept no record of the files.
+    older: BTreeMap<String, Vec<Value>>,
+    /// Lists whose record was damaged or gone: they block until a `put`.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    lost: BTreeSet<String>,
+}
+
+/// (the answer, the collect kind, what a row is)
+const LISTS: [(&str, &str, &str); 2] = [
+    ("addresses", "leases", "a home"),
+    ("activities", "linkedin", "a job or a school"),
+];
+
+/// The draft's own record. None when it is damaged, gone, or never written (a `main` draft).
+fn readable(a: &Answers) -> Option<Ledger> {
+    serde_json::from_value(a.get("_files")?.clone()).ok()
+}
+
+/// Reads `_files`. It fails closed: a damaged record, or one that is gone while `_files_for`
+/// still says there was one, marks its lists as lost. With both keys gone nothing is known.
+fn ledger(a: &Answers) -> Ledger {
+    let had = a.get("_files_for");
+    if let Some(l) = readable(a) {
+        return l;
+    }
+    let mut lost: BTreeSet<String> = had
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x.as_str().map(str::to_string))
+        .collect();
+    if lost.is_empty() && (a.contains_key("_files") || had.is_some()) {
+        lost = LISTS.iter().map(|x| x.0.to_string()).collect();
+    }
+    Ledger {
+        lost,
+        ..Ledger::default()
+    }
+}
+
+/// Writes the record whenever there is or was one, also when it becomes empty. `_files_for`
+/// names the lists it holds something for.
+fn set_ledger(a: &mut Answers, l: &Ledger) {
+    let held: Vec<&str> = LISTS
+        .iter()
+        .filter(|(answer, kind, _)| {
+            has_records(l, kind)
+                || l.put.contains_key(*answer)
+                || l.older.contains_key(*answer)
+                || l.lost.contains(*answer)
+        })
+        .map(|x| x.0)
+        .collect();
+    if held.is_empty() && !a.contains_key("_files") && !a.contains_key("_files_for") {
+        return;
+    }
+    a.insert("_files".into(), json!(l));
+    if held.is_empty() {
+        a.remove("_files_for");
+    } else {
+        a.insert("_files_for".into(), json!(held));
+    }
+}
+
+fn base_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// The same home, job or school, however it is spaced or capitalised.
+fn row_key(entry: &Value) -> String {
+    let plain: BTreeMap<&String, String> = entry
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(k, v)| (k, norm(v.as_str().unwrap_or(&v.to_string()))))
+        .collect();
+    serde_json::to_string(&plain).unwrap_or_default()
+}
+
+fn norm(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Is this row in the saved list? A list entry may leave out the street, city or organization.
+fn in_list(list: &[Value], row: &Value) -> bool {
+    list.iter().any(|e| {
+        row.as_object().into_iter().flatten().all(|(k, v)| {
+            let want = norm(v.as_str().unwrap_or(""));
+            let got = e.get(k).and_then(Value::as_str).map(norm);
+            match k.as_str() {
+                "postal_code" => true,
+                "address" | "city" | "organization" => {
+                    got.is_none_or(|g| g.is_empty() || g == want)
+                }
+                _ => got.unwrap_or_default() == want,
+            }
+        })
+    })
+}
+
+/// The same home (country, street, city) or the same job or school (employer), whatever
+/// the days and the postal code. A part that one row leaves out does not tell them apart.
+fn same_place(a: &Value, b: &Value) -> bool {
+    let get = |v: &Value, k: &str| norm(v.get(k).and_then(Value::as_str).unwrap_or(""));
+    let fits = |k| {
+        let (x, y) = (get(a, k), get(b, k));
+        x.is_empty() || y.is_empty() || x == y
+    };
+    if a.get("what").is_none() {
+        return get(a, "country") == get(b, "country") && fits("address") && fits("city");
+    }
+    let study = |v| get(v, "what").starts_with("study");
+    let (x, y) = (get(a, "organization"), get(b, "organization"));
+    study(a) == study(b)
+        && if x.is_empty() || y.is_empty() {
+            get(a, "what") == get(b, "what")
+        } else {
+            x == y
+        }
+}
+
+/// Do the days of two rows share at least one day? "present" sorts after every day.
+fn overlap(a: &Value, b: &Value) -> bool {
+    let get = |v, k| sfield(v, k).unwrap_or("");
+    get(a, "from") <= get(b, "to") && get(b, "from") <= get(a, "to")
+}
+
+/// Pairs of rows from two files that give one home or job in two ways: neither file has the
+/// other's row, so the engine does not choose. A `put` answers the rows it saw.
+fn disagreements(l: &Ledger, answer: &str, kind: &str) -> Vec<String> {
+    let answered = l.put.get(answer);
+    let done = |k: &String| answered.is_some_and(|s| s.contains(k));
+    let files: Vec<(&str, Vec<(String, &Saved)>)> = l
+        .read
+        .iter()
+        .filter(|f| f.kind == kind)
+        .map(|f| {
+            let rows = f.rows.iter().map(|r| (row_key(&r.entry), r)).collect();
+            (base_name(&f.path), rows)
+        })
+        .collect();
+    let keys: Vec<BTreeSet<&String>> = files
+        .iter()
+        .map(|f| f.1.iter().map(|r| &r.0).collect())
+        .collect();
+    // The days, then what else differs, so the two rows never read the same.
+    let row = |name: &str, r: &Saved, other: &Saved| {
+        let get = |x: &Saved, k: &str| sfield(&x.entry, k).unwrap_or("").to_string();
+        let mut said = format!("{} to {}", get(r, "from"), get(r, "to"));
+        let both = [r, other].into_iter().filter_map(|x| x.entry.as_object());
+        let keys: BTreeSet<&String> = both.flat_map(Map::keys).collect();
+        for k in keys.into_iter().filter(|k| *k != "from" && *k != "to") {
+            match get(r, k) {
+                v if norm(&v) == norm(&get(other, k)) => {}
+                v if v.is_empty() => said += &format!(", no {k}"),
+                v => said += &format!(", {k} {v:?}"),
+            }
+        }
+        format!("{name} row {} ({said})", r.row)
+    };
+    let mut out = vec![];
+    for (i, (first, rows)) in files.iter().enumerate() {
+        for (j, (second, others)) in files.iter().enumerate().skip(i + 1) {
+            for (k, r) in rows.iter().filter(|x| !keys[j].contains(&x.0)) {
+                for (m, s) in others.iter().filter(|x| !keys[i].contains(&x.0)) {
+                    if (done(k) && done(m))
+                        || !same_place(&r.entry, &s.entry)
+                        || !overlap(&r.entry, &s.entry)
+                    {
+                        continue;
+                    }
+                    out.push(format!("{} and {}", row(first, r, s), row(second, s, r)));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn open_key(path: &str, id: &str) -> String {
+    format!("{path} {id}")
+}
+
+/// One order, however the files were collected.
+fn sort_files(l: &mut Ledger) {
+    l.read
+        .sort_by(|a, b| (&a.kind, &a.path).cmp(&(&b.kind, &b.path)));
+}
+
+fn has_records(l: &Ledger, kind: &str) -> bool {
+    l.read.iter().any(|f| f.kind == kind)
+}
+
+fn from_reader(a: &Answers, answer: &str, kind: &str) -> bool {
+    a.get("_sources").and_then(|s| sfield(s, answer)) == Some(kind)
+}
+
+/// Before the first record of a kind: keeps the list an older version saved.
+fn keep_older(a: &Answers, l: &mut Ledger, answer: &str, kind: &str) {
+    if !has_records(l, kind) && from_reader(a, answer, kind) {
+        l.older
+            .entry(answer.to_string())
+            .or_insert_with(|| list(a, answer).to_vec());
+    }
+}
+
+fn add_unread(into: &mut Vec<Unread>, more: &[Unread]) {
+    for u in more {
+        if !into.iter().any(|x| x.id == u.id) {
+            into.push(u.clone());
+        }
+    }
+}
+
+/// Records what a collect read. A file replaces only its own rows, and a file with no
+/// readable row replaces nothing. Returns every saved row of the kind, each once, newest
+/// first: the list to save.
+pub fn record(next: &mut Answers, kind: &str, files: &[FileRead]) -> Vec<Value> {
+    let Some((answer, ..)) = LISTS.iter().find(|x| x.1 == kind) else {
+        return vec![];
+    };
+    let mut l = ledger(next);
+    for f in files {
+        let at = l
+            .read
+            .iter()
+            .position(|x| x.kind == kind && x.path == f.path);
+        let nothing = f.rows.is_empty() && f.unread.is_empty();
+        match at {
+            Some(i) if !f.rows.is_empty() => l.read[i] = f.clone(),
+            Some(i) => add_unread(&mut l.read[i].unread, &f.unread),
+            None if !nothing => {
+                keep_older(next, &mut l, answer, kind);
+                l.read.push(f.clone());
+            }
+            None => {}
+        }
+    }
+    sort_files(&mut l);
+    set_ledger(next, &l);
+    let mut rows: BTreeMap<String, Value> = BTreeMap::new();
+    for r in l
+        .read
+        .iter()
+        .filter(|f| f.kind == kind)
+        .flat_map(|f| &f.rows)
+    {
+        rows.entry(row_key(&r.entry))
+            .or_insert_with(|| r.entry.clone());
+    }
+    let mut rows: Vec<Value> = rows.into_values().collect();
+    rows.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
+    rows
+}
+
+/// A contact file that reads fine holds no rows: it drops the record of its earlier failure.
+pub fn forget(next: &mut Answers, kind: &str, paths: &[String]) {
+    let mut l = ledger(next);
+    let before = l.read.len();
+    l.read
+        .retain(|f| f.kind != kind || !paths.contains(&f.path));
+    if l.read.len() != before {
+        set_ledger(next, &l);
+    }
+}
+
+/// In a list's answered set: the damaged record. No row key or open key looks like it.
+const LOST: &str = "lost";
+
+/// In a list's answered set: one row of an older version's list.
+fn older_key(entry: &Value) -> String {
+    format!("older {}", row_key(entry))
+}
+
+/// A `put` of a list answers every row read until now. It marks the rows and notes: it
+/// removes none, so a `restore` to a draft without this `put` opens them again.
+pub fn settle_rows(next: &mut Answers, put: &[String]) {
+    let mut l = ledger(next);
+    for (answer, kind, _) in LISTS {
+        if !put.iter().any(|k| k == answer) {
+            continue;
+        }
+        let mut answered = BTreeSet::new();
+        for f in l.read.iter().filter(|f| f.kind == kind) {
+            answered.extend(f.rows.iter().map(|r| row_key(&r.entry)));
+            answered.extend(f.unread.iter().map(|u| open_key(&f.path, &u.id)));
+        }
+        if l.lost.contains(answer) {
+            answered.insert(LOST.to_string());
+        }
+        answered.extend(l.older.get(answer).into_iter().flatten().map(older_key));
+        l.put.insert(answer.to_string(), answered);
+    }
+    set_ledger(next, &l);
+}
+
+/// `restore` takes back the answers, and which rows the older draft's own `put` answered.
+/// The record of the files is a fact about the files, so it only moves forward: the current
+/// one is kept whole, and two readings of one path are never mixed.
+pub fn keep_rows(current: &Answers, restored: &mut Answers) {
+    let theirs = ledger(restored);
+    let mut l = match readable(current) {
+        // Case 1: `current` has a readable record. It is the draft's own, so it holds the
+        // newest readings. When the draft was damaged or gone, `restore` passes the newest
+        // kept version: it can miss the last reads, so `restore` says to collect again.
+        Some(now) => now,
+        // Case 2: `current` has no record that can be read (it is damaged, and its `lost`
+        // stays) or `main` wrote it. Only then is the restored draft's record used.
+        None => {
+            let mut l = theirs.clone();
+            l.lost.extend(ledger(current).lost);
+            l
+        }
+    };
+    // What the older draft has and no file gave stays named: its notes, and its whole
+    // list when `main` wrote it and so kept no record of the files.
+    for (answer, kind, _) in LISTS {
+        let mut rows = theirs.older.get(answer).cloned().unwrap_or_default();
+        if !has_records(&theirs, kind) && from_reader(restored, answer, kind) {
+            rows.extend_from_slice(list(restored, answer));
+        }
+        for row in rows {
+            let kept = l.older.entry(answer.to_string()).or_default();
+            if !kept.iter().any(|x| row_key(x) == row_key(&row)) {
+                kept.push(row);
+            }
+        }
+    }
+    l.put = theirs.put;
+    set_ledger(restored, &l);
+}
+
+/// The days of a row: all that a message says about it.
+fn days(entry: &Value) -> String {
+    let day = |k| sfield(entry, k).unwrap_or("");
+    format!("{} to {}", day("from"), day("to"))
+}
+
+/// The days of each lease or LinkedIn row that `next` no longer has.
+pub fn removed(before: &Answers, next: &Answers) -> Vec<String> {
+    let mut out = vec![];
+    for (answer, ..) in LISTS {
+        let now: BTreeSet<String> = list(next, answer).iter().map(row_key).collect();
+        let gone = list(before, answer)
+            .iter()
+            .filter(|e| !now.contains(&row_key(e)));
+        out.extend(gone.map(days));
+    }
+    out
+}
+
+/// A `restore` can bring back a row that no file gives now. The next `collect` of that kind
+/// would remove it, so each view names it until then: (the answer, what to say).
+pub fn unfiled(a: &Answers) -> Vec<(&'static str, String)> {
+    let l = ledger(a);
+    let mut out = vec![];
+    for (answer, kind, _) in LISTS {
+        if !from_reader(a, answer, kind) || !has_records(&l, kind) {
+            continue;
+        }
+        let mut given: BTreeSet<String> = l
+            .read
+            .iter()
+            .filter(|f| f.kind == kind)
+            .flat_map(|f| f.rows.iter().map(|r| row_key(&r.entry)))
+            .collect();
+        // The older-version block names these rows.
+        let answered = l.put.get(answer);
+        given.extend(
+            l.older
+                .get(answer)
+                .into_iter()
+                .flatten()
+                .filter(|e| !answered.is_some_and(|s| s.contains(&older_key(e))))
+                .map(row_key),
+        );
+        let only: Vec<String> = list(a, answer)
+            .iter()
+            .filter(|e| !given.contains(&row_key(e)))
+            .map(|e| format!("{} is in your list and in no file read since", days(e)))
+            .collect();
+        if !only.is_empty() {
+            out.push((
+                answer,
+                format!(
+                    "{}; the next `collect {kind}` removes it: add the row back to its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} to keep it",
+                    only.join("; ")
+                ),
+            ));
+        }
+    }
+    out
+}
+
+/// Why each list is not ready: (the answer, what to say).
+pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
+    let l = ledger(a);
+    let mut out = vec![];
+    for (answer, kind, what) in LISTS {
+        let saved = list(a, answer);
+        let answered = l.put.get(answer);
+        let done = |k: &String| answered.is_some_and(|s| s.contains(k));
+        let mut open: Vec<String> = vec![];
+        for f in l.read.iter().filter(|f| f.kind == kind) {
+            let name = base_name(&f.path);
+            open.extend(
+                f.unread
+                    .iter()
+                    .filter(|u| !done(&open_key(&f.path, &u.id)))
+                    .map(|u| u.note.clone()),
+            );
+            open.extend(
+                f.rows
+                    .iter()
+                    .filter(|r| !done(&row_key(&r.entry)) && !in_list(saved, &r.entry))
+                    .map(|r| {
+                        format!(
+                            "{name} row {} ({}, not in your list)",
+                            r.row,
+                            days(&r.entry)
+                        )
+                    }),
+            );
+        }
+        // Two bad files at one path can give one note.
+        let mut seen = BTreeSet::new();
+        open.retain(|x| seen.insert(x.clone()));
+        let apart = disagreements(&l, answer, kind);
+        if !apart.is_empty() {
+            out.push((
+                answer,
+                format!(
+                    "two {kind} files do not agree about {what}, and paperbeaver does not choose: {}; make the files agree and `collect {kind}` the changed file again, or check the whole list and `put` {answer}",
+                    apart.join("; ")
+                ),
+            ));
+        }
+        if l.lost.contains(answer) && !done(&LOST.to_string()) {
+            out.push((
+                answer,
+                format!(
+                    "the record of your {kind} files is damaged, so a row that was not read could be gone without a word: check every row and `put` {answer}"
+                ),
+            ));
+        }
+        if !open.is_empty() {
+            out.push((
+                answer,
+                format!(
+                    "{kind} rows not read or not saved, so {what} may be missing: {}; fix a row that is not read in its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} (a renamed or moved file is a new file, so only `put` closes its old rows)",
+                    open.join("; ")
+                ),
+            ));
+        }
+        let older: Vec<&Value> = l
+            .older
+            .get(answer)
+            .into_iter()
+            .flatten()
+            .filter(|e| !done(&older_key(e)))
+            .collect();
+        out.extend(unfiled(a).into_iter().filter(|u| u.0 == answer));
+        if !older.is_empty() || (from_reader(a, answer, kind) && !has_records(&l, kind)) {
+            let read: Vec<Value> = l
+                .read
+                .iter()
+                .filter(|f| f.kind == kind)
+                .flat_map(|f| f.rows.iter().map(|r| r.entry.clone()))
+                .collect();
+            let gone: Vec<String> = older
+                .into_iter()
+                .filter(|e| !in_list(&read, e))
+                .map(days)
+                .collect();
+            let gone = if gone.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " (saved before and in no file read since: {})",
+                    gone.join(", ")
+                )
+            };
+            out.push((
+                answer,
+                format!(
+                    "an older version read your {answer} and could skip rows, so they are not read in full{gone}: check every row and `put` {answer}"
+                ),
+            ));
+        }
+    }
+    out
+}
+
 // ---- LinkedIn data export ----
 
 fn place(loc: &str, o: &mut Map<String, Value>) {
@@ -440,9 +1180,53 @@ fn place(loc: &str, o: &mut Map<String, Value>) {
     }
 }
 
-/// LinkedIn "Get a copy of your data": Positions, Education, Email Addresses, PhoneNumbers.
-/// Month dates become the first and last day of the month.
-pub fn parse_linkedin(files: &[(String, String)]) -> Partial {
+/// The rows of one LinkedIn file that holds jobs or schools, or of a file with a name that is
+/// not known. None: a contact file, which holds no rows.
+pub fn linkedin_rows(file: &str, text: &str) -> Option<(Vec<Saved>, Vec<Unread>)> {
+    let is = |re: &str| Regex::new(&format!("(?i){re}")).unwrap().is_match(file);
+    let mut unread = vec![];
+    let mut out = vec![];
+    for (table, spec) in [("positions", &POSITIONS), ("education", &EDUCATION)] {
+        if !is(table) {
+            continue;
+        }
+        for (row, r, from, to) in rows_of(file, text, spec, &mut unread) {
+            let mut o = Map::new();
+            o.insert("from".into(), json!(from));
+            o.insert("to".into(), json!(to));
+            let filled = |k| cell(&r, k).filter(|v| !v.is_empty());
+            if table == "positions" {
+                o.insert("what".into(), json!(filled("Title").unwrap_or("work")));
+                if let Some(c) = cell(&r, "Company Name") {
+                    o.insert("organization".into(), json!(c));
+                }
+                place(cell(&r, "Location").unwrap_or(""), &mut o);
+            } else {
+                let what = filled("Degree Name").map_or("study".into(), |d| format!("study: {d}"));
+                o.insert("what".into(), json!(what));
+                if let Some(s) = cell(&r, "School Name") {
+                    o.insert("organization".into(), json!(s));
+                }
+            }
+            let entry = Value::Object(o);
+            out.push(Saved { row, entry });
+        }
+    }
+    if is("positions|education") {
+        return Some((out, unread));
+    }
+    if is("email|phone") {
+        return None;
+    }
+    // A file with another name is not read at all.
+    let note = format!(
+        "{file} (not a file it knows by name: Positions.csv, Education.csv, Email Addresses.csv or PhoneNumbers.csv)"
+    );
+    Some((out, vec![whole_file(note, text.as_bytes())]))
+}
+
+/// LinkedIn "Get a copy of your data": the email and phone of Email Addresses and PhoneNumbers.
+pub fn parse_linkedin_contact(files: &[(String, String)]) -> Partial {
     let get = |re: &str| {
         let re = Regex::new(&format!("(?i){re}")).unwrap();
         files
@@ -451,52 +1235,7 @@ pub fn parse_linkedin(files: &[(String, String)]) -> Partial {
             .map(|(_, t)| csv(t))
             .unwrap_or_default()
     };
-    let mut acts: Vec<Value> = vec![];
-    for r in get("positions") {
-        let Some(from) = day(cell(&r, "Started On").unwrap_or(""), false) else {
-            continue;
-        };
-        let mut o = Map::new();
-        o.insert("from".into(), json!(from));
-        o.insert(
-            "to".into(),
-            json!(day(cell(&r, "Finished On").unwrap_or(""), true).unwrap_or("present".into())),
-        );
-        let title = cell(&r, "Title")
-            .filter(|t| !t.is_empty())
-            .unwrap_or("work");
-        o.insert("what".into(), json!(title));
-        if let Some(c) = cell(&r, "Company Name") {
-            o.insert("organization".into(), json!(c));
-        }
-        place(cell(&r, "Location").unwrap_or(""), &mut o);
-        acts.push(Value::Object(o));
-    }
-    for r in get("education") {
-        let Some(from) = day(cell(&r, "Start Date").unwrap_or(""), false) else {
-            continue;
-        };
-        let deg = cell(&r, "Degree Name").filter(|d| !d.is_empty());
-        let mut o = Map::new();
-        o.insert("from".into(), json!(from));
-        o.insert(
-            "to".into(),
-            json!(day(cell(&r, "End Date").unwrap_or(""), true).unwrap_or("present".into())),
-        );
-        o.insert(
-            "what".into(),
-            json!(deg.map_or("study".into(), |d| format!("study: {d}"))),
-        );
-        if let Some(s) = cell(&r, "School Name") {
-            o.insert("organization".into(), json!(s));
-        }
-        acts.push(Value::Object(o));
-    }
-    acts.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
     let mut out = Partial::new();
-    if !acts.is_empty() {
-        out.insert("activities".into(), Value::Array(acts));
-    }
     let yes = Regex::new("(?i)yes").unwrap();
     let mobile = Regex::new("(?i)mobile").unwrap();
     let emails = get("email");
@@ -869,7 +1608,7 @@ pub fn parse_cra(text: &str) -> Partial {
     let filed_re = Regex::new(r"(?i)assessed|filed|received|processed|reassessed").unwrap();
     let not_re = Regex::new(r"(?i)not filed|no return").unwrap();
     let not_any = Regex::new(r"(?i)not filed|no return|not on file").unwrap();
-    let mut years = std::collections::BTreeMap::<i64, bool>::new();
+    let mut years = BTreeMap::<i64, bool>::new();
     for line in text.lines() {
         let y = tax_year
             .captures(line)
@@ -908,22 +1647,12 @@ pub fn parse_cra(text: &str) -> Partial {
 }
 
 /// Leases, bills and moving mail: one row per home (from, to, address, city, country,
-/// postal_code) as CSV.
-pub fn parse_leases(text: &str) -> Partial {
-    let present = Regex::new("(?i)present").unwrap();
-    let mut rows: Vec<Value> = vec![];
-    for r in csv(text) {
+/// postal_code) as CSV. `from` and `to` are whole days; `to` may be "present".
+pub fn lease_rows(file: &str, text: &str) -> (Vec<Saved>, Vec<Unread>) {
+    let mut unread = vec![];
+    let mut out = vec![];
+    for (row, r, from, to) in rows_of(file, text, &LEASES, &mut unread) {
         let f = |a: &str, b: &str| cell(&r, a).or_else(|| cell(&r, b));
-        let from = day(f("from", "From").unwrap_or(""), false);
-        let to_s = f("to", "To").unwrap_or("");
-        let to = if present.is_match(to_s) {
-            Some("present".into())
-        } else {
-            day(to_s, true)
-        };
-        let (Some(from), Some(to)) = (from, to) else {
-            continue;
-        };
         let mut o = Map::new();
         o.insert("from".into(), json!(from));
         o.insert("to".into(), json!(to));
@@ -939,13 +1668,10 @@ pub fn parse_leases(text: &str) -> Partial {
         if let Some(p) = f("postal_code", "Postal").filter(|p| !p.is_empty()) {
             o.insert("postal_code".into(), json!(p));
         }
-        rows.push(Value::Object(o));
+        let entry = Value::Object(o);
+        out.push(Saved { row, entry });
     }
-    rows.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
-    if rows.is_empty() {
-        return Partial::new();
-    }
-    Partial::from_iter([("addresses".to_string(), Value::Array(rows))])
+    (out, unread)
 }
 
 /// A separation agreement, a divorce or marriage certificate: the status today.

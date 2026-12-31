@@ -96,9 +96,61 @@ Ask your agent: "help me with my citizenship application"
 | `police` | which countries need a police certificate |
 | `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |
 | `show` | the answers, ID numbers and unknown fields hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |
-| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. A damaged current draft is kept aside, and its record cannot be read |
+| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. It keeps the current record of lease and LinkedIn files ([below](#lease-and-linkedin-rows)). A damaged current draft is kept aside. When the current draft is damaged or gone, the record comes from the newest kept version: collect nomads, leases and linkedin again |
 | `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
 | `report` | asks for Touch ID or your login password, then makes a local evidence page, removed after 10 minutes |
+
+### Lease and LinkedIn rows
+
+Every row of a `leases` or `linkedin` file is saved, or named with the file, the row and the
+reason. `answers` fails while a named row is open, and `police` says it is not final while a home
+row is open.
+
+- **Each file keeps its own rows.** A collect replaces only the rows of the files it reads. The same
+  row in two files is saved once.
+- **A file with no readable row changes nothing.** `collect` says so and keeps what it gave before.
+- **An open row closes in two ways only:** its own file, with the same name and folder, is read again
+  and is fine, or you `put` that list. A renamed or moved file is a new file, so then only `put`
+  closes the old rows.
+- **Two files that do not agree block.** Two files can give the same home, job or school with
+  overlapping days that are not equal. paperbeaver does not choose and does not guess which file is
+  newer. It names both rows with their days and what else differs, and `answers` fails until you
+  make the files agree and collect the changed file again, or you `put` that list. A home with a postal code in one file only
+  is such a case. The same place or employer with days that do not overlap is fine: you can move back.
+- **Use one file name per source.** A fixed file under a new name is a second file.
+- **A `put` answers only what was there.** A problem with a whole file, such as no column names,
+  stays open again when other content arrives under the same name.
+- **A damaged record blocks.** If the sealed record of your files is damaged or gone, but the draft
+  shows there was one, `answers` fails until you check every row and `put` the list.
+- **After a `put` your list wins.** A home, job or school that a file has and your list does not is
+  named and blocks until the next `put`.
+- **`restore` does not turn a file back.** It takes back your answers, not what the files say.
+  Each file keeps its newest reading. Only the `put`s of the restored draft answer rows. A row
+  that a file gives and the restored list lacks is named. A row in the restored list that no file
+  gives now is named too, by `restore` itself and then by `answers`: your next `collect` of that
+  kind removes it. To keep it, add it back to its file and collect that file again, or `put` the
+  list. So collect again after a `restore`.
+  If the current draft is damaged or gone, the record comes from the newest kept version. It can
+  miss your last reads, so collect every file again. If an older version of paperbeaver wrote
+  the current draft, it has no record, and the record of the restored draft is used.
+- **A removed row is said.** When a `collect` takes a row out of your list, it prints the days
+  of that row. This also happens when you write a file again under the same name with fewer rows,
+  so write the whole list each time.
+- **File paths stay in the sealed draft.** Messages print the file name only.
+
+| File | Dates it reads | "Still there" |
+|---|---|---|
+| Lease CSV (`from`, `to`, `country` needed) | whole days: `2024-03-01`, `2024/03/01`, `March 1, 2024`, `1 Mar 2024` | `present` |
+| `Positions.csv` | whole days, `Mar 2024`, `2024-03`, `2024` | `present`, or an empty "Finished On" |
+| `Education.csv` | the same | `present` |
+
+A row is also named when it has no country (leases), ends before it starts, has too few or too
+many cells, has a broken quote or line break, or sits above the line of column names. A file with
+other column names, a file that is not UTF-8 text, a PDF, a ZIP or spreadsheet file, or a LinkedIn
+file with another name, is named too.
+
+Addresses or jobs that an older version collected fail until you check the whole list and `put` it.
+It skipped rows without a word, so collecting the files again is not enough.
 
 ## Keep it healthy
 

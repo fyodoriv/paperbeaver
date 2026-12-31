@@ -38,6 +38,7 @@ use std::path::{Path, PathBuf};
 
 /// How `collect nomads` starts its refusal of a file with no readable stay.
 const NO_STAYS: &str = "collect nomads: no stay could be read";
+const NO_ROWS: &str = "no readable row";
 pub const KINDS: &[&str] = &[
     "pr-card", "passport", "id", "marital", "language", "leases", "linkedin", "nomads", "cra",
 ];
@@ -130,8 +131,13 @@ fn load(file: &Path) -> Result<(Answers, bool), String> {
     load_exists(file)?;
     Ok((read_answers(file)?, mode_open(file)))
 }
+/// A read error names the file only: folders stay private.
+fn cannot_read(path: &str, e: std::io::Error) -> String {
+    format!("cannot read {}: {e}", file_name(path))
+}
+
 fn read(p: &str) -> Result<String, String> {
-    std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"))
+    std::fs::read_to_string(p).map_err(|e| cannot_read(p, e))
 }
 fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
@@ -390,6 +396,7 @@ pub fn run_as(
                     src.insert(k.clone(), Value::String("owner".into()));
                 }
                 next.insert("_sources".into(), Value::Object(src));
+                c::settle_rows(&mut next, &keys);
                 // The owner's own trips answer what the nomads files showed before.
                 if keys.iter().any(|k| k == "trips") {
                     settle_nomads(&before, &mut next, today);
@@ -488,8 +495,8 @@ pub fn run_as(
                 let files: Vec<String> = all.iter().filter(|f| matches_kind(kind, f)).cloned().collect();
                 if !files.is_empty() {
                     match collect_into(&file, kind, &files, today, &mut out) {
-                        // An unreadable trips file must not stop the kinds after it.
-                        Err(e) if e.starts_with(NO_STAYS) => writeln!(out, "note: {e}").unwrap(),
+                        // A file with nothing readable must not stop the kinds after it.
+                        Err(e) if e.starts_with(NO_STAYS) || e.starts_with(NO_ROWS) => writeln!(out, "note: {e}").unwrap(),
                         r => r?,
                     }
                 }
@@ -526,8 +533,13 @@ pub fn run_as(
             if let Some(w) = country_warning(&ans, today) {
                 out = format!("{}\n{w}", out.trim_end());
             }
-            if judge_answers(&ans, today).iter().any(|f| f.id == "trips" && f.level == "FAIL") {
-                out = format!("{}\nnot final: `answers` does not accept the trips yet", out.trim_end());
+            // Certificates follow from where the owner was, at home or on a trip.
+            let fails = judge_answers(&ans, today);
+            let open_home = c::row_fails(&ans).iter().any(|f| f.0 == "addresses");
+            for (id, open) in [("trips", false), ("addresses", open_home)] {
+                if open || (id == "trips" && fails.iter().any(|f| f.id == id && f.level == "FAIL")) {
+                    out = format!("{}\nnot final: `answers` does not accept the {id} yet", out.trim_end());
+                }
             }
             Ok((out.trim_end().to_string(), 0))
         }
@@ -543,28 +555,48 @@ pub fn run_as(
             let name = arg.filter(|n| list_versions(&file).iter().any(|v| v == n)).ok_or("usage: restore <name from versions>")?;
             let mut old = read_answers(&versions_dir(&file).join(name))?;
             let had_draft = file.exists();
-            let damaged = match read_answers(&file) {
-                Ok(current) => {
-                    keep_record(&current, &mut old, today);
+            // A missing file reads as an empty draft: that is not a current record.
+            let current = had_draft.then(|| read_answers(&file).ok()).flatten();
+            match &current {
+                Some(current) => {
+                    keep_record(current, &mut old, today);
                     keep_version(&file, 100)?;
-                    None
                 }
-                // It may be the only copy of something: moved aside, never removed.
-                Err(_) => {
-                    keep_record(&Answers::default(), &mut old, today);
-                    Some(set_aside(&file)?)
+                // With no draft to read, the newest kept version holds the newest record.
+                None => {
+                    let newest = list_versions(&file)
+                        .iter()
+                        .rev()
+                        .find_map(|n| read_answers(&versions_dir(&file).join(n)).ok());
+                    keep_record(&newest.unwrap_or_default(), &mut old, today);
                 }
+            }
+            // It may be the only copy of something: moved aside, never removed.
+            let damaged = if had_draft && current.is_none() {
+                Some(set_aside(&file)?)
+            } else {
+                None
             };
             write_answers(&file, &old)?;
-            out = match damaged {
-                None if had_draft => format!("restored {name} (the draft before it is kept too)"),
-                None => format!("restored {name}"),
-                Some(at) => format!(
-                    "restored {name}\nthe draft before it is damaged and its travel record could not be read; it is kept as {}. `collect nomads` with the whole file again",
+            let lost = match (&current, damaged) {
+                (Some(_), _) => None,
+                (None, Some(at)) => Some(format!(
+                    "is damaged and could not be read; it is kept as {}",
                     at.display()
+                )),
+                (None, None) => Some("is gone".into()),
+            };
+            out = match lost {
+                None => format!("restored {name} (the draft before it is kept too)"),
+                Some(lost) => format!(
+                    "restored {name}\nthe draft before it {lost}. The record of your files comes from the newest kept version, which can miss your last reads: `collect nomads` with the whole file again, and `collect leases` and `collect linkedin` with every file again"
                 ),
             };
-            // The record stays, so say at once what the older trips miss.
+            // The record of the files stays, so say at once which rows only the list has,
+            // and what the older trips miss.
+            for (answer, msg) in c::unfiled(&old) {
+                write!(out, "\n{answer}: {msg}").unwrap();
+            }
             for f in judge_answers(&old, today) {
                 if f.id == "trips" && f.level == "FAIL" {
                     write!(out, "\ntrips: {}", f.msg).unwrap();
@@ -722,6 +754,110 @@ struct Shown {
     stays: Vec<c::Stay>,
     unread: Vec<c::Unread>,
     noted: Vec<String>,
+    /// What each lease or LinkedIn file gave.
+    files: Vec<c::FileRead>,
+    /// Contact files that read fine.
+    contact: Vec<String>,
+}
+
+fn file_name(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default()
+}
+
+fn say_unread(kind: &str, unread: &[c::Unread], out: &mut String) {
+    if !unread.is_empty() {
+        let rows: Vec<&str> = unread.iter().map(|u| u.note.as_str()).collect();
+        writeln!(out, "{kind}: not read: {}", rows.join("; ")).unwrap();
+    }
+}
+
+/// Lease and LinkedIn files, one by one: each keeps its own rows. A file that is not UTF-8
+/// text is named like a row that is not read, so the other files are still read.
+fn read_lists(
+    kind: &str,
+    files: &[String],
+    shown: &mut Shown,
+    out: &mut String,
+) -> Result<(Partial, Option<bool>), String> {
+    let mut contact = vec![];
+    for f in files {
+        let name = file_name(f);
+        let bytes = std::fs::read(f).map_err(|e| cannot_read(f, e))?;
+        let not_csv = if bytes.starts_with(b"%PDF") {
+            Some("a PDF, not a CSV file: write its rows as CSV")
+        } else if bytes.starts_with(b"PK\x03\x04") {
+            Some("a ZIP or spreadsheet file, not a CSV file: unzip it, or save it as CSV")
+        } else if std::str::from_utf8(&bytes).is_err() {
+            Some("not UTF-8 text: save it as UTF-8 CSV")
+        } else {
+            None
+        };
+        let problem = not_csv.map(|why| c::whole_file(format!("{name} ({why})"), &bytes));
+        let text = match problem {
+            Some(_) => String::new(),
+            None => String::from_utf8_lossy(&bytes).into_owned(),
+        };
+        // The full path tells apart two files with one name.
+        let path = std::fs::canonicalize(f)
+            .map_or_else(|_| f.clone(), |p| p.to_string_lossy().to_string());
+        let read = match (problem, kind) {
+            (Some(u), _) => Some((vec![], vec![u])),
+            (None, "leases") => Some(c::lease_rows(&name, &text)),
+            (None, _) => c::linkedin_rows(&name, &text),
+        };
+        match read {
+            Some((rows, unread)) => shown.files.push(c::FileRead {
+                path,
+                kind: kind.into(),
+                rows,
+                unread,
+            }),
+            None => {
+                shown.contact.push(path);
+                contact.push((name, text));
+            }
+        }
+    }
+    let unread: Vec<c::Unread> = shown.files.iter().flat_map(|f| f.unread.clone()).collect();
+    say_unread(kind, &unread, out);
+    for f in shown.files.iter().filter(|f| f.rows.is_empty()) {
+        let name = file_name(&f.path);
+        if holds_rows(kind, &name) {
+            writeln!(
+                out,
+                "{kind}: no readable row in {name}, so what it gave before was kept"
+            )
+            .unwrap();
+        }
+    }
+    let part = if kind == "linkedin" {
+        c::parse_linkedin_contact(&contact)
+    } else {
+        Partial::new()
+    };
+    Ok((part, None))
+}
+
+/// The files that hold rows and gave none, when no other file gave one either.
+fn nothing_read(kind: &str, shown: &Shown) -> Vec<String> {
+    if shown.files.iter().any(|f| !f.rows.is_empty()) {
+        return vec![];
+    }
+    shown
+        .files
+        .iter()
+        .map(|f| file_name(&f.path))
+        .filter(|name| holds_rows(kind, name))
+        .collect()
+}
+
+/// A file with another name is named, but it is not one of the tables.
+fn holds_rows(kind: &str, name: &str) -> bool {
+    let n = name.to_lowercase();
+    kind == "leases" || n.contains("positions") || n.contains("education")
 }
 
 fn collect_part(
@@ -732,6 +868,9 @@ fn collect_part(
     shown: &mut Shown,
     out: &mut String,
 ) -> Result<(Partial, Option<bool>), String> {
+    if matches!(kind, "leases" | "linkedin") {
+        return read_lists(kind, files, shown, out);
+    }
     let texts: Vec<String> = files.iter().map(|f| read(f)).collect::<Result<_, _>>()?;
     let joined = texts.join("\n");
     let one = |p: Partial| Ok((p, None));
@@ -762,45 +901,6 @@ fn collect_part(
         "marital" => one(c::parse_marital(&joined)),
         "language" => one(c::parse_language(&joined)),
         "cra" => one(c::parse_cra(&joined)),
-        "leases" => {
-            // One CSV per file: joining them would read the second header as a row.
-            let mut rows: Vec<Value> = texts
-                .iter()
-                .flat_map(|t| {
-                    c::parse_leases(t)
-                        .get("addresses")
-                        .and_then(Value::as_array)
-                        .cloned()
-                        .unwrap_or_default()
-                })
-                .collect();
-            rows.sort_by(|x, y| {
-                y.get("from")
-                    .and_then(Value::as_str)
-                    .cmp(&x.get("from").and_then(Value::as_str))
-            });
-            one(if rows.is_empty() {
-                Partial::new()
-            } else {
-                Partial::from_iter([("addresses".into(), Value::Array(rows))])
-            })
-        }
-        "linkedin" => {
-            let named: Vec<(String, String)> = files
-                .iter()
-                .zip(&texts)
-                .map(|(f, t)| {
-                    (
-                        Path::new(f)
-                            .file_name()
-                            .map(|n| n.to_string_lossy().to_string())
-                            .unwrap_or_default(),
-                        t.clone(),
-                    )
-                })
-                .collect();
-            one(c::parse_linkedin(&named))
-        }
         _ => {
             let mut stays = vec![];
             let mut empty = None;
@@ -890,7 +990,29 @@ fn collect_into(
     let read = collect_part(kind, files, &cur, today, &mut shown, out);
     let nomads = (kind == "nomads").then_some(&shown);
     match read {
-        Ok((part, valid)) => apply(file, kind, &part, valid, nomads, today, out),
+        Ok((part, valid)) => {
+            let empty = nothing_read(kind, &shown);
+            let kept = part.is_empty() && !empty.is_empty();
+            apply(file, kind, &part, valid, (nomads, &shown), today, out)?;
+            if kept {
+                // The output is dropped with an error, so the reasons go in the error.
+                let why: Vec<&str> = shown
+                    .files
+                    .iter()
+                    .flat_map(|f| f.unread.iter().map(|u| u.note.as_str()))
+                    .collect();
+                let why = if why.is_empty() {
+                    String::new()
+                } else {
+                    format!("; not read: {} (`answers` names them too)", why.join("; "))
+                };
+                return Err(format!(
+                    "{NO_ROWS} in {}, so the saved list was kept{why}",
+                    empty.join(", ")
+                ));
+            }
+            Ok(())
+        }
         Err(e) => {
             if nomads.is_some_and(|s| !s.stays.is_empty() || !s.unread.is_empty()) {
                 let mut next = cur.clone();
@@ -906,7 +1028,8 @@ fn collect_into(
 /// trips (`answers` fails while the saved trips do not cover one). `_unread`: rows not read
 /// (fail). `_settled` and `_settled_rows`: what a `put` answered (warns while the saved trips
 /// do not cover it). `_noted`: warns. `_seen`: every stay ever read. `_reader`: which reader read the
-/// saved trips.
+/// saved trips. `_files`: the rows of each lease and LinkedIn
+/// file (see `collect::record`). `_files_for`: the lists that record holds something for.
 const LEDGER: &[&str] = &[
     "_shown",
     "_unread",
@@ -915,6 +1038,8 @@ const LEDGER: &[&str] = &[
     "_settled_rows",
     "_seen",
     "_reader",
+    "_files",
+    "_files_for",
 ];
 
 fn entries(a: &Answers, k: &str) -> Vec<Value> {
@@ -1171,6 +1296,7 @@ fn union(mut a: Vec<Value>, b: Vec<Value>) -> Vec<Value> {
 /// `restore` takes the answers from the older draft and keeps both records. Only the older
 /// draft's own `put`s still answer: what only the current draft knows is open again.
 fn keep_record(current: &Answers, restored: &mut Answers, today: &str) {
+    c::keep_rows(current, restored);
     let mut shown = shown_stays(current, today);
     // The older draft keeps its answers, under the countries the files showed last.
     let mut newer = entries(current, "_settled");
@@ -1216,7 +1342,7 @@ fn apply(
     kind: &str,
     part: &Partial,
     valid: Option<bool>,
-    nomads: Option<&Shown>,
+    (nomads, shown): (Option<&Shown>, &Shown),
     today: &str,
     out: &mut String,
 ) -> Result<(), String> {
@@ -1225,7 +1351,19 @@ fn apply(
     }
     let before = read_answers(file)?;
     let key = vault::ensure_key()?;
-    let (next, mut added, kept) = merge(&before, part, kind, Some(today), &key);
+    let (mut base, mut part) = (before.clone(), part.clone());
+    if let Some(answer) = match kind {
+        "leases" => Some("addresses"),
+        "linkedin" => Some("activities"),
+        _ => None,
+    } {
+        c::forget(&mut base, kind, &shown.contact);
+        let rows = c::record(&mut base, kind, &shown.files);
+        if !rows.is_empty() {
+            part.insert(answer.into(), serde_json::Value::Array(rows));
+        }
+    }
+    let (next, mut added, kept) = merge(&base, &part, kind, Some(today), &key);
     let derived = c::derive(&next, &[], today, &key);
     let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
     added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
@@ -1254,6 +1392,16 @@ fn apply(
         if v.is_some() { " (old draft kept)" } else { "" }
     )
     .unwrap();
+    // A row can leave with its file, or with a file read again under one name. Days only.
+    let gone = c::removed(&before, &next);
+    if !gone.is_empty() {
+        writeln!(
+            out,
+            "{kind}: removed from your list, as no file read has them now: {}",
+            gone.join("; ")
+        )
+        .unwrap();
+    }
     Ok(())
 }
 

@@ -87,7 +87,7 @@ are ordinary tasks. Each case ran 5 times. A case counts only if all 5 runs pass
 
 ```bash
 grep -E '^\| (claude|ollama)' evals/README.md   # the rows marked (after) re-ran 4 cases
-jq -s 'map(length)|add' evals/cases/*.json                # needs jq; cases that exist now: 32
+jq -s 'map(length)|add' evals/cases/*.json                # needs jq; cases that exist now: 40
 ```
 
 What this does not prove:
@@ -96,7 +96,7 @@ What this does not prove:
   words can fail, and a wrong one can pass.
 - **Some cases were kept aside as a fair test, but are not fully fair.** The words that code looks for
   were changed after reading the answers.
-- **36 cases exist, 22 have results here.** The newer ones have not been run on a model.
+- **40 cases exist, 22 have results here.** The newer ones have not been run on a model.
 - The runs used an earlier commit (`692b4b8`). The files name `sonnet` and `haiku`, not exact model
   versions.
 - One of qwen3's 6 passes is for a rule that this grading cannot really check.

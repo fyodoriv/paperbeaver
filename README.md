@@ -6,7 +6,7 @@ Free practice for the Canadian citizenship test, and step-by-step checklists for
 No account, no ads, no cookies.
 
 **Private:** your answers, dates and ticks are saved only in your browser's local storage. The page
-sends them nowhere, and one button deletes them. The website counts visits and finished rounds with no
+sends them nowhere. You can copy them yourself or delete the local copy. The website counts visits and finished rounds with no
 name and no ID, and a switch turns that off. [How it works](docs/privacy.md).
 
 **[Open paperbeaver](https://fyodoriv.github.io/paperbeaver/)**: phone or computer, nothing to install.
@@ -48,11 +48,30 @@ Docs map: [docs/README.md](docs/README.md).
   Or say "listen to the citizenship book" to your agent.
 - **Do the paperwork in order.** Tick each step for citizenship, a first passport, the changes after
   citizenship, and PR card renewal. Each step links the official page.
-- **Study on two devices.** Save your progress as a file on one and add it on the other.
+- **Study on two devices.** Open **Sync devices** to [continue the same round](#switch-between-iphone-and-mac).
 - **Share it.** Send anyone the link above. No internet later? `web/dist/index.html` is one file that
   opens in a browser.
 - **Check your days in Canada** without telling an agent your dates.
 - **Fill in the citizenship application** screen by screen, with checks before each Next.
+
+## Switch between iPhone and Mac
+
+Use Safari on one device at a time. Each switch takes two steps.
+
+1. Open **Sync devices** near the bottom of **Today**, below the question or on the results page.
+   Tap **Copy session**.
+2. On your other device, open [Paperbeaver](https://fyodoriv.github.io/paperbeaver/) in Safari.
+   Choose **Sync devices** → **Paste session** right away. Allow Paste if Safari asks.
+
+Repeat in the other direction to bring the latest answers back. This is a manual transfer.
+For [Universal Clipboard](https://support.apple.com/en-us/102430), keep both devices nearby,
+signed in to the same Apple Account, with Wi-Fi, Bluetooth and Handoff on.
+You can also save a file to iCloud Drive and choose **Add a progress file** on the other device.
+
+The app merges study history, guesses, scores, dates, place and checklist ticks. The latest change
+to each question or setting wins. Keep the copy private. It contains no documents or application answers.
+If a different round is open, finish or stop it first. Use automatic time on both devices.
+A mock keeps its original deadline, even while you switch. A late return shows the score.
 
 ## Features
 

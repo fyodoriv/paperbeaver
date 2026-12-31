@@ -39,7 +39,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           mac=false
-          need=(engine bin scripts/setup.sh scripts/doctor.sh tests/e2e/lib.sh
+          need=(engine bin scripts/setup.sh scripts/doctor.sh scripts/engine-tests.sh tests/e2e/lib.sh
             'tests/e2e/us-01-*' 'tests/e2e/us-03-*' tests/e2e/us-02-no-pnpm.sh)
           # After a merge nothing waits for the Mac, so look at more: this file and the web packages.
           [ "$EVENT" != push ] || need+=(.github/workflows/ci.yml web/package.json web/pnpm-lock.yaml web/vite.config.ts)
@@ -111,8 +111,7 @@ jobs:
         with: { persist-credentials: false }
       # The documented install. The runner has no pnpm, so Homebrew installs it as on a user's Mac.
       - run: scripts/setup.sh
-      - run: cargo test --quiet
-        working-directory: engine
+      - run: scripts/engine-tests.sh
       - run: for t in tests/e2e/us-01-*.sh tests/e2e/us-02-no-pnpm.sh tests/e2e/us-03-*.sh; do "$t"; done
   # The one check that main requires.
   gate:

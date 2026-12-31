@@ -1245,6 +1245,9 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
     }
 
     unchecked_border_days(&a, today, &mut f);
+    for (id, msg) in super::collect::row_fails(&a) {
+        f.fail(id, msg);
+    }
     if today > CHECKLIST_REVIEW_BY {
         f.warn(
             "checklist",

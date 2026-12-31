@@ -3,7 +3,8 @@ import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } fr
 import { countRound, countVisit } from "./count";
 import { answer, EXAM, localDay, missed, mockTest, nextStudy, shuffle, stamp, today, unseen } from "./exam/core";
 import { Practice } from "./exam/Practice";
-import { cleanRun, isRight, makeItem, Result, type Run, Session, score } from "./exam/Session";
+import { cleanRun, gradeMock, isRight, makeItem, Result, type Run, Session } from "./exam/Session";
+import { sameRound, unpack, useSync } from "./exam/Sync";
 import { TestDay } from "./exam/TestDay";
 import { Today } from "./exam/Today";
 import { Paperwork } from "./paperwork/Paperwork";
@@ -22,7 +23,7 @@ const SAVED = {
 const realNow = () => Date.now();
 
 export function App({ now = realNow }: { now?: () => number }) {
-  const { progress, change, mark, saved, load, erase, erased } = useProgress();
+  const { progress, change, mark, saved, erase, erased, add } = useProgress();
   const [run, setRunState] = useState<Run | null>(() => cleanRun(read(RUN_KEY)));
   // A finished round stays in the same place as { done }, so a reload keeps its review.
   const [done, setDone] = useState<Run | null>(() => cleanRun((read(RUN_KEY) as { done?: unknown } | null)?.done));
@@ -37,8 +38,9 @@ export function App({ now = realNow }: { now?: () => number }) {
 
   const [runSaved, setRunSaved] = useState(true);
   const setRun = useCallback((r: Run | null) => {
-    setRunSaved(write(RUN_KEY, r));
-    setRunState(r);
+    const next = r && { ...r, revision: (r.revision ?? 0) + 1 };
+    setRunSaved(write(RUN_KEY, next));
+    setRunState(next);
   }, []);
   /** Closes the round. Its page has nothing to show then. */
   const close = useCallback(() => {
@@ -102,7 +104,7 @@ export function App({ now = realNow }: { now?: () => number }) {
   useEffect(() => setSwap(null), [route, run, progress]);
   const begin = (r: Run) => {
     setDone(null);
-    setRun(r);
+    setRun({ ...r, id: Math.random() });
     // "Take another": the new test takes the place of the old score.
     route === "result" ? replace("test") : go("test");
   };
@@ -143,19 +145,15 @@ export function App({ now = realNow }: { now?: () => number }) {
         // Finished or deleted in another tab, before this one heard of it: count nothing here.
         if (runSaved && cleanRun(read(RUN_KEY))?.ends !== r.ends) return close();
         const at = Math.min(now(), r.ends);
-        change((p) => {
-          // A blank answer says nothing about what the learner knows.
-          const picked = r.items.filter((x) => x.pick !== null);
-          const next = picked.reduce((q, x) => answer(q, x.id, isRight(x), at, x), p);
-          return { ...next, mocks: [...next.mocks, { at, right: score(r.items), of: r.items.length }].slice(-50) };
-        });
+        change((p) => gradeMock(p, r, at));
       }
+      const result = { ...r, finishedAt: r.mode === "mock" ? Math.min(now(), r.ends) : now() };
       countRound(r.mode);
       // No room for the review: still remove the open round, or it would count again.
-      setRunSaved(write(RUN_KEY, { done: r }) || write(RUN_KEY, null));
+      setRunSaved(write(RUN_KEY, { done: result }) || write(RUN_KEY, null));
       setRunState(null);
-      setDone(r);
-      open.current = { run: null, done: r };
+      setDone(result);
+      open.current = { run: null, done: result };
       replace("result");
     },
     [change, now, replace, close, runSaved],
@@ -190,6 +188,66 @@ export function App({ now = realNow }: { now?: () => number }) {
   };
   const tick = (id: string, on: boolean) =>
     change((p) => ({ ...p, ticks: { ...p.ticks, [id]: { on, t: stamp(now(), p.ticks[id]) } } }));
+  const receive = (text: string, file = false) => {
+    const data = unpack(text);
+    if (!data)
+      return file
+        ? "This is not a paperbeaver progress file."
+        : "No Paperbeaver session found. Copy again on your other device, then paste here right away or add a file.";
+    const added = "Added. Your progress from both devices is here now.";
+    const failed = "Could not save the session. Check browser storage and try again.";
+    if (!data.round) return add(data.progress) ? added : failed;
+    let { run: next, finished } = data.round;
+    if (next.mode === "mock" && next.ends > now() + EXAM.minutes * 60_000)
+      return "Check the date and time on both devices, then copy again. A mock cannot have more than 45 minutes left.";
+    const local = run ?? done;
+    const same = local && sameRound(local, next);
+    const previous = read(RUN_KEY);
+    // Do not overwrite a change whose storage event has not arrived yet.
+    if (runSaved && JSON.stringify(previous) !== JSON.stringify(run ?? (done && { done })))
+      return "The round changed in another tab. Reload this page and try again.";
+    if (run && !same) return "Finish or stop the open round here first. Then paste or add the file again.";
+    const scored = next.mode === "mock" ? progress.mocks.find((m) => m.round === (next.id ?? next.ends)) : undefined;
+    // A newer copy can arrive after the abandoned copy timed out. Grade against the
+    // incoming history so the stale attempt cannot count twice.
+    if (
+      !finished &&
+      next.mode === "mock" &&
+      next.ends <= now() &&
+      (!scored || (next.revision ?? 0) > (scored.revision ?? 0))
+    ) {
+      next = { ...next, timedOut: true, finishedAt: next.ends };
+      finished = true;
+      data.progress = gradeMock(data.progress, next, next.ends);
+    }
+    const olderReview = done && finished && !same && (done.finishedAt ?? 0) > (next.finishedAt ?? 0);
+    const olderMock =
+      scored &&
+      ((scored.revision ?? 0) > (next.revision ?? 0) ||
+        ((scored.revision ?? 0) === (next.revision ?? 0) && scored.at < (next.finishedAt ?? next.ends)));
+    if (
+      olderMock ||
+      olderReview ||
+      (!finished && (scored || (same && done))) ||
+      (same && (local.revision ?? 0) > (next.revision ?? 0))
+    ) {
+      return add(data.progress) ? "Progress merged. Kept the newer round on this device." : failed;
+    }
+    if (!write(RUN_KEY, finished ? { done: next } : next)) return failed;
+    if (!add(data.progress)) {
+      setRunSaved(write(RUN_KEY, previous));
+      return failed;
+    }
+    setRunSaved(true);
+    open.current = { run: finished ? null : next, done: finished ? next : null };
+    setRunState(open.current.run);
+    setDone(open.current.done);
+    const to = finished ? "result" : "test";
+    if (route === "today") go(to);
+    else replace(to);
+    return added;
+  };
+  const sync = useSync({ progress, run, done, day, erased, receive });
   const guide = guideOf(route);
   const body =
     route === "test" && run ? (
@@ -210,6 +268,7 @@ export function App({ now = realNow }: { now?: () => number }) {
         more={more}
         home={() => go("today")}
         again={mock}
+        sync={sync}
       />
     ) : route === "practice" ? (
       <Practice progress={progress} start={(t, ids) => start(t, shuffle(ids))} />
@@ -228,7 +287,6 @@ export function App({ now = realNow }: { now?: () => number }) {
         repeat={() => start("Missed questions", shuffle(missed(progress)))}
         plan={(s, t) => change((p) => ({ ...p, plan: { start: s, test: t, t: stamp(now(), p.plan) } }))}
         live={(id) => change((p) => ({ ...p, place: { id, t: stamp(now(), p.place) } }))}
-        load={load}
       />
     );
   const testing = route === "test" && run !== null;
@@ -303,8 +361,9 @@ export function App({ now = realNow }: { now?: () => number }) {
           {/* Remembers the tapped button: Safari does not focus one on a click. */}
           <main tabIndex={-1} onClickCapture={tap}>
             {body}
+            {(route === "today" || testing) && sync}
           </main>
-          {testing && <p className="small">Private: your answers stay in this browser.</p>}
+          {testing && <p className="small">Private: your answers stay in this browser unless you copy them.</p>}
           {!testing && (
             <footer className="small">
               <YourData saved={SAVED[saved]} erase={erase} />

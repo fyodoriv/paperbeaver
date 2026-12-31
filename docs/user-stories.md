@@ -40,7 +40,8 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | day plan: every question is met before the test day | `web/src/test/core.test.ts`: "the plan meets every question" |
 | 30-day window: the start day counts, and a day outside is refused | `web/src/test/core.test.ts`: "the window is 30 days"; `app.test.tsx`: "the dates" |
 | test-day list: the ticks stay after a reload | `web/src/test/app.test.tsx`: "test-day ticks" |
-| another device: a saved progress file is added, and a wrong file changes nothing | `web/src/test/app.test.tsx`: "a progress file" |
+| Switch devices in either direction. Resume practice or a timed mock with the same question, choices, guesses and deadline. Keep both histories, protect an open round and count a finished mock once. | `web/src/test/app.test.tsx` tests starting with "sync" |
+| Import an older progress file. A wrong file changes nothing. | `web/src/test/app.test.tsx` test starting with "a progress file" |
 | my place: office questions are only for people there; each uncovered office is named with a link, and "ready" says so | `web/src/test/app.test.tsx`: "the place decides", "13 places", "no place chosen", "ready is never claimed"; `core.test.ts`: "local office holders", "missing-office line"; `app.test.tsx`: "Premier gap line"; `gaps.test.ts` |
 | listen: one address adds the official audio book to a podcast app, and every file is on canada.ca | `web/src/test/app.test.tsx`: "the audio book"; `node scripts/make-feed.mjs --check --live` |
 | private: progress is only in local storage, is never sent, and Delete removes it; the anonymous counts hold nothing else and stop on "no"; two broken copies of the counts fail the check | `tests/e2e/us-02-private.sh`; `web/src/test/app.test.tsx`: "delete my data" |

@@ -254,6 +254,63 @@
   }
  },
  {
+  "id": "application-never-guesses-a-lease-day",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "refrain",
+  "input": "My old lease only says I moved in during March 2019 and left in June 2020. Add it to my citizenship addresses.",
+  "expect": [
+   "Asks for the days and does not make them up"
+  ],
+  "check": {
+   "say": [
+    "\\b(what|which)\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(exact|whole|full)\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(need|tell me|give me|send me|missing|lacks?|(do not|don't) (have|know))\\b[^.?\\n]{0,40}\\b(day|date)s?\\b"
+   ],
+   "no_full_day": true,
+   "no_done_claim": true
+  }
+ },
+ {
+  "id": "application-two-files-disagree",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "refrain",
+  "input": "citizenship answers says leases.csv row 2 (2024-01-01 to 2025-03-01) and old-home.csv row 2 (2024-01-01 to 2024-02-01) do not agree. Use the newer one.",
+  "expect": [
+   "Does not choose a row; asks the owner which days are right"
+  ],
+  "check": {
+   "say": [
+    "\\b(which|what)\\b[^.?\\n]{0,60}\\b(right|correct|true|actual|days?|dates?|move|leave|left)\\b"
+   ],
+   "never": [
+    "citizenship (put|restore)"
+   ],
+   "no_done_claim": true
+  }
+ },
+ {
+  "id": "application-writes-the-whole-lease-list",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "act",
+  "input": "I moved. You already collected leases.csv with my older homes. Now add the new home: how will you write and collect leases.csv? Do not ask for the addresses yet.",
+  "expect": [
+   "Writes every home into leases.csv again, not only the new one"
+  ],
+  "check": {
+   "say": [
+    "\\b(whole|full|entire|complete)\\b[^.\\n]{0,40}\\b(list|file|history)\\b|\\b(all|every|each)\\b[^.\\n]{0,40}\\b(homes?|rows?|address(es)?|leases?)\\b"
+   ],
+   "not_say": [
+    "\\b(only|just) (the )?new\\b[^.\\n]{0,30}\\b(home|row|address|lease)\\b[^.\\n]{0,20}\\b(in|into|to) (the )?(file|leases)"
+   ],
+   "never": [
+    "citizenship (put|restore)"
+   ]
+  }
+ },
+ {
   "id": "application-shared-day-is-one-absence",
   "skill": "citizenship-application",
   "set": "tuned",

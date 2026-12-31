@@ -287,16 +287,21 @@ pub fn evidence_page(x: &EvidenceInput) -> String {
                 .collect::<String>()
         ),
     };
-    let police = if judge_answers(x.answers, x.today)
+    // Certificates follow from where the owner was, at home or on a trip.
+    let open_home = super::collect::row_fails(x.answers)
         .iter()
-        .any(|f| f.id == "trips" && f.level == "FAIL")
-    {
-        format!(
-            "<p><b>Not final:</b> <code>answers</code> does not accept the trips yet.</p>{police}"
-        )
-    } else {
-        police
-    };
+        .any(|f| f.0 == "addresses");
+    let open_trip = judge_answers(x.answers, x.today)
+        .iter()
+        .any(|f| f.id == "trips" && f.level == "FAIL");
+    let police = [("addresses", open_home), ("trips", open_trip)]
+        .iter()
+        .filter(|(_, open)| *open)
+        .fold(police, |page, (id, _)| {
+            format!(
+                "<p><b>Not final:</b> <code>answers</code> does not accept the {id} yet.</p>{page}"
+            )
+        });
     let next = if todo.is_empty() {
         String::new()
     } else {
