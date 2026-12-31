@@ -372,13 +372,31 @@ pub fn where_() -> String {
     format!("macOS Keychain, service {SERVICE}, account {ACCOUNT}")
 }
 
+/// Makes `path` private. Every folder this makes is mode 700, from its first moment. A folder
+/// inside `paperwork` that an older version left open is closed too, up to `paperwork` itself.
 pub fn private_dir(path: &Path) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(path).map_err(|e| format!("cannot create {}: {e}", path.display()))?;
+    let mut maker = std::fs::DirBuilder::new();
+    maker.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        maker.mode(0o700);
+    }
+    maker
+        .create(path)
+        .map_err(|e| format!("cannot create {}: {e}", path.display()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
-            .map_err(|e| format!("cannot protect {}: {e}", path.display()))?;
+        let above = path
+            .ancestors()
+            .skip(1)
+            .position(|a| a.ends_with("paperwork"))
+            .map_or(0, |i| i + 1);
+        for folder in path.ancestors().take(above + 1) {
+            std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
+                .map_err(|e| format!("cannot protect {}: {e}", folder.display()))?;
+        }
     }
     Ok(path.to_path_buf())
 }

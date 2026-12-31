@@ -1130,6 +1130,22 @@ fn doctor_finds_folders_that_lost_their_mode() {
 }
 
 #[test]
+fn every_folder_made_or_passed_on_the_way_is_private() {
+    let u = home().join("users/sam"); // nothing here yet
+    let deep = u.join("paperwork/citizenship/versions");
+    paperbeaver::paperwork::vault::private_dir(&deep).unwrap();
+    assert_eq!(fails(&u), "", "a first save");
+    assert_eq!(mode(&u), 0o700, "a folder made above paperwork");
+    assert_eq!(mode(u.parent().unwrap()), 0o700);
+
+    // An older version left these open: the next save closes them.
+    chmod(&u.join("paperwork"), 0o755);
+    chmod(&u.join("paperwork/citizenship"), 0o755);
+    paperbeaver::paperwork::vault::private_dir(&deep).unwrap();
+    assert_eq!(fails(&u), "", "a later save");
+}
+
+#[test]
 fn doctor_warns_on_a_sealed_leftover_and_fails_on_a_plain_file() {
     let u = home();
     fill(&u);
