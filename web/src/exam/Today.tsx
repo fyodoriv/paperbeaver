@@ -14,7 +14,6 @@ import {
   PLACES,
   type Place,
   type Progress,
-  pack,
   passed,
   ready,
   unseen,
@@ -39,7 +38,6 @@ export function Today({
   repeat,
   plan,
   live,
-  load,
 }: {
   progress: Progress;
   work: Work;
@@ -50,7 +48,6 @@ export function Today({
   repeat: () => void;
   plan: (start: string, test: string) => void;
   live: (place: Place) => void;
-  load: (text: string) => boolean;
 }) {
   const day = localDay(now);
   const e = estimate(p);
@@ -201,50 +198,7 @@ export function Today({
           </ul>
         </>
       )}
-      <Move progress={p} day={day} load={load} />
     </section>
-  );
-}
-
-/** Progress to another device: a file out, a file in. Both sides are kept. */
-function Move({ progress, day, load }: { progress: Progress; day: string; load: (text: string) => boolean }) {
-  const [said, setSaid] = useState("");
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([pack(progress)], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `paperbeaver-progress-${day}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setSaid("Saved to your downloads. Send the file to your other device and open it there on this page.");
-  };
-  const open = async (file: File | undefined) => {
-    if (!file) return;
-    const good = load(await file.text().catch(() => ""));
-    setSaid(good ? "Added. Your progress from both devices is here now." : "This is not a paperbeaver progress file.");
-  };
-  return (
-    <details>
-      <summary>
-        <span className="grow">Use your progress on another device</span>
-      </summary>
-      <p>Save your progress as a file here. Then open this page on the other device and add the file.</p>
-      <div className="row">
-        <Button onClick={save}>Save my progress as a file</Button>
-        <label className="file">
-          Add a progress file
-          <input
-            id="progress-file"
-            type="file" // no `accept`: Android greys out a .json file that an app saved with another type
-            onChange={(e) => {
-              void open(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </label>
-      </div>
-      <output className="small">{said}</output>
-    </details>
   );
 }
 

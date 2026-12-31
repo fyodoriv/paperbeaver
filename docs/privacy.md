@@ -17,7 +17,7 @@ There is no account, no cookie and no server that holds your data. Personal data
 | Tracker: dates, trips, notes, scans, progress marks | `private/paperwork/`, encrypted | no |
 | Application answers and proofs | `private/paperwork/citizenship/`, encrypted | to your agent, if you use the guide |
 | Encryption key | macOS Keychain, service `paperbeaver`, account `paperwork-key` | no |
-| Exam progress, including guesses marked for review, and paperwork ticks | your browser's local storage | only in a file that you save and send |
+| Exam progress, including guesses marked for review, and paperwork ticks | your browser's local storage | only when you copy a session or save a file |
 | Agent preferences (optional) | `private/profile/`, `private/memory/`, plain text | your agent reads them |
 
 The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` setting, `private/`.
@@ -39,9 +39,13 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
   that you opened them. A browser that syncs may copy its history. **Delete my data** does not clear it.
 - **Extensions**: a browser extension that you
   installed can read any page, this one too.
-- **Another device**: you save a file and add it there. The page never sends your progress by itself.
-- **Guesses** stay with your answers. The app creates a random number for each attempt so an older
-  result cannot change a later guess. The number stays in browser storage and saved progress files.
+- **Sync devices** works only when you ask. You can copy a session to the clipboard or save a file.
+  Both contain study history, the open round or last review, choices, guesses, scores, dates,
+  place and checklist ticks. They contain no tracker data. The app reads clipboard text only when
+  you paste. Your clipboard or file service may share that copy with other devices.
+  Clipboard history apps may retain the text. Paste only into Paperbeaver. No session data goes in a link or to the counter.
+- **Guesses** stay with your answers. Random numbers identify a round and each attempt in browser
+  storage and your copies. They keep an older review from changing a later guess.
 - **The website** is hosted by GitHub Pages. GitHub sees your IP address when you open it, as any host
   does ([its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
   GitHub gives us no list of visitors.
@@ -51,7 +55,7 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
 - **It never holds** a name, an ID number or tracker data. The only dates you type are the test
   window dates. The rest are study timestamps.
 - **To delete it**: at the bottom of any view, open **What is saved, and how to delete it**, then
-  **Delete my data**. Delete the saved files too. We cannot bring the data back. A backup of your device may still hold it.
+  **Delete my data**. Repeat on each device, delete saved files and replace the clipboard contents too. We cannot bring the data back. A backup of your device may still hold it.
 
 The page holds only public facts. Its ticks and the sealed tracker are separate: it never shows
 private tracker progress.

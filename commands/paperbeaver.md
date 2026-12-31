@@ -17,7 +17,7 @@ From the repo root:
 | Review a lucky guess | when you were unsure | tap **I guessed** by the answer to bring a correct guess back in **Today** |
 | Listen to the book | a walk, a drive, chores | `bin/paperbeaver listen`; skill `listen` |
 | Tick paperwork steps on a page | no private dates needed | `bin/paperbeaver`, view **Paperwork** |
-| Study on another device | away from the Mac | in **Today**: "Use your progress on another device" |
+| Study on another device | away from the Mac | open **Sync devices** → **Copy session**, then **Paste session** on the other device |
 | See what is left | any time | `bin/paperbeaver list`, `bin/paperbeaver show <process>` |
 | Read the public checklist | before you start a process | `bin/paperbeaver steps <process>` |
 | Tick a step | after you do it | `bin/paperbeaver mark <process> <item> done` |
