@@ -1,6 +1,7 @@
 // How the guide check and the audio check ask a website, and when a refused page may pass.
-// A page that refuses (403, 429, 5xx) or does not answer is tried 3 times, then it is NOT CHECKED
-// and its site is not asked again in this run. Any other bad answer (404, 410) is a problem.
+// A page that refuses (403, 429, 5xx), does not answer, or that `take` calls `refused` (a robot's
+// waiting page) is tried 3 times, then it is NOT CHECKED and its site is not asked again in this run.
+// Any other bad answer (404, 410) is a problem.
 // An answer that the caller calls odd (a page without its fact) is asked again in the same 3 tries.
 // A site that answered with such a page is not silent: its other pages are still asked.
 // One run is one process: the silent sites and the counts below live as long as that process.
@@ -24,8 +25,9 @@ export const net = { asked: false, answered: false };
 
 /**
  * `take(response)`, or `dead` (the page is gone or wrong) or `down` (the site refuses or is silent).
- * `odd(value)` says that an answer must be asked again. The last odd `value` is returned when no
- * better one comes, never `down`: `tries` counts the requests, `later` says why the last ones failed.
+ * A `value` with `refused` counts as a refusal. `odd(value)` says that an answer must be asked again.
+ * The last odd `value` is returned when no better one comes, never `down`: `tries` counts the
+ * requests, `later` says why the last ones failed.
  */
 export async function download(url, options, take, odd) {
   const { host } = new URL(url);
@@ -47,9 +49,13 @@ export async function download(url, options, take, odd) {
       net.answered = true;
       if (r.ok) {
         const value = await take(r);
-        if (!odd?.(value)) return { value, tries };
-        last = { value };
-        why = undefined;
+        if (value?.refused)
+          why = value.refused; // a robot waiting page: the same as a 403
+        else if (!odd?.(value)) return { value, tries };
+        else {
+          last = { value };
+          why = undefined;
+        }
       } else {
         why = `HTTP ${r.status}`;
         if (![403, 429].includes(r.status) && r.status < 500) return { dead: why };

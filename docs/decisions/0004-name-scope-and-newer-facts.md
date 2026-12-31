@@ -33,12 +33,26 @@ it names no current office holder.
   holds still fails, also when the later tries are refused or silent. The message gives the address,
   the fact, the number of tries, and the size, title and final address of the last answer, once for
   each page. A site that answered with such a page is not treated as silent.
+- A robot check can answer 200 with a waiting page. That is a refusal, not a wrong answer: tried 3
+  times, then `NOT CHECKED`. It counts only when the whole page title is on a short list in
+  `scripts/check-guide.mjs` and a fact is missing. Today the list has one title, "One moment,
+  please...". Words in the body never count. A wrong page seen earlier in the run stays a problem.
+  We never try to pass the robot check.
 - `NOT CHECKED` is a warning. It fails the run when a question there is new or changed against the
   base, when more than 20 questions were not checked, when no site answered (up to 3 other
   sites are asked before it says so), and in the weekly run.
   A newer `checked` date is a change too: it says that someone looked at the page.
-- The audio check (`scripts/make-feed.mjs --live`) follows the same rule for its chapters, with no
-  limit of 20. Its last line says how many checks were not done. Both checks share
+- One exception, only on a push to `main`: the pull request already read the row. CI takes the last
+  commit of the merged pull request that made the pushed commit, when its newest `gate` check from
+  GitHub Actions passed (`scripts/proven-head.sh`). A refused row with the same claim there does not
+  fail the run. The run prints `NOT CHECKED NOW, read in the pull request`, as a warning. The row
+  still counts in the limit of 20. No pull request, another claim, a gate that did not pass, or a
+  lookup error: the run fails as before. A wrong answer, a dead page, no network and the weekly run
+  are never excused.
+- Limit of this proof: a pull request run that cannot find the last green commit compares with its
+  own base. Rows that were already on a red `main` can then pass its gate without being read.
+- The audio check (`scripts/make-feed.mjs --live`) follows the same rule for a site that refuses or
+  is silent, with no limit of 20. It has no waiting-page list and no pull request proof. Its last line says how many checks were not done. Both checks share
   `scripts/download.mjs`. The weekly run runs every step of the gate and every story file, and then
   fails; a pull request gate stops at the first failure.
 - In CI the base is the last commit of a push to this repository's `main` that passed
