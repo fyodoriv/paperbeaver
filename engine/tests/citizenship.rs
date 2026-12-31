@@ -8,6 +8,7 @@ use paperbeaver::paperwork::presence;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const TODAY: &str = "2026-11-07";
 static HOME: OnceLock<PathBuf> = OnceLock::new();
@@ -24,7 +25,10 @@ fn env() -> PathBuf {
         unsafe {
             std::env::set_var("TMPDIR", &tmp);
             std::env::set_var("PAPERBEAVER_PRIVATE", &home);
+            std::env::set_var("PAPERBEAVER_SETTINGS", tmp.join("settings"));
             std::env::set_var("PAPERBEAVER_TEST_VAULT_KEY", "ab".repeat(32));
+            // Report tests read the page right away. Give their detached timers a short life.
+            std::env::set_var("PAPERBEAVER_EVIDENCE_TTL_SECS", "3");
         }
         home
     })
@@ -773,7 +777,7 @@ fn an_old_evidence_page_is_removed_by_the_next_run() {
     run(&u, &["report"]).unwrap();
     let page = D::citizenship_dir(&u).join("evidence.html");
     assert!(page.exists());
-    // Older than the 10 minutes the page may live.
+    // Older than either the test TTL or the production cap.
     let st = std::process::Command::new("touch")
         .args(["-t", "202001010000"])
         .arg(&page)
@@ -782,6 +786,31 @@ fn an_old_evidence_page_is_removed_by_the_next_run() {
     assert!(st.success());
     run(&u, &["status"]).unwrap();
     assert!(!page.exists(), "an old evidence page stayed on disk");
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "run through scripts/probe-evidence-timers.py"]
+fn synthetic_reports_release_cleanup_processes() {
+    let mut created = 0;
+    let mut refusals = 0;
+    let users: Vec<_> = (0..50)
+        .map(|i| {
+            let u = user(&format!("timer-probe-{i}"));
+            let answers = json!({"city": "Toronto"});
+            D::write_answers(&D::answers_file(&u), answers.as_object().unwrap()).unwrap();
+            u
+        })
+        .collect();
+    for u in users {
+        match run(&u, &["report"]) {
+            Ok((_, 0)) if D::citizenship_dir(&u).join("evidence.html").is_file() => created += 1,
+            Err(e) if e.contains("timer that removes the page could not start") => refusals += 1,
+            _ => panic!("synthetic report did not create a page"),
+        }
+    }
+    println!("Synthetic reports created: {created}; timer launch refusals: {refusals}");
+    assert_eq!((created, refusals), (50, 0));
 }
 
 #[test]
@@ -3756,19 +3785,24 @@ fn abroad(u: &Path, tag: &str, without: &str) {
 
 /// What each command says about one draft.
 fn every_command(u: &Path) -> Vec<(&'static str, String)> {
-    let out = |verb: &str| run(u, &[verb]).unwrap().0;
-    let report = out("report");
+    let mut said = shown(u);
+    // Each report has its own path. A timer from an earlier report cannot remove this page.
+    static REPORT_NUMBER: AtomicUsize = AtomicUsize::new(0);
+    let number = REPORT_NUMBER.fetch_add(1, Ordering::Relaxed);
+    let folder = u.join(format!("report-{number}"));
+    let draft = folder.join("answers.sqv");
+    let answers = D::read_answers(&D::answers_file(u)).unwrap();
+    D::write_answers(&draft, &answers).unwrap();
+    let (report, _) = run(u, &["report", "--answers", draft.to_str().unwrap()]).unwrap();
     let page = report
-        .split_whitespace()
-        .find(|w| w.ends_with("evidence.html"))
+        .lines()
+        .next()
+        .and_then(|line| line.strip_prefix("report: "))
         .unwrap();
-    vec![
-        ("police", out("police")),
-        ("answers", answers_of(u)),
-        ("status", out("status")),
-        ("show", out("show")),
-        ("report", std::fs::read_to_string(page).unwrap()),
-    ]
+    let html = std::fs::read_to_string(page);
+    std::fs::remove_dir_all(folder).unwrap();
+    said.push(("report", html.unwrap()));
+    said
 }
 
 #[test]
@@ -4394,9 +4428,13 @@ fn toml_of(list: &str, rows: &Value) -> String {
 
 /// The four commands whose whole output is compared after a repair.
 fn shown(u: &Path) -> Vec<(&'static str, String)> {
-    let mut said = every_command(u);
-    said.retain(|x| x.0 != "report");
-    said
+    let out = |verb: &str| run(u, &[verb]).unwrap().0;
+    vec![
+        ("police", out("police")),
+        ("answers", answers_of(u)),
+        ("status", out("status")),
+        ("show", out("show")),
+    ]
 }
 
 /// What in the output still reads as done, OK, "not needed" or a day. `owners` is the sign
