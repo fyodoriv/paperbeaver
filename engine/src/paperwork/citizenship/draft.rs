@@ -489,7 +489,39 @@ pub fn read_answers(file: &Path) -> Result<Answers, String> {
         }
         std::fs::read_to_string(file).map_err(|e| format!("cannot read {}: {e}", file.display()))?
     };
-    parse_toml(&text)
+    let mut a = parse_toml(&text)?;
+    // An older version, or a row saved by hand, can leave a day that no longer holds.
+    if a.contains_key("_marks") {
+        drop_stale(&mut a, &vault::ensure_key()?);
+    }
+    Ok(a)
+}
+
+/// Takes away what the tool worked out from a count or a police check that now cannot tell:
+/// the sign day and an empty certificate list. `merge` keeps the owner's. `_taken` asks `put`
+/// to work them out again. Returns why, when the sign day goes.
+pub fn drop_stale(a: &mut Answers, key: &[u8; 32]) -> Option<String> {
+    let mut said = None;
+    for k in ["sign_date", "police_certificates"] {
+        let day = k == "sign_date";
+        let why = if day {
+            presence_unknown(a)
+        } else {
+            police_countries(a).unknown
+        };
+        let ours = |v: &Value| day || v.as_array().is_some_and(Vec::is_empty);
+        if why.is_none() || !get(a, k).is_some_and(ours) {
+            continue;
+        }
+        let part = Map::from_iter([(k.to_string(), Value::Null)]);
+        let (next, gone, _) = merge(a, &part, "derived", None, key);
+        if !gone.is_empty() {
+            *a = next;
+            a.insert("_taken".into(), json!(true));
+            said = said.or(why.filter(|_| day));
+        }
+    }
+    said
 }
 
 /// Writes the answers sealed (the vault writes a new file, then renames it). Never plain.

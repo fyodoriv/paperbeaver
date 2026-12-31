@@ -360,7 +360,8 @@ fn count_state(a: &Answers) -> ProcessState {
 pub fn count(a: &Answers, sign: &str, today: &str) -> Option<Presence> {
     vday(get(a, "pr_date"))?;
     let no_list = |k| get(a, k).is_some_and(|v| !v.is_array());
-    if !is_day(sign) || no_list("trips") || no_list("temp_periods") {
+    // A row a collect could not read may be an absence.
+    if !is_day(sign) || no_list("trips") || no_list("temp_periods") || unread(a).is_some() {
         return None;
     }
     // It fails only for a sign day that is no date, which is refused above.
@@ -538,6 +539,10 @@ pub fn police_countries(a: &Answers) -> Police {
         why.push("`addresses` is missing".into());
     }
     let need = countries_before(a, sign_of(a), &mut why);
+    why.extend(unread(a));
+    // A home a file gave and nobody answered may be the one abroad.
+    let homes = super::collect::row_fails(a).into_iter();
+    why.extend(homes.filter(|f| f.0 == "addresses").map(|f| f.1));
     Police {
         need,
         unknown: (!why.is_empty()).then(|| {
@@ -547,6 +552,14 @@ pub fn police_countries(a: &Answers) -> Police {
             )
         }),
     }
+}
+
+/// The travel rows a collect dropped. Each may be a trip or a stay abroad, so there is no
+/// count and no police check until a `put` of the trips or a new collect answers them.
+fn unread(a: &Answers) -> Option<String> {
+    let notes = list(a, "_unread").iter().filter_map(|u| sfield(u, "note"));
+    let notes: Vec<&str> = notes.collect();
+    (!list(a, "_unread").is_empty()).then(|| format!("nomads rows not read: {}", notes.join("; ")))
 }
 
 /// The rows of the day count in Canada that cannot be used.
@@ -569,6 +582,7 @@ pub fn presence_unknown(a: &Answers) -> Option<String> {
         why.push("`trips` is missing".into());
     }
     why.extend(away_faults(a));
+    why.extend(unread(a));
     (!why.is_empty()).then(|| {
         format!(
             "cannot tell if you have enough days in Canada: {}",

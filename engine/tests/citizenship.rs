@@ -4184,7 +4184,7 @@ const COUNTED: &[&str] = &[
     "first day with enough days",
     "first day would be",
     "too early",
-    "OK presence",
+    "OK   presence",
     "derived sign day: 2",
 ];
 
@@ -4366,4 +4366,319 @@ fn put_warns_on_a_day_field_only() {
             "{typed}: {said}"
         );
     }
+}
+
+// ── one gate: nothing from an earlier count speaks after a refusal ───────────
+
+/// A draft as a `collect` leaves it: the sign day and the empty certificate list worked out.
+fn with_derived_day(a: &A::Answers) -> A::Answers {
+    let mut b = a.clone();
+    b.remove("sign_date");
+    let key = [0xab; 32];
+    let day = C::derive(&b, &[], TODAY, &key);
+    D::merge(&b, &day, "derived", Some(TODAY), &key).0
+}
+
+fn toml_of(list: &str, rows: &Value) -> String {
+    let mut out = String::new();
+    for row in rows.as_array().unwrap() {
+        out.push_str(&format!("[[{list}]]\n"));
+        for (k, v) in row.as_object().unwrap() {
+            if !v.is_array() {
+                out.push_str(&format!("{k} = {v}\n"));
+            }
+        }
+    }
+    out
+}
+
+/// The four commands whose whole output is compared after a repair.
+fn shown(u: &Path) -> Vec<(&'static str, String)> {
+    let mut said = every_command(u);
+    said.retain(|x| x.0 != "report");
+    said
+}
+
+/// What in the output still reads as done, OK, "not needed" or a day. `owners` is the sign
+/// day the owner typed, which stays.
+fn stale(said: &[(&'static str, String)], counted: bool, owners: bool) -> Vec<String> {
+    let mut wrong = vec![];
+    for (command, out) in said {
+        let mut bad: Vec<&str> = vec![
+            "no police certificate needed",
+            "None needed",
+            "police_certificates = []",
+            "ready: yes",
+        ];
+        if !counted {
+            bad.extend(COUNTED);
+            if !owners {
+                bad.push("sign_date = \"");
+            }
+        }
+        for b in bad.into_iter().filter(|b| out.contains(b)) {
+            wrong.push(format!("{command} says {b:?}"));
+        }
+        for line in out.lines().filter(|_| *command == "status") {
+            let w: Vec<&str> = line.split_whitespace().collect();
+            let done = |id| w.first() == Some(&"done") && w.get(1) == Some(&id);
+            if done("police_certificates") || (!counted && !owners && done("sign_date")) {
+                wrong.push(format!("status says {line:?}"));
+            }
+        }
+    }
+    wrong
+}
+
+#[test]
+fn nothing_from_an_earlier_count_is_said_after_a_refusal() {
+    // No certificate list of the owner's own: an owner's answer stays.
+    let mut clean = ready_draft();
+    clean.remove("police_certificates");
+    // A home abroad too short to need a certificate, so the worked-out list is empty.
+    at(&mut clean, "addresses")[2]["from"] = json!("2023-06-01");
+    let states = [
+        ("clean", {
+            let mut a = clean.clone();
+            a.remove("sign_date");
+            a
+        }),
+        ("derived", with_derived_day(&clean)),
+        ("owner", clean.clone()),
+    ];
+    assert!(
+        states[1].1.contains_key("police_certificates"),
+        "{:?}",
+        states[1].1.get("police_certificates")
+    );
+    // (name, list, row, field, value, the day count still works)
+    let faults = [
+        ("return", "trips", 0, "returned", json!("2025-13-01"), false),
+        (
+            "reversed",
+            "trips",
+            0,
+            "returned",
+            json!("2020-01-01"),
+            false,
+        ),
+        (
+            "visit",
+            "temp_periods",
+            0,
+            "from",
+            json!("0026-07-01"),
+            false,
+        ),
+        ("home abroad", "addresses", 2, "country", json!("  "), true),
+    ];
+    let u = user("earlier");
+    let file = D::answers_file(&u);
+    let mut wrong = vec![];
+    for (state, start) in &states {
+        for (fault, list, row, field, value, counted) in &faults {
+            let mut broken = start.clone();
+            at(&mut broken, list)[*row][*field] = value.clone();
+            for way in ["put", "restore", "saved"] {
+                let name = format!("{state}, {fault}, by {way}");
+                D::write_answers(&file, start).unwrap();
+                match way {
+                    "put" => {
+                        put_text(&u, "earlier", &toml_of(list, &broken[*list]));
+                    }
+                    "restore" => {
+                        D::write_answers(&file, &broken).unwrap();
+                        put_text(&u, "earlier", "representative = false\n");
+                        let versions = run(&u, &["versions"]).unwrap().0;
+                        let last = versions
+                            .split_whitespace()
+                            .rfind(|w| w.ends_with(".sqv"))
+                            .unwrap();
+                        D::write_answers(&file, start).unwrap();
+                        let said = run(&u, &["restore", last]).unwrap().0;
+                        for s in stale(&[("restore", said)], *counted, *state == "owner") {
+                            wrong.push(format!("{name}: {s}"));
+                        }
+                    }
+                    _ => D::write_answers(&file, &broken).unwrap(),
+                }
+                for s in stale(&every_command(&u), *counted, *state == "owner") {
+                    wrong.push(format!("{name}: {s}"));
+                }
+                // A visit is not a stay abroad: beside the owner's sign day the police
+                // check still reads every row it needs, so "none needed" is fresh.
+                if *state == "owner" && *fault == "visit" {
+                    let fresh = ["no police certificate needed", "None needed"];
+                    wrong
+                        .retain(|w| !(w.starts_with(&name) && fresh.iter().any(|f| w.contains(f))));
+                }
+                // The repair, and the same `put` on a draft that never had the fault.
+                let good = toml_of(list, &start[*list]);
+                put_text(&u, "earlier", &good);
+                let repaired = shown(&u);
+                D::write_answers(&file, start).unwrap();
+                put_text(&u, "earlier", &good);
+                let never = shown(&u);
+                for (a, b) in repaired.iter().zip(&never) {
+                    if a.1 != b.1 {
+                        wrong.push(format!(
+                            "{name}: after the repair {} differs\n{}\n--- never broken\n{}",
+                            a.0, a.1, b.1
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// The review's second example: a derived sign day after a row breaks.
+#[test]
+fn a_derived_sign_day_goes_when_a_row_breaks_and_comes_back_when_it_is_right() {
+    let u = user("derived-goes");
+    put_pr(&u, "derived-goes", "2024-02-01");
+    put_as(&u, "derived-goes", &SHARED);
+    let day = sign_day_of(&u);
+    let with_return = |ret: &str| {
+        put_text(
+            &u,
+            "derived-goes",
+            &format!(
+                "[[trips]]\nleft = \"2025-03-01\"\nreturned = \"2025-03-10\"\ncountry = \"France\"\n[[trips]]\nleft = \"2025-03-10\"\nreturned = \"{ret}\"\ncountry = \"France\"\n"
+            ),
+        )
+    };
+    let said = with_return("2025-13-01");
+    assert_eq!(
+        lines(&said, "the worked-out sign day was taken away:").len(),
+        1,
+        "{said}"
+    );
+    for (command, out) in every_command(&u) {
+        assert!(!out.contains(&day), "{command}: {out}");
+        assert!(!out.contains("done sign_date"), "{command}: {out}");
+    }
+    with_return("2025-03-20");
+    assert_eq!(sign_day_of(&u), day);
+}
+
+/// The review's third example: a stay that was not read never gives an OK count.
+#[test]
+fn a_nomads_row_that_was_dropped_gives_no_ok_and_no_sign_day() {
+    let head = "Arrival date,Departure date,City,Country\n";
+    let good = "2023-01-05,2023-06-01,Toronto,Canada\n";
+    let last = "2023-09-01,present,Toronto,Canada\n";
+    let bad = "2023-07-10,2023-07-01,Paris,France\n2023-08-01,2023-08-20,Rome,\n";
+    for way in ["put", "collect"] {
+        let tag = format!("dropped-{way}");
+        let u = user(&tag);
+        put_pr(&u, &tag, "2023-01-05");
+        collect_on(
+            &u,
+            &tag,
+            &format!("{good}{bad}{last}").replace(head, ""),
+            TODAY,
+        );
+        let out = answers_of(&u);
+        assert!(!out.contains("OK   presence"), "{out}");
+        assert!(out.contains("ready: no"), "{out}");
+        assert!(out.contains("cannot tell if you have enough days"), "{out}");
+        let a = D::read_answers(&D::answers_file(&u)).unwrap();
+        assert!(!a.contains_key("sign_date"), "{a:?}");
+        assert_eq!(
+            stale(&every_command(&u), false, false),
+            Vec::<String>::new()
+        );
+        // Both ways out that the message names.
+        if way == "put" {
+            put_text(
+                &u,
+                &tag,
+                "[[trips]]\nleft = \"2023-07-01\"\nreturned = \"2023-07-10\"\ncountry = \"France\"\n",
+            );
+        } else {
+            let fixed = "2023-07-01,2023-07-10,Paris,France\n2023-08-01,2023-08-20,Rome,Italy\n";
+            collect_on(&u, &tag, &format!("{good}{fixed}{last}"), TODAY);
+        }
+        let out = answers_of(&u);
+        assert!(out.contains("OK   presence"), "{way}: {out}");
+        assert!(sign_day_of(&u).starts_with("20"));
+    }
+}
+
+/// A day a clean collect worked out goes when a later collect drops a row, and a restore of
+/// the older draft does not bring it back while that row is still not read.
+#[test]
+fn a_derived_sign_day_goes_with_a_dropped_row_and_a_restore_keeps_it_gone() {
+    let good = "2023-01-05,2023-06-01,Toronto,Canada\n2023-09-01,present,Toronto,Canada\n";
+    let fixed = "2023-07-01,2023-07-10,Paris,France\n";
+    let bad = "2023-07-10,2023-07-01,Paris,France\n";
+    let u = user("derived-dropped");
+    put_pr(&u, "derived-dropped", "2023-01-05");
+    collect_on(&u, "derived-dropped", &format!("{good}{fixed}"), TODAY);
+    let day = sign_day_of(&u);
+    collect_on(&u, "derived-dropped", &format!("{good}{bad}"), TODAY);
+    assert_eq!(
+        stale(&every_command(&u), false, false),
+        Vec::<String>::new()
+    );
+    let versions = run(&u, &["versions"]).unwrap().0;
+    let last = versions
+        .split_whitespace()
+        .rfind(|w| w.ends_with(".sqv"))
+        .unwrap();
+    let said = run(&u, &["restore", last]).unwrap().0;
+    assert_eq!(
+        stale(&[("restore", said)], false, false),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        stale(&every_command(&u), false, false),
+        Vec::<String>::new()
+    );
+    // The corrected row was read before, so only a `put` clears the dropped one.
+    put_trips(
+        &u,
+        "derived-dropped",
+        &[("2023-07-01", "2023-07-10")],
+        TODAY,
+    );
+    assert_eq!(sign_day_of(&u), day);
+}
+
+/// A home a lease file gave and nobody answered can be the one abroad. A job row is not
+/// a place the police check or the day count reads.
+#[test]
+fn a_home_not_read_blocks_the_police_check_and_a_job_blocks_neither() {
+    let mut a = ready_draft();
+    let police = |a: &A::Answers| A::police_countries(a).unknown;
+    assert!(police(&a).is_none());
+    a.insert(
+        "_files".into(),
+        json!({"put": {}, "older": {}, "read": [{"kind": "linkedin", "path": "Positions.csv", "rows": [],
+            "unread": [{"note": "Positions.csv row 2", "id": "a"}]}]}),
+    );
+    assert!(police(&a).is_none());
+    assert!(A::presence_unknown(&a).is_none());
+    a.insert(
+        "_files".into(),
+        json!({"put": {}, "older": {}, "read": [{"kind": "leases", "path": "lease.pdf", "rows": [],
+            "unread": [{"note": "lease.pdf (no address)", "id": "b"}]}]}),
+    );
+    assert!(police(&a).is_some_and(|w| w.contains("lease.pdf")));
+    assert!(A::presence_unknown(&a).is_none());
+
+    // A travel row a collect dropped stops the police check, the gate and the sign day.
+    a.remove("_files");
+    a.insert("_unread".into(), json!([{"note": "nomads.csv row 4"}]));
+    a.remove("sign_date");
+    assert!(police(&a).is_some_and(|w| w.contains("nomads rows not read")));
+    assert!(A::presence_unknown(&a).is_some_and(|w| w.contains("nomads rows not read")));
+    assert!(C::derive(&a, &[], TODAY, &[0xab; 32])["sign_date"].is_null());
 }

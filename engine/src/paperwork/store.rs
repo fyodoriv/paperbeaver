@@ -1141,6 +1141,11 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                     let reopened = saved.is_some_and(|s| {
                         s.mark == "na"
                             && (it.when.is_none()
+                                // A refusal reads no long trip and no age: unknown is never "no".
+                                || (it.auto == Some("police") && no_police)
+                                || (it.when == Some("age-18-54")
+                                    && no_sign
+                                    && ps.fields.contains_key("birth_date"))
                                 || (a == Applies::Yes(true)
                                     && (it.auto != Some("police")
                                         || police

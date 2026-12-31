@@ -1760,12 +1760,9 @@ pub fn derive(a: &Answers, stays: &[Stay], today: &str, vault_key: &[u8; 32]) ->
     }
     // The sign day: the first day with enough days in Canada. Merge keeps one the owner wrote.
     let pr = vday(get(a, "pr_date"));
-    if get(a, "trips").is_some()
-        && let Some(p) = count(a, today, today)
-        && let Some(e) = p.earliest
-    {
-        out.insert("sign_date".into(), json!(e));
-    }
+    // With no day to give, `Null` takes away the one worked out before; the owner's stays.
+    let day = get(a, "trips").and_then(|_| count(a, today, today)?.earliest);
+    out.insert("sign_date".into(), json!(day));
     // The owner's sign day: one they wrote, or a derived one they edited (its mark differs).
     let src = |m: &str| {
         a.get(m)

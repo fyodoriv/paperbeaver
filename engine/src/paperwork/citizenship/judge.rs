@@ -24,9 +24,9 @@ use super::answers::{
 };
 use super::collect::{self as c, Partial};
 use super::draft::{
-    self, add_proof, answers_file, citizenship_dir, coverage, keep_version, list_versions, merge,
-    open_scratch, read_answers, read_proof, sealed, status, upgrade_marks, versions_dir,
-    write_answers,
+    self, add_proof, answers_file, citizenship_dir, coverage, drop_stale, keep_version,
+    list_versions, merge, open_scratch, read_answers, read_proof, sealed, status, upgrade_marks,
+    versions_dir, write_answers,
 };
 use super::evidence::{EvidenceInput, evidence_page};
 use super::safe::{check_part, masked};
@@ -402,7 +402,12 @@ pub fn run_as(
                 if keys.iter().any(|k| k == "trips") {
                     settle_nomads(&before, &mut next, today);
                     next.insert("_put_day".into(), today.into());
-                    rederive_sign_day(&mut next, today)?;
+                }
+                let key = vault::ensure_key()?;
+                let taken = drop_stale(&mut next, &key);
+                let shared = keys.iter().any(|k| k == "trips") && shared_day_warning(&next, today).is_some();
+                if shared || next.contains_key("_taken") {
+                    rederive(&mut next, today, &key);
                 }
                 let v = keep_version(&file, 100)?;
                 write_answers(&file, &next)?;
@@ -423,6 +428,9 @@ pub fn run_as(
                     .iter()
                     .filter(|k| odd_day(k, &part[k.as_str()]))
                     .map(|k| format!("{k}: a date here is not a day from 1900 to 2100: check it"));
+                if let Some(why) = taken {
+                    write!(said, "\nthe worked-out sign day was taken away: {why}").unwrap();
+                }
                 for w in years.chain(stays).chain(shared) {
                     write!(said, "\nwarning: {w}").unwrap();
                 }
@@ -1015,15 +1023,14 @@ fn odd_day(key: &str, v: &Value) -> bool {
 
 /// A sign day the tool worked out may depend on a day that two new trips share: work it
 /// out again. A day the owner wrote is kept by `merge`.
-fn rederive_sign_day(next: &mut Answers, today: &str) -> Result<(), String> {
-    if shared_day_warning(next, today).is_none() {
-        return Ok(());
-    }
-    let key = vault::ensure_key()?;
-    let mut derived = c::derive(next, &[], today, &key);
+fn rederive(next: &mut Answers, today: &str, key: &[u8; 32]) {
+    let mut derived = c::derive(next, &[], today, key);
     derived.retain(|k, _| matches!(k.as_str(), "sign_date" | "police_certificates"));
-    *next = merge(next, &derived, "derived", Some(today), &key).0;
-    Ok(())
+    *next = merge(next, &derived, "derived", Some(today), key).0;
+    // Both can tell again, so nothing is left to give back.
+    if next.contains_key("sign_date") && police_countries(next).unknown.is_none() {
+        next.remove("_taken");
+    }
 }
 
 /// Reads the files of one kind into the draft. What the nomads files showed is saved with
@@ -1088,6 +1095,7 @@ const LEDGER: &[&str] = &[
     "_settled_rows",
     "_seen",
     "_reader",
+    "_taken",
     "_files",
     "_files_for",
 ];
@@ -1414,12 +1422,24 @@ fn apply(
         }
     }
     let (next, mut added, kept) = merge(&base, &part, kind, Some(today), &key);
-    let derived = c::derive(&next, &[], today, &key);
-    let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
-    added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
+    // First, so that the day count below knows the rows this collect could not read.
+    let mut next = next;
     if let Some(now) = nomads {
         note_nomads(&before, &mut next, now, today, out);
         next.insert("_reader".into(), READER.into());
+    }
+    drop_stale(&mut next, &key);
+    let derived = c::derive(&next, &[], today, &key);
+    let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
+    added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
+    if next.contains_key("sign_date") {
+        next.remove("_taken");
+    } else if next.contains_key("pr_date")
+        && next.contains_key("trips")
+        && presence_unknown(&next).is_some()
+    {
+        // Held back for a row: the `put` that answers it works the day out.
+        next.insert("_taken".into(), true.into());
     }
     let kept = if kept.is_empty() {
         String::new()

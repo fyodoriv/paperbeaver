@@ -1573,3 +1573,73 @@ fn a_saved_row_that_cannot_be_used_gives_no_count_until_it_is_removed() {
         }
     }
 }
+
+/// The review's first example: a refusal never turns a needed certificate into "not needed".
+#[test]
+fn a_row_that_cannot_be_used_reopens_a_police_item_marked_na() {
+    let count = |ps: &ProcessState| {
+        let v = store::view(&proc_(), ps, today()).unwrap();
+        (v.open, v.total)
+    };
+    let mut ps = fresh();
+    store::set_field(&mut ps, "pr_date", "2024-02-01").unwrap();
+    store::set_field(&mut ps, "sign_date", "2027-03-01").unwrap();
+    store::mark(&mut ps, &proc_(), "police-certificate", "na", None, today()).unwrap();
+    let marked = count(&ps);
+    let row = |from: &str, to: &str| store::Trip {
+        left: from.into(),
+        returned: to.into(),
+        where_: None,
+    };
+    // With no long trip the mark holds, and a broken row opens the item until it is gone.
+    for (field, value) in [("", ""), ("sign_date", ""), ("sign_date", "2027-13-01")] {
+        let mut broken = ps.clone();
+        if !field.is_empty() {
+            broken.fields.insert(field.into(), value.into());
+        }
+        if value.is_empty() {
+            broken.trips.push(row("0025-01-01", "2025-08-01"));
+        }
+        let it = item(&broken, "police-certificate");
+        assert_eq!(it.status, "todo", "{field} {value}");
+        assert!(
+            it.why.unwrap().starts_with("cannot tell"),
+            "{field} {value}"
+        );
+        // It counts as if it was never marked.
+        let mut unmarked = broken.clone();
+        unmarked.items.remove("police-certificate");
+        assert_eq!(count(&broken), count(&unmarked), "{field} {value}");
+        assert_eq!(count(&broken).1, marked.1 + 1);
+    }
+    assert_eq!(item(&ps, "police-certificate").status, "na");
+
+    store::add_trip(&mut ps, "2025-01-01", "2025-09-01", "Mexico").unwrap();
+    let it = item(&ps, "police-certificate");
+    assert_eq!(it.status, "todo");
+    assert!(it.why.unwrap().contains("1 trip of 183+ days"));
+    let open = count(&ps);
+    ps.trips.push(row("0025-01-01", "2025-08-01"));
+    let it = item(&ps, "police-certificate");
+    assert_eq!(it.status, "todo");
+    assert!(it.why.unwrap().starts_with("cannot tell"));
+    assert_eq!(count(&ps), open);
+}
+
+/// The same path for the age rule: a sign day that cannot be used rules nothing out.
+#[test]
+fn a_sign_day_that_cannot_be_used_reopens_an_age_item_marked_na() {
+    let aged = proc_()
+        .steps
+        .iter()
+        .flat_map(|s| s.items.iter())
+        .find(|i| i.when == Some("age-18-54"))
+        .unwrap()
+        .id;
+    let mut ps = fresh();
+    store::mark(&mut ps, &proc_(), aged, "na", None, today()).unwrap();
+    store::set_field(&mut ps, "birth_date", "1990-01-01").unwrap();
+    assert_eq!(item(&ps, aged).status, "todo");
+    ps.fields.insert("sign_date".into(), "2027-13-01".into());
+    assert_eq!(item(&ps, aged).status, "todo");
+}
