@@ -9,7 +9,7 @@ use super::collect::{self as c, trips_from_stays};
 use crate::paperwork::facts::{
     self, CHECKLIST_AS_OF, CHECKLIST_PAGE, CHECKLIST_REVIEW_BY, CHECKLIST_VERSION,
 };
-use crate::paperwork::store::{self, Period, ProcessState, Trip};
+use crate::paperwork::store::{self, Period, ProcessState, Trip, real_year};
 use chrono::{Datelike, Duration, Months, NaiveDate};
 use regex::Regex;
 use serde::Serialize;
@@ -217,6 +217,10 @@ pub fn is_day(s: &str) -> bool {
 pub fn vday(v: Option<&Value>) -> Option<&str> {
     v.and_then(Value::as_str).filter(|s| is_day(s))
 }
+/// The sign day, if it is one that can be. Nothing is computed from 9999-12-31.
+fn sign_of(a: &Answers) -> Option<&str> {
+    vday(get(a, "sign_date")).filter(|s| parse_day(s).is_some_and(real_year))
+}
 pub fn iso(d: NaiveDate) -> String {
     d.format("%Y-%m-%d").to_string()
 }
@@ -397,7 +401,7 @@ struct Stay {
 /// Countries that need a police certificate: 183+ days in a row there in the 4 years before
 /// signing, since age 18, before or after PR; not the country lived in right before PR.
 pub fn police_countries(a: &Answers) -> Vec<(String, String)> {
-    let Some(sign) = vday(get(a, "sign_date")) else {
+    let Some(sign) = sign_of(a) else {
         return vec![];
     };
     let back = minus_months(sign, 12 * POLICE_YEARS as u32);
@@ -731,7 +735,7 @@ fn answered_stays(a: &Answers, today: &str) -> Vec<c::Stay> {
 
 /// The stays of one record, cut the way `answered_stays` says.
 fn past_stays(a: &Answers, record: &str, today: &str) -> Vec<c::Stay> {
-    let start = vday(get(a, "sign_date")).map(|s| minus_months(s, 12 * WINDOW_YEARS as u32));
+    let start = sign_of(a).map(|s| minus_months(s, 12 * WINDOW_YEARS as u32));
     let mut stays: Vec<c::Stay> = list(a, record)
         .iter()
         .filter_map(|s| {
@@ -916,7 +920,7 @@ pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
         "two saved trips share these days: {}; each counts as a day in Canada only if you came home that day and left again; if not, `put` one trip for the whole absence",
         days.join(", ")
     );
-    if let (Some(pr), Some(sign)) = (vday(get(a, "pr_date")), vday(get(a, "sign_date")))
+    if let (Some(pr), Some(sign)) = (vday(get(a, "pr_date")), sign_of(a))
         && let Some(p) = presence(pr, sign, &trip_spans(a), &temp_spans(a), today)
     {
         let derived = a.get("_sources").and_then(|s| sfield(s, "sign_date")) == Some("derived");
@@ -1166,8 +1170,12 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         );
     }
     for k in ["birth_date", "pr_date", "sign_date"] {
-        if has(k) && vday(get(&a, k)).is_none() {
-            f.fail(k, format!("{k} must be a date YYYY-MM-DD"));
+        match vday(get(&a, k)) {
+            None if has(k) => f.fail(k, format!("{k} must be a date YYYY-MM-DD")),
+            Some(day) if !parse_day(day).is_some_and(real_year) => {
+                f.fail(k, format!("{k} must be a year from 1900 to 2100"));
+            }
+            _ => {}
         }
     }
     if let Some(c) = get(&a, "contact") {
@@ -1260,7 +1268,7 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         );
     }
 
-    let Some(sign) = vday(get(&a, "sign_date")).map(str::to_string) else {
+    let Some(sign) = sign_of(&a).map(str::to_string) else {
         return f.0;
     };
     let sign = sign.as_str();

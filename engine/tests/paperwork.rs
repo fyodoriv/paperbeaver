@@ -279,9 +279,16 @@ fn police_joins_touching_trips() {
     let (a, b) = (("2025-01-01", "2025-04-11"), ("2025-04-11", "2025-07-20"));
     assert_eq!(count(&[a, b]), 1);
     assert_eq!(count(&[b, a]), 1, "in any order");
-    assert_eq!(count(&[a, ("2025-04-12", "2025-07-20")]), 0, "a day at home between");
+    assert_eq!(
+        count(&[a, ("2025-04-12", "2025-07-20")]),
+        0,
+        "a day at home between"
+    );
     // A trip inside a long one does not cut it short.
-    assert_eq!(count(&[("2025-01-01", "2025-07-20"), ("2025-02-01", "2025-02-03")]), 1);
+    assert_eq!(
+        count(&[("2025-01-01", "2025-07-20"), ("2025-02-01", "2025-02-03")]),
+        1
+    );
 
     // "Not needed" comes back when two touching trips add up to a long one.
     let mut ps = fresh();
@@ -1285,4 +1292,25 @@ fn live_check_sends_curls_own_user_agent() {
         !h.iter().any(|(k, _)| k.eq_ignore_ascii_case("user-agent")),
         "custom User-Agent sent: {h:?}"
     );
+}
+
+#[test]
+fn a_saved_date_far_in_the_future_gives_no_count_and_status_still_works() {
+    for key in ["pr_date", "sign_date"] {
+        let mut ps = fresh();
+        ps.fields.insert("pr_date".into(), "2023-01-01".into());
+        // Saved before `set` refused such years.
+        ps.fields.insert(key.into(), "9999-12-31".into());
+        assert!(
+            store::presence(&proc_(), &ps, None, today())
+                .unwrap()
+                .is_none(),
+            "{key}"
+        );
+        assert!(store::view(&proc_(), &ps, today()).is_ok(), "{key}");
+    }
+    let mut ps = fresh();
+    ps.fields.insert("pr_date".into(), "2023-01-01".into());
+    let said = store::presence(&proc_(), &ps, Some("9999-12-31"), today()).unwrap_err();
+    assert!(said.contains("1900 to 2100"), "{said}");
 }

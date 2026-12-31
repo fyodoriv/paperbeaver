@@ -283,6 +283,31 @@ fn a_needed_police_certificate_fails_with_an_empty_list_and_no_addresses() {
 }
 
 #[test]
+fn a_date_far_in_the_future_fails_and_gives_no_sign_day() {
+    for key in ["pr_date", "sign_date", "birth_date"] {
+        let mut a = base();
+        a.insert(key.into(), json!("9999-12-31"));
+        let found = A::judge_answers(&a, "2026-12-01");
+        assert!(
+            found
+                .iter()
+                .any(|f| f.id == key && f.level == "FAIL" && f.msg.contains("1900 to 2100")),
+            "{key}"
+        );
+        let odd: Vec<&str> = found
+            .iter()
+            .map(|f| f.msg.as_str())
+            .filter(|m| m.contains("+1"))
+            .collect();
+        assert!(odd.is_empty(), "{key}: {odd:?}");
+    }
+    assert!(A::presence("9999-12-31", "2026-12-01", &[], &[], "2026-12-01").is_none());
+    assert!(A::presence("2023-01-01", "9999-12-31", &[], &[], "2026-12-01").is_none());
+    let p = A::presence("2100-12-31", "2100-12-31", &[], &[], "2026-12-01").unwrap();
+    assert!(p.earliest.is_some_and(|e| e.len() == 10));
+}
+
+#[test]
 fn police_skips_origin_before_pr_but_not_after() {
     let mut a = base();
     // Lived in Freedonia right before PR: no certificate for that time.
@@ -1869,10 +1894,20 @@ fn restore_with_no_draft_keeps_the_unread_rows_of_the_newest_version() {
     put("head.toml", "pr_date = \"2021-06-02\"\n");
     let before_the_row = D::list_versions(&file)[0].clone();
     let csv = dir.join("nomads.csv");
-    std::fs::write(&csv, "start,end,city,country\n2023-01-01,2023-01-10,City,Mexico\n2023-03-01,,City,Mexico\n").unwrap();
+    std::fs::write(
+        &csv,
+        "start,end,city,country\n2023-01-01,2023-01-10,City,Mexico\n2023-03-01,,City,Mexico\n",
+    )
+    .unwrap();
     run(
         &u,
-        &["collect", "nomads", csv.to_str().unwrap(), "--today", "2026-06-01"],
+        &[
+            "collect",
+            "nomads",
+            csv.to_str().unwrap(),
+            "--today",
+            "2026-06-01",
+        ],
     )
     .unwrap();
     put("head.toml", "pr_date = \"2021-06-03\"\n"); // keeps a version that has the row
@@ -1880,7 +1915,10 @@ fn restore_with_no_draft_keeps_the_unread_rows_of_the_newest_version() {
     let (said, _) = run(&u, &["restore", &before_the_row, "--today", "2026-06-02"]).unwrap();
     assert!(said.contains("the newest kept version"), "{said}");
     let a = D::read_answers(&file).unwrap();
-    let unread = a.get("_unread").map(ToString::to_string).unwrap_or_default();
+    let unread = a
+        .get("_unread")
+        .map(ToString::to_string)
+        .unwrap_or_default();
     assert!(unread.contains("no full end date"), "{unread}");
 }
 

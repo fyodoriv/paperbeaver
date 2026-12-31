@@ -146,6 +146,11 @@ pub fn parse_day(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
 }
 
+/// A year typed in part (0020) or a filler (9999) is a valid date too, but no one means it.
+pub fn real_year(d: NaiveDate) -> bool {
+    (1900..=2100).contains(&d.year())
+}
+
 fn iso(d: NaiveDate) -> String {
     d.format("%Y-%m-%d").to_string()
 }
@@ -460,8 +465,7 @@ pub fn set_field(ps: &mut ProcessState, key: &str, value: &str) -> Result<(), St
     let Some(d) = parse_day(value) else {
         return Err(format!("{key} must be a date YYYY-MM-DD"));
     };
-    // A year typed in part (0020) is a valid date too, but no one means it.
-    if !(1900..=2100).contains(&d.year()) {
+    if !real_year(d) {
         return Err(format!("{key} must be a year from 1900 to 2100"));
     }
     ps.fields.insert(key.to_string(), value.to_string());
@@ -801,6 +805,14 @@ pub fn presence(
     };
     let r = &p.rules;
     let sign = on.unwrap_or_else(|| sign_day(ps, today));
+    // A date like 9999-12-31 would give a sign day that cannot be. A saved one gives no count,
+    // so that the rest of `status` still works; a typed one is refused.
+    if on.is_some_and(|d| !real_year(d)) {
+        return Err("the sign day must be a year from 1900 to 2100".into());
+    }
+    if !real_year(pr) || !real_year(sign) {
+        return Ok(None);
+    }
     let from = today.max(pr.succ_opt().unwrap_or(pr));
     let horizon = 366 * r.window_years as i64;
     let lo = dn(sign).min(dn(from)) - horizon - 2;
