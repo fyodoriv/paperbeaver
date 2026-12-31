@@ -3316,6 +3316,10 @@ fn ca_is_canada_in_the_country_column_only() {
     collect(&u, "leases", &[("leases.csv", &home("Freedonia", "CA"))]);
     let (out, _) = run(&u, &["police"]);
     assert!(out.contains("Freedonia: needed"), "{out}");
+    // "CA" in one file and "Canada" in the other are one home.
+    let row = |country: &str| format!("{OLD_DAYS},9 Sample Avenue,Town,{country},");
+    let (saved, out) = two_leases("ca-twice", &row("CA"), &row("Canada"));
+    assert_eq!(saved, 1, "{out}");
 }
 
 #[test]
