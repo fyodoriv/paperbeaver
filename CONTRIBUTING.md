@@ -34,9 +34,19 @@ Two lists can be months late: the Governor General's list and the Saskatchewan l
 list (`LATE_LISTS` in the check). A question that uses one also needs a second page (`also`, with its
 own `source` and `proof`) that is not one of them.
 
-The check also fails a page that keeps the old proof line but says the holder has left: "former" or
-"ex-" with the office and name, an "acting" holder, "resigned", "until", "term ended", or a year or
-date range that is over. It reads only words near the name, so it cannot catch every wording.
+A page can keep the old proof line and also say the holder has left. The check has two levels for that:
+
+- **A problem (the check fails)** only when the page says it with no other reading: "former" or "ex-"
+  directly before the office asked and the name, the name directly followed by "former" and that
+  office, or a range of full dates for that name and office that is over.
+- **NOT CHECKED, with a warning** for any other sign close to the name, such as "acting", "interim",
+  "until", "retired", "resigned", "no longer", "former" with another office, or a year range that ends
+  this year or earlier. The line quotes the words. Open the page and look. The row is not counted as
+  checked. It does not turn main red, but a new or changed row does not pass a pull request.
+
+Close to the name means on the same line of the page as the name (one heading, paragraph, list entry,
+table cell or link in a row of links), and at most 80 characters before or after it.
+Signs farther away, or on another line, are not seen. Every digit in the quoted words shows as `#`.
 
 The check cannot tell that a page is out of date. These answers rest on one page:
 

@@ -7,7 +7,6 @@
 // One run is one process: the silent sites and the counts below live as long as that process.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { isIPv6 } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,18 +19,35 @@ const AGAIN_MS = Number(process.env.CHECK_GUIDE_AGAIN_MS ?? 60_000);
 let added = 0;
 
 /**
- * Words that a website or the network sent, without any IP address: it can be the address of this
- * computer. An IPv6 address is each run with two colons that Node reads as one.
+ * Words that a website or the network sent, masked. They can hold the IP address of this computer,
+ * in any form, so no form is looked for: every digit is "#", and every run of hex digits and colons
+ * with two or more colons is cut. Percent forms (and numeric HTML ones) are decoded first. Text that
+ * cannot be decoded is not printed at all.
  */
-export function noIp(text) {
-  const v6 = (run) => {
-    const found = [run, run.replace(/^:(?!:)/, ""), run.replace(/(?<!:):$|\.$/, "")].find((x) => isIPv6(x));
-    return found ? run.replace(found, "(IP address)") : run;
-  };
-  return String(text)
-    .replace(/[0-9a-f]*:[0-9a-f.]*:[0-9a-f:.]*/gi, v6)
-    .replace(/(?<!\d\.?)(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)/g, "(IP address)");
+export function mask(words) {
+  let s = String(words);
+  const encoded = /%[0-9a-f]{2}|&#x?[0-9a-f]+;/i;
+  for (let i = 0; i < 5 && encoded.test(s); i++) {
+    try {
+      s = s.replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)));
+      if (/%[0-9a-f]{2}/i.test(s)) s = decodeURIComponent(s);
+    } catch {
+      return "(text that cannot be decoded)";
+    }
+  }
+  if (encoded.test(s)) return "(text that cannot be decoded)";
+  return s.normalize("NFKC").replace(/[0-9a-f]*(?::[0-9a-f]*){2,}/gi, "(cut)").replace(/\p{Nd}/gu, "#");
 }
+
+/** An error's code, such as ENOTFOUND, as it is. Any other error words are masked. */
+export function errorText(e) {
+  const code = e.cause?.code;
+  return /^[A-Z][A-Z0-9_]*$/.test(code ?? "") ? code : mask(code ?? e.message);
+}
+
+/** The addresses from our own files that were asked: they print as we wrote them. */
+const own = new Map();
+const hostAndPath = (u) => `${u.protocol}//${u.host}${u.pathname}`;
 
 /** Sites that did not answer in this run: they are not asked again. */
 const silent = new Set();
@@ -46,6 +62,7 @@ export const net = { asked: false, answered: false };
  */
 export async function download(url, options, take, odd) {
   const { host } = new URL(url);
+  own.set(hostAndPath(new URL(url)), url);
   if (silent.has(host)) return { down: `not asked again: ${host} did not answer` };
   let why;
   let last;
@@ -76,7 +93,7 @@ export async function download(url, options, take, odd) {
         if (![403, 429].includes(r.status) && r.status < 500) return { dead: why };
       }
     } catch (e) {
-      why = noIp(e.cause?.code ?? e.message);
+      why = errorText(e);
     } finally {
       if (again) added += Date.now() - start;
     }
@@ -104,14 +121,13 @@ export async function askOthers(urls) {
 
 /**
  * An address that a website sent, as host and path only. A bot check can put the IP address of
- * this computer in the query, so the query and the fragment are never printed. An address in the
- * host or the path is cut too.
+ * this computer in the query, so the query and the fragment are never printed. The host and the
+ * path are masked, except for an address that we asked for ourselves.
  */
 export function bare(address) {
   try {
     const u = new URL(address);
-    const path = u.pathname.replace(/%3a/gi, ":").replace(/%2e/gi, ".");
-    return `${u.protocol}//${noIp(u.host)}${noIp(path)}`;
+    return own.get(hostAndPath(u)) ?? `${u.protocol}//${mask(u.host)}${mask(u.pathname)}`;
   } catch {
     return "an address that cannot be read";
   }

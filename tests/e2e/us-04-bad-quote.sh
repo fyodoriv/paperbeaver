@@ -147,47 +147,6 @@ for name in deputy vice former; do
 done
 grep -q "^longer-name: .*no proof names Ada Someone" <<<"$OUT" || fail "a name inside a longer name passed"
 
-# The old proof line can stay on a page that says the holder has left.
-OUT="$(node --input-type=module -e '
-import { norm, problems } from "./scripts/check-guide.mjs";
-const url = "https://www.alberta.ca/premier";
-const q = { id: "holder", q: "Who is the Premier of Alberta?", place: "alberta", answers: ["Ada Someone", "b2", "c3", "d4"],
-  why: "A synthetic question for the test.", level: 1, source: url, checked: "2028-03-01",
-  proof: ["Ada Someone, Premier of Alberta"] };
-const see = (name, more) => console.log(`${name}: ${problems("office", [q], {}, { [url]: norm(`${q.proof[0]}. ${more}`) }, "2028-03-10").join(" + ") || "none"}`);
-const bad = {
-  "former-before": "Former Premier Ada Someone lives in Calgary.",
-  "former-honourable": "The former Premier, the Honourable Ada B. Someone.",
-  "former-after": "Ada Someone, former Premier of Alberta.",
-  "ex": "Ex-Premier Ada Someone.",
-  "acting": "Bo Other is the Acting Premier of Alberta.",
-  "acting-name": "Ada Someone, Acting Premier.",
-  "acting-far": "More news. ".repeat(40) + "Bo Other is the Acting Premier of Alberta.",
-  "acting-before": "More news. ".repeat(40) + "Acting Premier: Bo Other, while Ada Someone is away.",
-  "acting-after": "Ada Someone is on leave. Bo Other is Acting Premier.",
-  "range": "Ada Someone (2019 - 2027)",
-  "range-dated": "Ada Someone, Premier from May 24, 2023 to December 1, 2027",
-  "until": "Ada Someone served as Premier until December 1, 2027.",
-  "left": "Ada Someone resigned on December 1, 2027.",
-  "term": "The term of Ada Someone ended in 2027.",
-};
-const good = {
-  "still-there": "Ada Someone, October 11, 2022 - Present",
-  "mandate": "Ada Someone leads Cabinet. Mandate of the Government of Alberta 2023-2029",
-  "nav": "Former Premiers. News.",
-  "other-former": "Former Premier Bo Other wrote a book. " + "More news. ".repeat(30),
-  "other-range": "Bo Other (2019 - 2022) " + "More news. ".repeat(30),
-};
-for (const [name, more] of Object.entries(bad)) see(`bad-${name}`, more);
-for (const [name, more] of Object.entries(good)) see(`good-${name}`, more);
-')"
-for name in former-before former-honourable former-after ex acting acting-name acting-far acting-before acting-after range range-dated until left term; do
-  grep -q "^bad-$name: office/holder: the page says Ada Someone may no longer hold the office" <<<"$OUT" || fail "$name passed"
-done
-for name in still-there mandate nav other-former other-range; do
-  has "good-$name: none"
-done
-
 # A change of holder on the holder's own page only: every row with a second page fails. Two late
 # lists are no second page.
 OUT="$(node --input-type=module -e '

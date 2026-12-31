@@ -72,8 +72,13 @@ it names no current office holder.
   the Lieutenant Governors of Quebec and Prince Edward Island, and the opposition leaders of Nova
   Scotia and Yukon. Each run lists them as NOT CHECKED, and a new or changed one fails a pull
   request. The page tells the learner too, and sends them to the province's or territory's website.
-- A page can keep the old proof line after the holder has left. So words near the name that say
-  former, acting, resigned or ended fail the check. This reads wording, so it can miss one.
+- A page can keep the old proof line after the holder has left. The check reads wording, and free
+  wording on a live page is not proof, so there are two levels. Only words with no other reading fail
+  the check: "former" or "ex-" directly before the office asked and the name, the name directly
+  followed by "former" and that office, or a range of full dates for them that is over. Any other sign
+  close to the name makes the question NOT CHECKED with a warning, and a person looks. Close to the
+  name means on the same line of the page as the name (one heading, paragraph, list entry, table cell
+  or link in a row of links), and at most 80 characters before or after it. It can miss a departure.
 - Most other office questions have one page. The check proves that this page still says it, not that
   the page is right. The learner sees the page and the check date, with no other warning.
 - Prince Edward Island and Yukon have no Premier question. The one page we found that names each as

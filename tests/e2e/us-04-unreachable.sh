@@ -29,7 +29,7 @@ const all = fs.readdirSync(dir).flatMap((f) => JSON.parse(fs.readFileSync(`${dir
 const facts = [...all, ...all.map((q) => q.now), ...all.map((q) => q.also)].filter(Boolean);
 const words = (url) => facts.flatMap((q) =>
   q.source === url ? (q.proof ?? []) : q.chapter && url.endsWith(`/${q.chapter}.html`) ? [q.quote] : [],
-).join("\n");
+).join("<p>"); // One entry each: a sign in one must not be read as another's.
 let [part, answer, tries] = (process.env.FAULT ?? "").split(" ");
 const seen = new Map(); // how often each address was asked
 const page = (title, text) => `<title>${title}</title><main>${text}</main>`;
@@ -126,6 +126,9 @@ jq 'map(if .id == "lieutenant-governor-manitoba" then del(.also) else . end)' "$
 run pull_request; exits 3
 has "NOT CHECKED: office/lieutenant-governor-manitoba: no second official page" "$((ALL - 1)) of $ALL questions" \
   "1 not checked" "office/lieutenant-governor-manitoba is new or changed"
+lacks "::warning"
+ACTIONS=true run pull_request; exits 3
+has "::warning title=check-guide::NOT CHECKED: office/lieutenant-governor-manitoba: no second official page"
 g commit -qam one-source
 g update-ref refs/remotes/origin/main HEAD
 run pull_request; exits 0; has "NOT CHECKED: office/lieutenant-governor-manitoba" "1 not checked"
@@ -397,4 +400,21 @@ MANY_SHA="$(commit_of)"
 regions
 PROVEN="$MANY_SHA" run push "canadas-regions.html 403"; exits 3
 has "$NOW " "more than the limit of 20"; lacks "is new or changed"
+# A page that may say the holder has left: NOT CHECKED with a warning, never counted, and no red main.
+g reset -q --hard "$BASE_SHA"
+jq 'map(if .id == "premier-quebec" then .proof += [.answers[0] + " resigned"] else . end)' "$E2E_TMP/seeded.json" > "$OFFICE"
+g commit -qam soft
+SOFT_SHA="$(g rev-parse HEAD)"
+g update-ref refs/remotes/origin/main HEAD
+DOUBT="NOT CHECKED: office/premier-quebec: the page may say"
+for event in pull_request push ""; do
+  run "$event"; exits 0; has "$DOUBT" "$((ALL - 1)) of $ALL questions" "1 not checked" " 0 problem(s)"; lacks "::warning"
+done
+ACTIONS=true run pull_request; exits 0; has "::warning title=check-guide::$DOUBT"
+# A pull request that brings such a row in stops. The push of a merged one passes when it was read.
+g update-ref refs/remotes/origin/main "$BASE_SHA"
+run pull_request; exits 3; has "office/premier-quebec is new or changed"
+PROVEN="$SOFT_SHA" run push; exits 0; has "$NOW office/premier-quebec"
+g reset -q --hard "$BASE_SHA"
+g update-ref refs/remotes/origin/main "$BASE_SHA"
 echo "ok US-04 unreachable"
