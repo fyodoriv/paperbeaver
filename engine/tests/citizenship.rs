@@ -24,7 +24,10 @@ fn env() -> PathBuf {
         unsafe {
             std::env::set_var("TMPDIR", &tmp);
             std::env::set_var("PAPERBEAVER_PRIVATE", &home);
+            std::env::set_var("PAPERBEAVER_SETTINGS", tmp.join("settings"));
             std::env::set_var("PAPERBEAVER_TEST_VAULT_KEY", "ab".repeat(32));
+            // Report tests read the page right away. Give their detached timers a short life.
+            std::env::set_var("PAPERBEAVER_EVIDENCE_TTL_SECS", "3");
         }
         home
     })
@@ -694,7 +697,7 @@ fn an_old_evidence_page_is_removed_by_the_next_run() {
     run(&u, &["report"]).unwrap();
     let page = D::citizenship_dir(&u).join("evidence.html");
     assert!(page.exists());
-    // Older than the 10 minutes the page may live.
+    // Older than either the test TTL or the production cap.
     let st = std::process::Command::new("touch")
         .args(["-t", "202001010000"])
         .arg(&page)
@@ -703,6 +706,31 @@ fn an_old_evidence_page_is_removed_by_the_next_run() {
     assert!(st.success());
     run(&u, &["status"]).unwrap();
     assert!(!page.exists(), "an old evidence page stayed on disk");
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "run through scripts/probe-evidence-timers.py"]
+fn synthetic_reports_release_cleanup_processes() {
+    let mut created = 0;
+    let mut refusals = 0;
+    let users: Vec<_> = (0..50)
+        .map(|i| {
+            let u = user(&format!("timer-probe-{i}"));
+            let answers = json!({"city": "Toronto"});
+            D::write_answers(&D::answers_file(&u), answers.as_object().unwrap()).unwrap();
+            u
+        })
+        .collect();
+    for u in users {
+        match run(&u, &["report"]) {
+            Ok((_, 0)) if D::citizenship_dir(&u).join("evidence.html").is_file() => created += 1,
+            Err(e) if e.contains("timer that removes the page could not start") => refusals += 1,
+            _ => panic!("synthetic report did not create a page"),
+        }
+    }
+    println!("Synthetic reports created: {created}; timer launch refusals: {refusals}");
+    assert_eq!((created, refusals), (50, 0));
 }
 
 #[test]

@@ -20,6 +20,14 @@ the official page.
 Your change is shared under the [project license](LICENSE). By opening a pull request you also let the
 maintainer license it under other terms, including paid commercial licences.
 
+### Check the citizenship evidence timers
+
+On macOS, run `heavy-run python3 scripts/probe-evidence-timers.py` from the repository root.
+It makes 50 synthetic reports through the citizenship tests in a fresh temp folder. It checks
+page removal against the three-second test timer, with half a second to observe deletion.
+It counts that run's cleanup processes at five seconds and stops any that are still running.
+The production timer checks are in `engine/tests/citizenship_safety.rs`.
+
 ## Office holders
 
 Local questions are the entries with `place` in `web/src/exam/questions/office.json`. To add or change
