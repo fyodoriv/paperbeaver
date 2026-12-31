@@ -6,8 +6,7 @@
 //! `Value::Null` removes a derived answer that no longer holds.
 
 use super::answers::{
-    Answers, away_faults, get, is_day, iso, list, plus_days, police_countries, presence, sfield,
-    temp_spans, trip_spans, truthy, vday,
+    Answers, count, get, is_day, iso, list, plus_days, police_countries, sfield, truthy, vday,
 };
 use super::draft::marked;
 use chrono::{DateTime, Duration, Months, NaiveDate};
@@ -1761,9 +1760,8 @@ pub fn derive(a: &Answers, stays: &[Stay], today: &str, vault_key: &[u8; 32]) ->
     }
     // The sign day: the first day with enough days in Canada. Merge keeps one the owner wrote.
     let pr = vday(get(a, "pr_date"));
-    if let (Some(pr), Some(_)) = (pr, get(a, "trips"))
-        && away_faults(a).is_empty()
-        && let Some(p) = presence(pr, today, &trip_spans(a), &temp_spans(a), today)
+    if get(a, "trips").is_some()
+        && let Some(p) = count(a, today, today)
         && let Some(e) = p.earliest
     {
         out.insert("sign_date".into(), json!(e));

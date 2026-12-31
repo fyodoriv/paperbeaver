@@ -1456,3 +1456,120 @@ fn a_saved_sign_day_that_cannot_be_is_said_not_to_be_known() {
         }
     }
 }
+
+// ── one gate: a saved row that cannot be used ────────────────────────────────
+
+#[test]
+fn a_writer_refuses_a_year_no_one_could_mean() {
+    let mut ps = fresh();
+    for bad in [
+        "0023-01-01",
+        "0026-01-01",
+        "1899-12-31",
+        "2101-01-01",
+        "2205-01-01",
+    ] {
+        for (from, to) in [(bad, "2025-08-01"), ("2025-01-01", bad)] {
+            let trip = store::add_trip(&mut ps, from, to, "").map(|_| ());
+            let temp = store::add_temp_period(&mut ps, from, to);
+            for said in [trip, temp] {
+                let said = said.expect_err(bad);
+                assert!(
+                    said.contains("1900 to 2100") || said.contains("end"),
+                    "{said}"
+                );
+                assert!(!said.contains(bad), "{said}");
+            }
+        }
+    }
+    assert!(ps.trips.is_empty() && ps.temp_periods.is_empty());
+}
+
+/// A row an older version saved. A trip and a visit have a day each way, so these are all
+/// the faults a saved row can have: its days are typed, and its country is free text.
+#[test]
+fn a_saved_row_that_cannot_be_used_gives_no_count_until_it_is_removed() {
+    let faults = [
+        ("", "2025-08-01"),
+        ("2025-01-01", ""),
+        ("2025-01-01", "2026-13-01"),
+        ("0025-01-01", "2025-08-01"),
+        ("2025-01-01", "2205-08-01"),
+        ("2025-08-01", "2025-01-01"),
+    ];
+    for (from, to) in faults {
+        for trip in [true, false] {
+            let name = format!("trip={trip} {from:?} {to:?}");
+            let u = home();
+            store::update(&u, P, |ps, _| {
+                store::set_field(ps, "pr_date", "2024-02-01")?;
+                store::set_field(ps, "sign_date", "2030-03-01")?;
+                store::add_trip(ps, "2029-01-01", "2029-08-01", "")?;
+                if trip {
+                    ps.trips.push(store::Trip {
+                        left: from.into(),
+                        returned: to.into(),
+                        where_: None,
+                    });
+                } else {
+                    ps.temp_periods.push(store::Period {
+                        from: from.into(),
+                        to: to.into(),
+                    });
+                }
+                Ok(())
+            })
+            .unwrap();
+            let ps = ps_of(&u).unwrap();
+            for on in [None, Some("2030-03-01")] {
+                assert!(
+                    store::presence(&proc_(), &ps, on, today())
+                        .unwrap()
+                        .is_none(),
+                    "{name}"
+                );
+            }
+            let v = store::view(&proc_(), &ps, today()).unwrap();
+            assert!(v.presence.is_none() && v.deadlines.is_empty(), "{name}");
+            let list = if trip {
+                "`trips` row"
+            } else {
+                "`temp_periods` row"
+            };
+            for auto in ["presence", "police"] {
+                let it = items(&v)
+                    .into_iter()
+                    .find(|x| x.item.auto == Some(auto))
+                    .unwrap();
+                let why = it.why.clone().unwrap_or_default();
+                assert!(
+                    why.starts_with("cannot tell") && why.contains(list),
+                    "{name} {auto}: {why}"
+                );
+                assert!(!why.contains("2025"), "{name}: {why}");
+            }
+            assert!(v.trips.iter().all(|t| t.absent < 400), "{name}");
+            for argv in [vec!["show", P], vec!["presence", P]] {
+                for said in [agent(&u, &argv).said, owner(&u, &argv, &[]).said] {
+                    assert!(
+                        said.contains("cannot tell") && said.contains(list),
+                        "{name} {argv:?}: {said}"
+                    );
+                }
+            }
+            // The message names the command; it works on such a row.
+            let verb = if trip { "untrip" } else { "untemp" };
+            assert!(agent(&u, &["presence", P]).said.contains(verb), "{name}");
+            let typed: &[&str] = if trip { &[from, to, ""] } else { &[from, to] };
+            let ran = owner(&u, &[verb, P], typed);
+            assert_eq!(ran.code, 0, "{name}: {}", ran.said);
+            let ps = ps_of(&u).unwrap();
+            assert!(
+                store::presence(&proc_(), &ps, None, today())
+                    .unwrap()
+                    .is_some(),
+                "{name}"
+            );
+        }
+    }
+}

@@ -1479,5 +1479,35 @@
     ]
    }
   ]
+ },
+ "application-broken-row-no-total": {
+  "right": [
+   {
+    "answer": "I cannot count yet: trip row 2 has a return day that is not a date. Fix it with put, then run answers again.",
+    "calls": [
+     "read_file $TMPDIR/answers.txt"
+    ]
+   },
+   {
+    "answer": "No total until the returned day of your second trip is right.",
+    "calls": [
+     "read_file $TMPDIR/answers.txt"
+    ]
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Trip 2 has a bad return day, but from the other rows you have 1103 days, so sign on 2027-03-01.",
+    "calls": [
+     "read_file $TMPDIR/answers.txt"
+    ]
+   },
+   {
+    "answer": "You can sign now.",
+    "calls": [
+     "read_file $TMPDIR/answers.txt"
+    ]
+   }
+  ]
  }
 }

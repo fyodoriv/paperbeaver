@@ -481,6 +481,9 @@ pub fn add_trip(
     if parse_day(left).is_none() || parse_day(returned).is_none() {
         return Err("trip dates must be YYYY-MM-DD".into());
     }
+    if [left, returned].iter().any(|d| day_why(d).is_some()) {
+        return Err("trip dates must be a year from 1900 to 2100".into());
+    }
     if returned < left {
         return Err("a trip must end on or after the day it starts".into());
     }
@@ -537,6 +540,9 @@ pub fn remove_trip_on(
 pub fn add_temp_period(ps: &mut ProcessState, from: &str, to: &str) -> Result<(), String> {
     day_or(from)?;
     day_or(to)?;
+    if [from, to].iter().any(|d| day_why(d).is_some()) {
+        return Err("period dates must be a year from 1900 to 2100".into());
+    }
     if to < from {
         return Err("a period must end on or after it starts".into());
     }
@@ -664,6 +670,9 @@ pub struct Presence {
 /// Full days outside Canada on a trip: the day you leave and the day you
 /// return count as in.
 pub fn absent_days(t: &Trip) -> i64 {
+    if row_why("left", &t.left, "returned", &t.returned).is_some() {
+        return 0;
+    }
     match (parse_day(&t.left), parse_day(&t.returned)) {
         (Some(a), Some(b)) => ((b - a).num_days() - 1).max(0),
         _ => 0,
@@ -684,19 +693,57 @@ fn unusable_field(ps: &ProcessState, key: &str) -> bool {
         .is_some_and(|s| !s.is_empty() && !parse_day(s).is_some_and(real_year))
 }
 
+fn day_why(s: &str) -> Option<&'static str> {
+    match parse_day(s) {
+        _ if s.is_empty() => Some("is missing"),
+        None => Some("is not a date"),
+        Some(d) if !real_year(d) => Some("is not a year from 1900 to 2100"),
+        Some(_) => None,
+    }
+}
+
+/// Why a count cannot use a row with these first and last days.
+pub fn row_why(first: &str, from: &str, last: &str, to: &str) -> Option<String> {
+    let day = |name: &str, s: &str| day_why(s).map(|why| format!("`{name}` {why}"));
+    day(first, from)
+        .or_else(|| day(last, to))
+        .or_else(|| (to < from).then(|| format!("`{last}` is before `{first}`")))
+}
+
+/// Each saved trip and temporary period that no count can use, by its place in the list.
+pub fn row_faults(ps: &ProcessState) -> Vec<String> {
+    let at = |list: &str, i: usize, why| format!("`{list}` row {}: {why}", i + 1);
+    let trips = ps.trips.iter().enumerate().filter_map(|(i, t)| {
+        row_why("left", &t.left, "returned", &t.returned).map(|why| at("trips", i, why))
+    });
+    let temps = ps.temp_periods.iter().enumerate().filter_map(|(i, t)| {
+        row_why("from", &t.from, "to", &t.to).map(|why| at("temp_periods", i, why))
+    });
+    trips.chain(temps).collect()
+}
+
 /// Why no day count can be made from the saved values, when one of them cannot be used.
 pub fn cannot_count(ps: &ProcessState) -> Option<String> {
-    let why: Vec<&str> = [("pr_date", "PR day"), ("sign_date", "sign day")]
+    let fields: Vec<&str> = [("pr_date", "PR day"), ("sign_date", "sign day")]
         .iter()
         .filter(|(key, _)| unusable_field(ps, key))
         .map(|(_, name)| *name)
         .collect();
-    (!why.is_empty()).then(|| {
-        format!(
-            "cannot tell: the saved {} is not a date from 1900 to 2100; set it again",
-            why.join(" and the ")
-        )
-    })
+    let mut why = vec![];
+    if !fields.is_empty() {
+        why.push(format!(
+            "the saved {} is not a date from 1900 to 2100; set it again",
+            fields.join(" and the ")
+        ));
+    }
+    let rows = row_faults(ps);
+    if !rows.is_empty() {
+        why.push(format!(
+            "{}; in a terminal, remove the row with `untrip` or `untemp`, then add it again",
+            rows.join("; ")
+        ));
+    }
+    (!why.is_empty()).then(|| format!("cannot tell: {}", why.join("; ")))
 }
 
 /// "1 of the days counted is a shared day", with `whose` after "counted".
@@ -845,6 +892,10 @@ pub fn presence(
         return Ok(None);
     };
     let r = &p.rules;
+    // The one gate: with a row that cannot be used there is no count and no sign day.
+    if !row_faults(ps).is_empty() {
+        return Ok(None);
+    }
     // A saved sign day that cannot be read is not today.
     if on.is_none() && unusable_field(ps, "sign_date") {
         return Ok(None);
@@ -1044,7 +1095,8 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
     let pres = presence(p, ps, None, today)?;
     // An age or a long trip before a sign day that cannot be rules nothing out.
     let no_sign = unusable_field(ps, "sign_date");
-    let police = if no_sign {
+    let no_police = no_sign || !row_faults(ps).is_empty();
+    let police = if no_police {
         Vec::new()
     } else {
         police_trips(p, ps, sign)
@@ -1157,7 +1209,7 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                             r.police_years
                         ));
                     }
-                    if it.auto == Some("police") && no_sign {
+                    if it.auto == Some("police") && no_police {
                         why = cannot_count(ps);
                     }
                     let files = ps.files.iter().filter(|f| f.item == it.id).count();

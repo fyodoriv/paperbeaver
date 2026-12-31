@@ -328,37 +328,44 @@ pub struct Presence {
     pub shared_counted: i64,
 }
 
-/// Days in Canada before `sign`, from the answers. The counting rule and its search for the
-/// earliest sign day live in one place: `store::presence`, which `paperwork presence` uses.
-pub fn presence(
-    pr: &str,
-    sign: &str,
-    trips: &[(String, String)],
-    temps: &[(String, String)],
-    today: &str,
-) -> Option<Presence> {
-    if !is_day(pr) || !is_day(sign) {
-        return None;
-    }
+/// The rows of the day count, every one kept: the gate is in `store::presence`.
+fn count_state(a: &Answers) -> ProcessState {
+    let day = |v: Option<&Value>| match v {
+        None | Some(Value::Null) => String::new(),
+        Some(v) => v.as_str().map_or_else(|| v.to_string(), str::to_string),
+    };
     let mut ps = ProcessState::default();
-    ps.fields.insert("pr_date".into(), pr.into());
-    ps.trips = trips
+    ps.fields.insert("pr_date".into(), day(a.get("pr_date")));
+    ps.trips = list(a, "trips")
         .iter()
-        .map(|(left, returned)| Trip {
-            left: left.clone(),
-            returned: returned.clone(),
+        .map(|t| Trip {
+            left: day(t.get("left")),
+            returned: day(t.get("returned")),
             where_: None,
         })
         .collect();
-    ps.temp_periods = temps
+    ps.temp_periods = list(a, "temp_periods")
         .iter()
-        .map(|(from, to)| Period {
-            from: from.clone(),
-            to: to.clone(),
+        .map(|t| Period {
+            from: day(t.get("from")),
+            to: day(t.get("to")),
         })
         .collect();
+    ps
+}
+
+/// The one count of a draft: the days in Canada before `sign`, or None when the answers
+/// give no count. `presence_unknown` says why. The counting rule and its search for the
+/// earliest sign day live in `store::presence`, which `paperwork presence` uses.
+pub fn count(a: &Answers, sign: &str, today: &str) -> Option<Presence> {
+    vday(get(a, "pr_date"))?;
+    let no_list = |k| get(a, k).is_some_and(|v| !v.is_array());
+    if !is_day(sign) || no_list("trips") || no_list("temp_periods") {
+        return None;
+    }
     // It fails only for a sign day that is no date, which is refused above.
-    let p = store::presence(&facts::citizenship(), &ps, Some(sign), d(today)).ok()??;
+    let p =
+        store::presence(&facts::citizenship(), &count_state(a), Some(sign), d(today)).ok()??;
     Some(Presence {
         total: p.total,
         needed: p.needed,
@@ -371,24 +378,65 @@ pub fn presence(
     })
 }
 
-/// Trips and stays as (left, returned) pairs with valid days.
-pub fn trip_spans(a: &Answers) -> Vec<(String, String)> {
-    list(a, "trips")
-        .iter()
-        .filter_map(|t| {
-            let (l, r) = (vday(t.get("left"))?, vday(t.get("returned"))?);
-            Some((l.to_string(), r.to_string()))
-        })
-        .collect()
+/// The saved trips that have usable days.
+fn good_trips(a: &Answers) -> Vec<Trip> {
+    let mut trips = count_state(a).trips;
+    trips.retain(|t| store::row_why("left", &t.left, "returned", &t.returned).is_none());
+    trips
 }
-pub fn temp_spans(a: &Answers) -> Vec<(String, String)> {
-    list(a, "temp_periods")
-        .iter()
-        .filter_map(|t| {
-            let (f, to) = (vday(t.get("from"))?, vday(t.get("to"))?);
-            Some((f.to_string(), to.to_string()))
-        })
-        .collect()
+
+/// The rows a part of the application cannot use: one entry for each, naming the row and
+/// every field that is wrong.
+fn bad_rows(a: &Answers) -> Vec<(&'static str, String)> {
+    let mut out = vec![];
+    let lists: [(&str, &str, &str, &[&str]); 4] = [
+        ("trips", "left", "returned", &["country"]),
+        ("temp_periods", "from", "to", &[]),
+        ("addresses", "from", "to", &["address", "city", "country"]),
+        ("activities", "from", "to", &["what", "city", "country"]),
+    ];
+    for (k, first, last, need) in lists {
+        if get(a, k).is_some_and(|v| !v.is_array()) {
+            out.push((k, format!("`{k}` is not a list")));
+        }
+        for (i, row) in list(a, k).iter().enumerate() {
+            let at = format!("`{k}` row {}", i + 1);
+            let open = open_end(row).filter(|_| k != "trips" && k != "temp_periods");
+            out.extend(row_fault(row, first, last, open, need).map(|w| (k, format!("{at}: {w}"))));
+            match row.get("stays").filter(|_| k == "trips") {
+                None | Some(Value::Null) => {}
+                Some(Value::Array(stays)) => {
+                    for (j, s) in stays.iter().enumerate() {
+                        let why = row_fault(s, "from", "to", None, &["country"]);
+                        out.extend(why.map(|w| (k, format!("{at} stay {}: {w}", j + 1))));
+                    }
+                }
+                Some(_) => out.push((k, format!("{at}: `stays` is not a list"))),
+            }
+        }
+    }
+    out
+}
+
+/// A home or a job can still go on.
+fn open_end(row: &Value) -> Option<&'static str> {
+    (sfield(row, "to") == Some("present")).then_some("present")
+}
+
+fn row_fault(
+    row: &Value,
+    first: &str,
+    last: &str,
+    open: Option<&str>,
+    need: &[&str],
+) -> Option<String> {
+    let mut why: Vec<String> = span(row, first, last, open).err().into_iter().collect();
+    for k in need {
+        if !truthy(row.get(k)) || sfield(row, k).is_some_and(|s| s.trim().is_empty()) {
+            why.push(format!("`{k}` is missing"));
+        }
+    }
+    (!why.is_empty()).then(|| why.join(", "))
 }
 
 #[derive(Debug, Clone)]
@@ -502,18 +550,12 @@ pub fn police_countries(a: &Answers) -> Police {
 }
 
 /// The rows of the day count in Canada that cannot be used.
-pub fn away_faults(a: &Answers) -> Vec<String> {
+fn away_faults(a: &Answers) -> Vec<String> {
     let mut unusable = vec![];
-    for (k, from, to) in [
-        ("trips", "left", "returned"),
-        ("temp_periods", "from", "to"),
-    ] {
-        for (i, row) in count_rows(a, k, &mut unusable).iter().enumerate() {
-            if let Err(why) = span(row, from, to, None) {
-                unusable.push(format!("`{k}` row {}: {why}", i + 1));
-            }
-        }
+    for k in ["trips", "temp_periods"] {
+        count_rows(a, k, &mut unusable);
     }
+    unusable.extend(store::row_faults(&count_state(a)));
     unusable
 }
 
@@ -763,15 +805,6 @@ impl F {
     }
     fn fail(&mut self, id: &str, m: impl Into<String>) {
         self.push(id, "FAIL", m)
-    }
-}
-
-/// A day or "present" as written; anything else is not repeated, as it could be an ID number.
-fn said(s: &str) -> &str {
-    if s.is_empty() || s == "present" || is_day(s) {
-        s
-    } else {
-        "(not a date)"
     }
 }
 
@@ -1065,14 +1098,7 @@ fn stays_text(stays: &[c::Stay]) -> String {
 /// Says which days two saved trips share, and what they do to the count and the sign day.
 /// It looks only at the saved trips, so it shows with or without any file.
 pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
-    let trips: Vec<store::Trip> = trip_spans(a)
-        .into_iter()
-        .map(|(left, returned)| store::Trip {
-            left,
-            returned,
-            where_: None,
-        })
-        .collect();
+    let trips = good_trips(a);
     let days: Vec<String> = store::shared_days(&trips).into_iter().map(iso).collect();
     if days.is_empty() {
         return None;
@@ -1081,8 +1107,8 @@ pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
         "two saved trips share these days: {}; each counts as a day in Canada only if you came home that day and left again; if not, `put` one trip for the whole absence",
         days.join(", ")
     );
-    if let (Some(pr), Some(sign)) = (vday(get(a, "pr_date")), sign_of(a))
-        && let Some(p) = presence(pr, sign, &trip_spans(a), &temp_spans(a), today)
+    if let Some(sign) = sign_of(a)
+        && let Some(p) = count(a, sign, today)
     {
         let derived = a.get("_sources").and_then(|s| sfield(s, "sign_date")) == Some("derived");
         let needs_shared = p.shared_counted > 0 && p.total - p.shared_counted < p.needed;
@@ -1099,7 +1125,7 @@ pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
                 // Searched from the typed day, or from today when it has passed: never a
                 // day before it, and never one the tool would refuse.
                 let from = sign.max(today);
-                let from_sign = presence(pr, sign, &trip_spans(a), &temp_spans(a), from);
+                let from_sign = count(a, sign, from);
                 let when = if sign < today { "from today, " } else { "" };
                 let safe = match from_sign.and_then(|p| p.earliest).as_deref() {
                     Some(day) => format!(": {when}the first day with enough days is {day}"),
@@ -1438,6 +1464,10 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         );
     }
 
+    let broken = bad_rows(&a);
+    for (id, msg) in &broken {
+        f.fail(id, msg.clone());
+    }
     if let Some(w) = presence_unknown(&a) {
         f.warn("presence", w);
     }
@@ -1506,35 +1536,22 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         }
     }
 
-    // Trips: well formed, in order, not overlapping.
-    for t in list(&a, "trips") {
-        let (l, r) = (vday(t.get("left")), vday(t.get("returned")));
-        let good = matches!((l, r), (Some(l), Some(r)) if r >= l) && truthy(t.get("country"));
-        if !good {
+    // Trips: in order, not overlapping.
+    let mut st = good_trips(&a);
+    st.sort_by(|p, q| p.left.cmp(&q.left));
+    for w in st.windows(2) {
+        if w[1].left < w[0].returned {
             f.fail(
                 "trips",
-                format!(
-                    "a trip needs left <= returned dates and a country: {} to {}",
-                    said(&js(t.get("left"))),
-                    said(&js(t.get("returned")))
-                ),
+                format!("trips overlap: {} and {}", w[0].left, w[1].left),
             );
-        }
-    }
-    let mut st = trip_spans(&a);
-    st.sort_by(|p, q| p.0.cmp(&q.0));
-    for w in st.windows(2) {
-        if w[1].0 < w[0].1 {
-            f.fail("trips", format!("trips overlap: {} and {}", w[0].0, w[1].0));
         }
     }
 
     // Physical presence.
-    if let (Some(pr), true) = (vday(get(&a, "pr_date")), has("trips"))
-        && let Some(p) = presence(pr, sign, &st, &temp_spans(&a), today)
+    if has("trips")
+        && let Some(p) = count(&a, sign, today)
     {
-        // With a row left out, the days cannot be called enough.
-        let sure = away_faults(&a).is_empty();
         if !p.met
             && p.shared_counted > 0
             && let Some(w) = shared.take()
@@ -1559,7 +1576,7 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
                     p.total, p.short_by, p.needed
                 ),
             );
-        } else if sure && p.total - p.needed < 30 {
+        } else if p.total - p.needed < 30 {
             f.warn(
                 "presence",
                 format!(
@@ -1569,7 +1586,7 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
                     p.needed
                 ),
             );
-        } else if sure {
+        } else {
             f.ok(
                 "presence",
                 format!("{} days in Canada ({} needed)", p.total, p.needed),
@@ -1583,31 +1600,20 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
             continue;
         }
         let rows = list(&a, k);
+        // With a row that cannot be used, a gap would be a second thing to fix for one fault.
+        if rows
+            .iter()
+            .any(|x| row_fault(x, "from", "to", open_end(x), &[]).is_some())
+            || !a[k].is_array()
+        {
+            continue;
+        }
         for x in rows {
             let (fr, to) = (js(x.get("from")), js(x.get("to")));
-            if !is_day(&fr) || !(to == "present" || is_day(&to)) || up_to(&to, sign) < fr.as_str() {
+            if up_to(&to, sign) < fr.as_str() {
                 f.fail(
                     k,
-                    format!(
-                        "{k}: each row needs from <= to (a date or present): {} to {}",
-                        said(&fr),
-                        said(&to)
-                    ),
-                );
-            }
-            let need: &[&str] = if k == "addresses" {
-                &["address", "city", "country"]
-            } else {
-                &["what", "city", "country"]
-            };
-            if need.iter().any(|n| !truthy(x.get(*n))) {
-                let what = if k == "addresses" { "address" } else { "what" };
-                f.fail(
-                    k,
-                    format!(
-                        "{k}: the row from {} needs {what}, city and country",
-                        said(&fr)
-                    ),
+                    format!("{k}: the row from {fr} starts after the sign day"),
                 );
             }
         }

@@ -310,9 +310,9 @@ fn a_date_far_in_the_future_fails_and_gives_no_sign_day() {
             .collect();
         assert!(odd.is_empty(), "{key}: {odd:?}");
     }
-    assert!(A::presence("9999-12-31", "2026-12-01", &[], &[], "2026-12-01").is_none());
-    assert!(A::presence("2023-01-01", "9999-12-31", &[], &[], "2026-12-01").is_none());
-    let p = A::presence("2100-12-31", "2100-12-31", &[], &[], "2026-12-01").unwrap();
+    assert!(presence("9999-12-31", "2026-12-01", &[], &[], "2026-12-01").is_none());
+    assert!(presence("2023-01-01", "9999-12-31", &[], &[], "2026-12-01").is_none());
+    let p = presence("2100-12-31", "2100-12-31", &[], &[], "2026-12-01").unwrap();
     // A day after 2100 is one the tool refuses, so none is named.
     assert!(p.earliest.is_none());
 }
@@ -1078,7 +1078,7 @@ fn paperwork_and_citizenship_count_the_same_days() {
             .collect();
         let now = NaiveDate::parse_from_str(&today, "%Y-%m-%d").unwrap();
         let tracker = store::presence(&p, &ps, Some(&sign), now).unwrap().unwrap();
-        let guided = A::presence(&pr, &sign, &trips, &temps, &today).unwrap();
+        let guided = presence(&pr, &sign, &trips, &temps, &today).unwrap();
         assert_eq!(
             (
                 guided.total,
@@ -1246,12 +1246,32 @@ fn nomads_temporary_days_are_warned_like_trips() {
     );
 }
 
+/// The draft count for rows written as day pairs, through the one function every caller uses.
+fn presence(
+    pr: &str,
+    sign: &str,
+    trips: &[(String, String)],
+    temps: &[(String, String)],
+    today: &str,
+) -> Option<A::Presence> {
+    let mut a = A::Answers::new();
+    a.insert("pr_date".into(), json!(pr));
+    let rows = |v: &[(String, String)], from: &str, to: &str| {
+        v.iter()
+            .map(|(f, t)| json!({ from: f, to: t }))
+            .collect::<Vec<_>>()
+    };
+    a.insert("trips".into(), json!(rows(trips, "left", "returned")));
+    a.insert("temp_periods".into(), json!(rows(temps, "from", "to")));
+    A::count(&a, sign, today)
+}
+
 /// Hand-counted cases of the CIT 0407 rules, so the counter is not only compared with itself.
 #[test]
 fn the_counter_matches_hand_counted_cases() {
     let pair = |a: &str, b: &str| vec![(a.to_string(), b.to_string())];
     let total = |trips: &[(String, String)], temps: &[(String, String)]| {
-        A::presence("2021-01-01", "2024-01-01", trips, temps, "2024-01-01")
+        presence("2021-01-01", "2024-01-01", trips, temps, "2024-01-01")
             .unwrap()
             .total
     };
@@ -3571,7 +3591,7 @@ fn a_too_early_day_named_is_never_before_the_typed_day() {
             .collect();
         // Type a day near the first day the official count allows.
         let Some(official) =
-            A::presence(&pr, &pr, &spans, &[], &pr).and_then(|p| p.earliest_with_shared)
+            presence(&pr, &pr, &spans, &[], &pr).and_then(|p| p.earliest_with_shared)
         else {
             continue;
         };
@@ -4116,4 +4136,234 @@ fn two_earlier_separate_stays_in_one_country_do_not_hide_a_later_long_one() {
             .any(|f| f.starts_with("FAIL police") && f.contains("Mexico")),
         "{findings:?}"
     );
+}
+
+// ── one gate: a row that cannot be used ──────────────────────────────────────
+
+/// A draft that is ready: two trips (one with a stay in it), a visit before PR, and homes
+/// in and outside Canada.
+fn ready_draft() -> A::Answers {
+    let mut a = base();
+    at(&mut a, "trips")[0]["stays"] =
+        json!([{"country": "Freedonia", "from": "2026-07-01", "to": "2026-07-20"}]);
+    a.insert(
+        "temp_periods".into(),
+        json!([{"from": "2023-10-01", "to": "2023-11-01", "status": "visitor"}]),
+    );
+    at(&mut a, "addresses").as_array_mut().unwrap().push(
+        json!({"from": "2022-01-01", "to": "2023-08-31", "address": "2 Test Road", "city": "Ciudad", "country": "Mexico"}),
+    );
+    a
+}
+
+/// Every command that reads the draft, with what it prints.
+fn all_said(u: &Path, a: &A::Answers) -> Vec<(&'static str, String)> {
+    D::write_answers(&D::answers_file(u), a).unwrap();
+    let mut said = every_command(u);
+    said.push(("put", put_text(u, "gate", "representative = false\n")));
+    // The version `put` kept is the draft as it was.
+    let versions = run(u, &["restore"]).map(|x| x.0).unwrap_or_else(|e| e);
+    let last = versions.split_whitespace().rfind(|w| w.ends_with(".sqv"));
+    if let Some(v) = last {
+        said.push(("restore", run(u, &["restore", v]).unwrap().0));
+    }
+    let mut b = a.clone();
+    b.remove("sign_date");
+    let day = C::derive(&b, &[], TODAY, &[0xab; 32]);
+    let day = day.get("sign_date").and_then(Value::as_str).unwrap_or("");
+    said.push(("collect", format!("derived sign day: {day}")));
+    said
+}
+
+/// What a count of days says when it names a total or a sign day.
+const COUNTED: &[&str] = &[
+    "days in Canada in the 5 years",
+    "days in Canada (",
+    " short of ",
+    "earliest sign day",
+    "first day with enough days",
+    "first day would be",
+    "too early",
+    "OK presence",
+    "derived sign day: 2",
+];
+
+#[test]
+fn one_fault_in_one_row_is_one_thing_to_fix_and_no_count() {
+    let u = user("gate");
+    let good = ready_draft();
+    let out = all_said(&u, &good);
+    let answers = &out.iter().find(|x| x.0 == "answers").unwrap().1;
+    assert!(
+        answers.contains("ready: yes (0 to fix, 0 to answer)"),
+        "{answers}"
+    );
+    // The table would be empty if the good draft named no count at all.
+    assert!(
+        out.iter().any(|x| x.1.contains("days in Canada (")),
+        "{out:?}"
+    );
+    assert!(
+        out.iter().any(|x| x.1.contains("derived sign day: 2")),
+        "{out:?}"
+    );
+    assert!(
+        out.iter()
+            .any(|x| x.1.contains("no police certificate needed")),
+        "{out:?}"
+    );
+
+    // (kind, list, row, field of the first day, field of the last day). The first two homes
+    // of the draft are in Canada and the third one is abroad.
+    let kinds = [
+        ("trip", "trips", 0, "left", "returned"),
+        ("temporary period", "temp_periods", 0, "from", "to"),
+        ("stay", "trips", 0, "from", "to"),
+        ("home in Canada", "addresses", 0, "from", "to"),
+        ("home abroad", "addresses", 2, "from", "to"),
+    ];
+    let mut wrong = vec![];
+    for (kind, list, row, first, last) in kinds {
+        let mut faults = vec![
+            ("no date", first, json!(null)),
+            ("2026-13-01", last, json!("2026-13-01")),
+            ("year 0026", first, json!("0026-07-01")),
+            ("year 2205", last, json!("2205-07-20")),
+            ("reversed", last, json!("2020-01-01")),
+            ("no end", last, json!(null)),
+            ("blank country", "country", json!("  ")),
+        ];
+        // A visit before PR is in Canada: it has no country.
+        if kind == "temporary period" {
+            faults.retain(|f| f.1 != "country");
+        }
+        faults.push(("no list", "", json!("Mexico")));
+        for (fault, field, value) in faults {
+            let mut a = good.clone();
+            let name = format!("{fault} in a {kind}");
+            let at_row = match kind {
+                "stay" => "`trips` row 1 stay 1".to_string(),
+                _ => format!("`{list}` row {}", row + 1),
+            };
+            let expect = if field.is_empty() {
+                if kind == "stay" {
+                    at(&mut a, "trips")[0]["stays"] = value;
+                    "`trips` row 1: `stays` is not a list".to_string()
+                } else {
+                    a.insert(list.into(), value);
+                    format!("`{list}` is not a list")
+                }
+            } else {
+                let rows = at(&mut a, list);
+                match kind {
+                    "stay" => rows[0]["stays"][0][field] = value,
+                    _ => rows[row][field] = value,
+                }
+                format!("{at_row}: `{field}`")
+            };
+            let out = all_said(&u, &a);
+            let answers = &out.iter().find(|x| x.0 == "answers").unwrap().1;
+            // A home abroad with no end day is lived in still, so its certificate is a second
+            // thing to do, and a true one.
+            let todo = if kind == "home abroad" && fault == "no end" {
+                2
+            } else {
+                1
+            };
+            if !answers.contains(&format!("ready: no ({todo} to fix, 0 to answer)")) {
+                wrong.push(format!("{name}: not one thing to fix\n{answers}"));
+            }
+            if !lines(answers, &format!("FAIL {list}"))
+                .join("")
+                .contains(&expect)
+            {
+                wrong.push(format!("{name}: no FAIL {list} with {expect}"));
+            }
+            let status = &out.iter().find(|x| x.0 == "status").unwrap().1;
+            let done = status.lines().any(|l| {
+                let mut w = l.split_whitespace();
+                w.next() == Some("done") && w.next() == Some(list)
+            });
+            if done {
+                wrong.push(format!("{name}: status shows {list} done"));
+            }
+            // A home and a stay are no part of the day count, and a blank country changes no
+            // day in it, so a total can stand beside those.
+            let home = kind.starts_with("home");
+            let counts = home || kind == "stay" || (kind == "trip" && field == "country");
+            // These can truly need no certificate: a visit in Canada, a home in Canada, and
+            // a home with no end day, which is lived in still.
+            let police = kind != "temporary period"
+                && !(kind == "home in Canada" && field != "country" && !field.is_empty())
+                && !(kind == "home abroad" && fault == "no end");
+            for (command, said) in &out {
+                if !counts {
+                    for c in COUNTED.iter().filter(|c| said.contains(*c)) {
+                        wrong.push(format!("{name}: {command} says {c:?}"));
+                    }
+                }
+                if police
+                    && (said.contains("no police certificate needed")
+                        || said.contains("None needed"))
+                {
+                    wrong.push(format!("{name}: {command} says none needed"));
+                }
+                if said.contains("ready: yes") {
+                    wrong.push(format!("{name}: {command} says ready"));
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// The review's first example: a total and a first day from the rows that were left.
+#[test]
+fn a_broken_return_day_gives_no_total_and_no_first_sign_day() {
+    for ret in ["2025-08-01", "2026-01-01"] {
+        let mut a = base();
+        a.insert("pr_date".into(), json!("2024-02-01"));
+        a.insert("sign_date".into(), json!("2027-03-01"));
+        a.insert(
+            "trips".into(),
+            json!([
+                {"left": "2025-01-01", "returned": ret, "country": "Mexico"},
+                {"left": "2025-09-01", "returned": "2026-13-01", "country": "Japan"}]),
+        );
+        let u = user("broken-return");
+        let out = all_said(&u, &a);
+        for (command, said) in &out {
+            for c in COUNTED {
+                assert!(!said.contains(c), "{ret} {command}: {said}");
+            }
+        }
+    }
+}
+
+/// A day field is known by its name, never by the look of the text.
+#[test]
+fn put_warns_on_a_day_field_only() {
+    let u = user("put-field");
+    let said = put_text(
+        &u,
+        "put-field",
+        "[[addresses]]\nfrom = \"2025-01-01\"\nto = \"present\"\naddress = \"1203-150 Example Street\"\ncity = \"Toronto\"\ncountry = \"Canada\"\n\n[[activities]]\nfrom = \"2025-01-01\"\nto = \"present\"\nwhat = \"2020-99 Survey\"\norganization = \"2020-2021 Project\"\ncity = \"Toronto\"\ncountry = \"Canada\"\n",
+    );
+    assert!(!said.contains("warning"), "{said}");
+    for typed in [
+        "[[trips]]\nleft = \"June 2025\"\nreturned = \"2025-07-01\"\ncountry = \"Mexico\"\n",
+        "[[temp_periods]]\nfrom = \"2025-01-01\"\nto = \"later\"\n",
+        "[[trips]]\nleft = \"2025-06-01\"\nreturned = \"present\"\ncountry = \"Mexico\"\n",
+    ] {
+        let said = put_text(&u, "put-field", typed);
+        assert!(
+            said.contains("is not a day from 1900 to 2100"),
+            "{typed}: {said}"
+        );
+    }
 }

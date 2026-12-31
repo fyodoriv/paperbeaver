@@ -123,6 +123,8 @@ kind. Before it, add the row back to the file, or have the owner `put` the check
   certificate is needed or that the days are enough.
   `police` can name countries and also say "cannot tell". Say both: ask for those certificates
   now, and fix the named row, which can add more.
+  A FAIL such as "`trips` row 1: `left` is not a date" means there is no day total and no sign
+  day until that row is right. Do not work one out from the other rows. Fix the row with `put`.
 - nomads.com: click "Expand all N trips" first. Page text and script results are cut near
   1,000 characters, so build the CSV in the page from the table cells' text and read it in
   slices of about 20 rows. Read cell text only: a result that holds link attributes is blocked.

@@ -421,10 +421,7 @@ pub fn run_as(
                     .flatten();
                 let years = keys
                     .iter()
-                    .filter(|k| match k.as_str() {
-                        "pr_date" | "sign_date" | "birth_date" => day_fault(part.get(k.as_str())).is_some(),
-                        k => odd_day(&part[k]),
-                    })
+                    .filter(|k| odd_day(k, &part[k.as_str()]))
                     .map(|k| format!("{k}: a date here is not a day from 1900 to 2100: check it"));
                 for w in years.chain(stays).chain(shared) {
                     write!(said, "\nwarning: {w}").unwrap();
@@ -989,19 +986,30 @@ fn collect_part(
     }
 }
 
-/// A text in a typed value that is written as a date and is no day a count can use.
-fn odd_day(v: &Value) -> bool {
+/// The fields of a draft that hold a day.
+const DAY_FIELDS: &[&str] = &[
+    "birth_date",
+    "pr_date",
+    "sign_date",
+    "from",
+    "to",
+    "left",
+    "returned",
+    "issued",
+    "expires",
+];
+
+/// A day field in a typed value that holds no day a count can use.
+fn odd_day(key: &str, v: &Value) -> bool {
     match v {
-        Value::String(s) => {
-            let b = s.as_bytes();
-            b.len() >= 7
-                && b[..4].iter().all(u8::is_ascii_digit)
-                && b[4] == b'-'
-                && day_fault(Some(v)).is_some()
+        Value::Array(a) => a.iter().any(|x| odd_day(key, x)),
+        Value::Object(o) => o.iter().any(|(k, x)| odd_day(k, x)),
+        _ => {
+            // Inside a row an empty day is a missing one, and "present" is an end day.
+            let fine = !key.ends_with("_date")
+                && (v.is_null() || v == "" || (key == "to" && v == "present"));
+            !fine && DAY_FIELDS.contains(&key) && day_fault(Some(v)).is_some()
         }
-        Value::Array(a) => a.iter().any(odd_day),
-        Value::Object(o) => o.values().any(odd_day),
-        _ => false,
     }
 }
 
