@@ -227,7 +227,11 @@
     "level": 1,
     "source": "https://www.gg.ca/en/node/94",
     "proof": ["Joan Marie J. Aylward, O.N.L. Lieutenant Governor of Newfoundland & Labrador"],
-    "checked": "2026-12-29"
+    "also": {
+      "source": "https://www.govhouse.nl.ca/protocol-requests/inviting-the-lieutenant-governor/",
+      "proof": ["Joan Marie J. Aylward, O.N.L. Lieutenant Governor of Newfoundland and Labrador"]
+    },
+    "checked": "2026-12-31"
   },
   {
     "id": "leader-opposition-newfoundland-and-labrador",
@@ -251,7 +255,11 @@
     "proof": [
       "The Hon. R.J. Simpson Office of the Premier and Executive Council Government of the Northwest Territories"
     ],
-    "checked": "2026-12-30"
+    "also": {
+      "source": "https://gnwt.ca/your-government/premier-cabinet-and-committees",
+      "proof": ["Premier R.J. Simpson", "Government of the Northwest Territories 2023-2027"]
+    },
+    "checked": "2026-12-31"
   },
   {
     "id": "commissioner-northwest-territories",

@@ -7,6 +7,7 @@
 // One run is one process: the silent sites and the counts below live as long as that process.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { isIPv6 } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +18,20 @@ const WAIT_MS = Number(process.env.CHECK_GUIDE_WAIT_MS ?? 5000);
 /** The most time that one run adds by asking again after odd answers, waits included. */
 const AGAIN_MS = Number(process.env.CHECK_GUIDE_AGAIN_MS ?? 60_000);
 let added = 0;
+
+/**
+ * Words that a website or the network sent, without any IP address: it can be the address of this
+ * computer. An IPv6 address is each run with two colons that Node reads as one.
+ */
+export function noIp(text) {
+  const v6 = (run) => {
+    const found = [run, run.replace(/^:(?!:)/, ""), run.replace(/(?<!:):$|\.$/, "")].find((x) => isIPv6(x));
+    return found ? run.replace(found, "(IP address)") : run;
+  };
+  return String(text)
+    .replace(/[0-9a-f]*:[0-9a-f.]*:[0-9a-f:.]*/gi, v6)
+    .replace(/(?<!\d\.?)(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)/g, "(IP address)");
+}
 
 /** Sites that did not answer in this run: they are not asked again. */
 const silent = new Set();
@@ -61,7 +76,7 @@ export async function download(url, options, take, odd) {
         if (![403, 429].includes(r.status) && r.status < 500) return { dead: why };
       }
     } catch (e) {
-      why = e.cause?.code ?? e.message;
+      why = noIp(e.cause?.code ?? e.message);
     } finally {
       if (again) added += Date.now() - start;
     }
@@ -89,12 +104,14 @@ export async function askOthers(urls) {
 
 /**
  * An address that a website sent, as host and path only. A bot check can put the IP address of
- * this computer in the query, so the query and the fragment are never printed.
+ * this computer in the query, so the query and the fragment are never printed. An address in the
+ * host or the path is cut too.
  */
 export function bare(address) {
   try {
     const u = new URL(address);
-    return `${u.protocol}//${u.host}${u.pathname}`;
+    const path = u.pathname.replace(/%3a/gi, ":").replace(/%2e/gi, ".");
+    return `${u.protocol}//${noIp(u.host)}${noIp(path)}`;
   } catch {
     return "an address that cannot be read";
   }

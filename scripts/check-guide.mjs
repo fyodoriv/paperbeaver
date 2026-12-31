@@ -16,7 +16,8 @@
 // changed against the base, when more than 20 questions were not checked, when no
 // site answered (saved pages can leave one site to ask, so up to 3 others are asked first), and in
 // the weekly run. It stops with exit 3 after 8 minutes: then nothing counts as checked.
-// An office question whose only page is the Governor General's list is NOT CHECKED too.
+// An office question whose only page is a list that can be months late is NOT CHECKED too.
+// An office page that says the holder is former or acting, or gives an end date, is a problem.
 // On a push to main, CI sets CHECK_PROVEN to the last commit of the merged pull request when its
 // gate passed (scripts/proven-head.sh). A refused row with the same claim there does not stop the run.
 // It still counts in the limit of 20.
@@ -24,7 +25,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { askOthers, bare, base, download, net, notChecked, weekly } from "./download.mjs";
+import { askOthers, bare, base, download, net, noIp, notChecked, weekly } from "./download.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIR = path.join(ROOT, "web/src/exam/questions");
@@ -49,12 +50,17 @@ const HOSTS = [
   "premier.novascotia.ca", "lt.gov.ns.ca", "assembly.nu.ca", "assnat.qc.ca", "saskatchewan.ca",
   "legassembly.sk.ca", "commissionerofyukon.ca",
   "lieutenantgovernor.ab.ca", "manitobalg.ca", "ltgov.sk.ca", "commissioner.gov.nt.ca",
+  "gnwt.ca", "govhouse.nl.ca",
 ];
 /**
- * The Governor General's list can be months late, and a page that nobody updated still passes.
- * So a question that uses it names a second page in `also`. With no second page it is NOT CHECKED.
+ * These lists can be months late, and a page that nobody updated still passes. So a question that
+ * uses one names a second page in `also`. With no second page it is NOT CHECKED.
  */
-const LATE_LIST = "https://www.gg.ca/en/node/94";
+const LATE_LISTS = {
+  "https://www.gg.ca/en/node/94": "the Governor General's list",
+  "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/":
+    "the Saskatchewan legislative library's list",
+};
 /** An office holder read longer ago than this must be looked up again. */
 const OFFICE_DAYS = 90;
 const PAGE_DAYS = 7;
@@ -102,7 +108,7 @@ const titleOf = (html) =>
 
 /** What was read, so that a person can tell an odd page from a changed fact. */
 function seen(response, html) {
-  const title = titleOf(html).replace(/https?:\/\/[^\s"<>]+/gi, bare).slice(0, 80);
+  const title = noIp(titleOf(html).replace(/https?:\/\/[^\s"<>]+/gi, bare)).slice(0, 80);
   return `last answer: ${Buffer.byteLength(html)} bytes, title "${title}", from ${bare(response.url)}`;
 }
 
@@ -238,16 +244,58 @@ const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Whole words only: "II" is not in "Charles III", and "Premier" is not in "Premiers". */
 const whole = (words, flags) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`, `u${flags}`);
 
+/** The pattern of a whole name, as "First Last" or "Last, First", with initials between. */
+function nameOf(answer) {
+  const words = fold(answer).replace(/^the /i, "").split(" ").map(escaped);
+  const join = (w) => w.join(" (?:\\p{L}\\. ?)*");
+  const forms = [join(words), ...words.slice(1).map((_, i) => `${join(words.slice(i + 1))}, ${join(words.slice(0, i + 1))}`)];
+  return `(?<![\\p{L}\\p{N}'-])(?:${forms.join("|")})(?![\\p{L}\\p{N}-])`;
+}
+
+const MONTH = "(?:january|february|march|april|may|june|july|august|september|october|november|december)";
+const DATE = `(?:${MONTH} (?:\\d{1,2}, )?)?(?:19|20)\\d\\d`;
+
+/**
+ * The words of a page that say the holder has left, or `undefined`. The old proof line can stay on
+ * such a page. The words must be next to the name, so that news about another person does not count.
+ * A year range counts only when its end is not in the future.
+ */
+function gone(page, answer, { words, place }, today) {
+  const text = fold(page);
+  const name = nameOf(answer);
+  const office = `(?:${words})(?![\\p{L}])`;
+  const former = `(?<![\\p{L}])(?:former |ex-)(?:[\\p{L}'-]+ ){0,2}?`;
+  const title = "(?:(?:the|his|her|honou?rable|honour|hon\\.|right|dr\\.|mr\\.|mrs\\.|ms\\.),? )*";
+  // What may stand between a name and the words that end its term.
+  const gap = `(?:[ ,(:|]|(?<![\\p{L}])(?:was|has|had|served|as|from|in office|${words}|of ${escaped(place)})(?![\\p{L}]))*`;
+  const said = [
+    `${former}${office},? ${title}${name}`,
+    `${name}[ ,(:-]{1,3}(?:the )?(?:${former}|acting (?:[\\p{L}'-]+ ){0,2}?)${office}`,
+    `(?<![\\p{L}])acting ${office} of ${escaped(place)}`,
+    `(?<![\\p{L}])acting ${office}.{0,300}?${name}`,
+    `${name}.{0,300}?(?<![\\p{L}])acting ${office}`,
+    `${name}${gap}(?:until|resigned|retired|stepped down|left office)(?![\\p{L}])`,
+    `(?:${name}'s term|term of ${title}${name}) (?:has )?ended`,
+  ];
+  for (const pattern of said) {
+    const m = text.match(new RegExp(pattern, "iu"));
+    if (m) return m[0];
+  }
+  const range = new RegExp(`${name}${gap}${DATE}\\)? ?(?:-|to|until) ?(${DATE})`, "giu");
+  for (const m of text.matchAll(range)) {
+    const year = Number(m[1].slice(-4));
+    const over = /^\d/.test(m[1]) ? year <= Number(today.slice(0, 4)) : Date.parse(m[1]) <= Date.parse(today);
+    if (over) return m[0];
+  }
+}
+
 /**
  * True when `text` holds this whole name: every word of it, in order, with initials allowed
  * between ("Anita R. Neville"), or as "Last, First". A name inside a longer name does not count:
  * "Conservative Party" is not in "Progressive Conservative Party".
  */
 function names(text, answer) {
-  const words = fold(answer).replace(/^the /i, "").split(" ").map(escaped);
-  const join = (w) => w.join(" (?:\\p{Lu}\\. )*");
-  const forms = [join(words), ...words.slice(1).map((_, i) => `${join(words.slice(i + 1))}, ${join(words.slice(0, i + 1))}`)];
-  const found = text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}'-])(?:${forms.join("|")})(?![\\p{L}\\p{N}-])`, "gu"));
+  const found = text.matchAll(new RegExp(nameOf(answer), "gu"));
   return [...found].some((m) => {
     const before = text.slice(0, m.index).replace(/(?:(?<!\p{L})\p{Lu}\. )+$/u, "").match(/([\p{L}'-]+) $/u)?.[1];
     return !before || !/^\p{Lu}/u.test(before) || BEFORE_A_NAME.has(before.toLowerCase());
@@ -261,6 +309,7 @@ function asked(question) {
     if (m)
       return {
         office,
+        words,
         place: m[1] ?? "Canada",
         // "Deputy Premier" and "former Mayor" are other offices.
         says: new RegExp(`(?<!(?:deputy|former|vice)[ -])${whole(words, "").source}`, "iu"),
@@ -277,7 +326,7 @@ const OWN_SITES = { "assembly.nl.ca": "Newfoundland and Labrador" };
  * party, together with the office, and the place. Each page of the question must say all three,
  * but a legislature's own site need not say its place.
  */
-function unsaid(q) {
+function unsaid(q, pages, today) {
   const name = q.answers?.[0] ?? "";
   const ask = asked(q.q ?? "");
   if (!ask) return ["cannot tell the office and the place from the question"];
@@ -292,6 +341,8 @@ function unsaid(q) {
     const named = proof.filter((p) => names(p, name));
     if (!named.length) out.push(`no proof names ${name}${page}`);
     else if (!named.some((p) => ask.says.test(p))) out.push(`no proof names ${name} as ${ask.office}${page}`);
+    const left = !party && pages[fact.source] && gone(pages[fact.source], name, ask, today);
+    if (left) out.push(`the page says ${name} may no longer hold the office: "${noIp(left).slice(0, 120)}" on ${fact.source}`);
     const host = URL.canParse(fact.source) ? new URL(fact.source).hostname.replace(/^www\./, "") : "";
     if (OWN_SITES[host] !== ask.place && !proof.some((p) => whole(ask.place, "i").test(p)))
       out.push(`no proof names ${ask.place}${page}`);
@@ -316,9 +367,9 @@ export function problems(topic, list, text, pages = {}, today = new Date().toISO
     if (topic === "office") {
       for (const m of proven(q, pages, today, OFFICE_DAYS)) say(q, m);
       if (q.also) for (const m of proven({ ...q.also, checked: q.checked }, pages, today, OFFICE_DAYS)) say(q, `also: ${m}`);
-      if (q.source === LATE_LIST && q.also?.source === LATE_LIST)
-        say(q, "needs a second source: the Governor General's list can be months late");
-      for (const m of unsaid(q)) say(q, m);
+      if (LATE_LISTS[q.source] && LATE_LISTS[q.also?.source])
+        say(q, `needs a second source: ${LATE_LISTS[q.also.source]} can be months late`);
+      for (const m of unsaid(q, pages, today)) say(q, m);
       continue;
     }
     if (!CHAPTERS.includes(q.chapter)) say(q, `unknown chapter ${q.chapter}`);
@@ -432,9 +483,9 @@ async function main() {
       const url = urls(q).find((u) => down.has(u));
       let why = url && `its page was not read: ${url}`;
       // One page that may be months late proves nothing alone: that must not read as fine.
-      const lone = topic === "office" && q.source === LATE_LIST && !q.also;
+      const lone = topic === "office" && LATE_LISTS[q.source] && !q.also;
       if (lone) {
-        const line = `NOT CHECKED: ${topic}/${q.id}: no second official page, and the Governor General's list can be months late`;
+        const line = `NOT CHECKED: ${topic}/${q.id}: no second official page, and ${LATE_LISTS[q.source]} can be months late`;
         console.log(line);
         if (process.env.GITHUB_ACTIONS) console.log(`::warning title=check-guide::${line}`);
         why ??= "it has no second official page";

@@ -10,9 +10,9 @@ COPY="$E2E_TMP/copy"
 mkdir -p "$COPY/web/src/exam"
 cp -R "$ROOT/scripts" "$COPY/"
 cp -R "$ROOT/web/src/exam/questions" "$COPY/web/src/exam/"
-# Every question from the Governor General's list gets a made-up second page in the copy, so the
+# Every question from a list that can be late gets a made-up second page in the copy, so the
 # counts below do not move with the data. "A second page is missing" is made on purpose.
-jq 'map(if .source == "https://www.gg.ca/en/node/94" and (.also | not)
+jq 'map(if (.source == "https://www.gg.ca/en/node/94" or (.source | contains("premiers-of-canada"))) and (.also | not)
   then .also = { source: "https://www.gg.ca/en/governor-general", proof: .proof } else . end)' \
   "$COPY/web/src/exam/questions/office.json" > "$E2E_TMP/seeded.json"
 cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
@@ -131,6 +131,12 @@ g update-ref refs/remotes/origin/main HEAD
 run pull_request; exits 0; has "NOT CHECKED: office/lieutenant-governor-manitoba" "1 not checked"
 g reset -q --hard "$BASE_SHA"
 g update-ref refs/remotes/origin/main "$BASE_SHA"
+cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
+# The Saskatchewan legislative library's list can be late too.
+jq 'map(if .id == "leader-opposition-nova-scotia" then del(.also) else . end)' "$E2E_TMP/seeded.json" \
+  > "$COPY/web/src/exam/questions/office.json"
+run pull_request; exits 3
+has "NOT CHECKED: office/leader-opposition-nova-scotia: no second official page" "1 not checked"
 cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
 
 # 3 tries: 2 refusals are enough to pass, 3 are not.

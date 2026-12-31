@@ -28,24 +28,36 @@ A new host goes into `HOSTS` in `scripts/check-guide.mjs`. Then run `node script
 
 The proof must say the holder's whole name (or the whole party name), the office, and the place. A
 page on a legislature's own site need not say the place: add its host to `OWN_SITES` in
-`scripts/check-guide.mjs`. A question that uses the Governor General's list also needs a second page (`also`, with its own
-`source` and `proof`). Confirm each new name on a second page.
+`scripts/check-guide.mjs`. Confirm each new name on a second page.
+
+Two lists can be months late: the Governor General's list and the Saskatchewan legislative library's
+list (`LATE_LISTS` in the check). A question that uses one also needs a second page (`also`, with its
+own `source` and `proof`) that is not one of them.
+
+The check also fails a page that keeps the old proof line but says the holder has left: "former" or
+"ex-" with the office and name, an "acting" holder, "resigned", "until", "term ended", or a year or
+date range that is over. It reads only words near the name, so it cannot catch every wording.
 
 The check cannot tell that a page is out of date. These answers rest on one page:
 
-- The Lieutenant Governors of Quebec, Prince Edward Island, and Newfoundland and Labrador, on the
-  Governor General's list. The check says NOT CHECKED for them.
-- The Commissioner of the Northwest Territories, on the Commissioner's own site.
+- The Lieutenant Governors of Quebec and Prince Edward Island, on the Governor General's list, and the
+  opposition leaders of Nova Scotia and Yukon, on the library's list. The check says NOT CHECKED for
+  them, and the app warns the learner.
 - Every other question with no `also`.
 
+No second page was readable for those four on 2026-12-31. `lieutenante-gouverneure.quebec` answered
+502. `lgpei.ca`, `princeedwardisland.ca` and `assembly.pe.ca` showed a bot check. `yukonassembly.ca`
+and `yukon.ca` answered 403. The `nslegislature.ca` pages we read named no current leader. We do not
+go around a bot check.
+
 The app lists every main office with no question (`gaps` in `web/src/exam/core.ts`). Add a question and
-its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29:
+its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29 and 2026-12-31:
 
 | Missing | Why |
 |---|---|
 | Opposition leader of British Columbia, New Brunswick and Prince Edward Island | Only one official page we could read names the holder. |
-| Opposition leader of Manitoba | The official pages we read did not agree. On 2026-12-30 the legislature's member list and the Saskatchewan library's list gave different parties. |
-| Commissioner of Nunavut | We could not confirm the holder. The federal list may still show a former one. |
+| Opposition leader of Manitoba | The official pages we read did not agree. On 2026-12-30 the legislature's member list and the Saskatchewan library's list gave different parties. The app links the member list, which gives each post with its dates. |
+| Commissioner of Nunavut | We could not confirm the holder. The federal list may still show a former one. On 2026-12-31 no official page we could read named the current one, so the app still links that list. |
 | Premier of Prince Edward Island and of Yukon | Our check could not read an official page that names the holder as Premier. `canadaspremiers.ca` does, but answered the hosted check with 403. |
 
 To bring a Premier question back, find an official page that names the person as Premier and that the

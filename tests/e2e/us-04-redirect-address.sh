@@ -31,6 +31,34 @@ run check-guide.mjs
 has "from https://blocked.example.com/why" 'title "Check https://blocked.example.com/why"'
 lacks "203.0.113.7" "?ip=" "#from="
 
+# The address can also be plain text in the title, in the path, or in an error.
+cat > "$E2E_TMP/fake.mjs" <<'JS'
+globalThis.fetch = async () => ({
+  ok: true,
+  status: 200,
+  url: "https://blocked.example.com/why/203.0.113.7/2001%3Adb8%3A%3A7/end",
+  text: async () => `<title>Blocked 203.0.113.7 and 2001:db8:0:0:0:0:0:7 or 2001:db8::7 at 10:30:45</title><main>other words</main>`,
+});
+JS
+run check-guide.mjs
+[ "$CODE" -eq 1 ] || fail "guide check: exit $CODE, not 1"
+has 'title "Blocked (IP address) and (IP address) or (IP address) at 10:30:45"' \
+  "from https://blocked.example.com/why/(IP address)/(IP address)/end"
+lacks "203.0.113.7" "db8"
+run check-processes.mjs --live
+lacks "203.0.113.7" "db8"
+echo 'globalThis.fetch = async () => { throw new Error("connect ECONNREFUSED 203.0.113.7:443"); };' > "$E2E_TMP/fake.mjs"
+run check-guide.mjs
+has "connect ECONNREFUSED (IP address):443"
+lacks "203.0.113.7"
+run check-processes.mjs --live
+has "(connect ECONNREFUSED (IP address):443)"
+lacks "203.0.113.7"
+
+cat > "$E2E_TMP/fake.mjs" <<'JS'
+const sent = "https://blocked.example.com/why?ip=203.0.113.7#from=203.0.113.7";
+globalThis.fetch = async () => ({ ok: true, status: 200, url: sent, text: async () => "<main>other words</main>" });
+JS
 run check-processes.mjs --live
 [ "$CODE" -eq 1 ] || fail "process check: exit $CODE, not 1"
 has "(redirects to https://blocked.example.com/why)"

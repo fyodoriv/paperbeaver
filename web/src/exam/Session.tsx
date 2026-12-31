@@ -8,6 +8,7 @@ import {
   EXAM,
   friendly,
   GUIDE,
+  HOLDERS,
   options,
   type Progress,
   passed,
@@ -16,6 +17,12 @@ import {
   STUDY_BATCH,
   TOPICS,
 } from "./core";
+
+/** The lists that scripts/check-guide.mjs counts as late, as the warning names them. */
+const LATE_LISTS: Record<string, string> = {
+  [CROWN[1]]: "the Governor General’s",
+  [HOLDERS[1]]: "the Saskatchewan legislative library’s",
+};
 
 export interface Item extends Choice {
   id: string;
@@ -95,10 +102,10 @@ export function Why({ q }: { q: Question }) {
           <Out href={q.source}>Official page</Out>
         </p>
       )}
-      {q.source === CROWN[1] && !q.also && (
+      {!q.also && q.source && LATE_LISTS[q.source] && (
         <p className="quote">
-          This answer rests on one list, the Governor General’s, which can be months late. Check it on the province’s
-          own website.
+          This answer rests on one list, {LATE_LISTS[q.source]}, which can be months late. Check it on the province’s or
+          territory’s own website.
         </p>
       )}
     </>
