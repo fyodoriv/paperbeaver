@@ -127,4 +127,49 @@ has "right rows passed: $(jq length web/src/exam/questions/office.json) of " "of
   "question swaps passed: 0 of " "office swaps passed: 0 of " "place swaps passed: 0 of " "holder swaps passed: 0 of " \
   "party swaps passed: 0 of " "wrong first names: 0 of "
 
+# "Deputy Premier", "Vice-Premier" and "former Premier" are other offices. A name inside a longer
+# name is another person.
+OUT="$(node --input-type=module -e '
+import { norm, problems } from "./scripts/check-guide.mjs";
+const url = "https://www.alberta.ca/premier";
+const q = { id: "holder", q: "Who is the Premier of Alberta?", place: "alberta", answers: ["Ada Someone", "b2", "c3", "d4"],
+  why: "A synthetic question for the test.", level: 1, source: url, checked: "2028-03-01" };
+const see = (name, words) => console.log(`${name}: ${problems("office", [{ ...q, proof: [words] }], {}, { [url]: norm(words) }, "2028-03-10").join(" + ") || "none"}`);
+see("holder", "Ada Someone, Premier of Alberta");
+see("deputy", "Ada Someone, Deputy Premier of Alberta");
+see("vice", "Ada Someone, Vice-Premier of Alberta");
+see("former", "Ada Someone, former Premier of Alberta");
+see("longer-name", "Mary Ada Someone, Premier of Alberta");
+')"
+has "holder: none"
+for name in deputy vice former; do
+  grep -q "^$name: .*no proof names Ada Someone as Premier" <<<"$OUT" || fail "\"$name\" before the office passed"
+done
+grep -q "^longer-name: .*no proof names Ada Someone" <<<"$OUT" || fail "a name inside a longer name passed"
+
+# A change of holder on the holder's own page only: every row with a second page fails. Two late
+# lists are no second page.
+OUT="$(node --input-type=module -e '
+import fs from "node:fs";
+import { norm, problems } from "./scripts/check-guide.mjs";
+const rows = JSON.parse(fs.readFileSync("web/src/exam/questions/office.json", "utf8"));
+const two = rows.filter((q) => q.also);
+const missed = two.filter((q) => {
+  // The second page is the holder s own page: it names somebody else now.
+  const name = new RegExp(q.answers[0].split(" ").at(-1), "gi");
+  const pages = { [q.source]: norm(q.proof.join("\n")), [q.also.source]: norm(q.also.proof.join("\n").replace(name, "Otherperson")) };
+  return !problems("office", [q], {}, pages, q.checked).length;
+});
+console.log(`own-page changes missed: ${missed.length} of ${two.length}: ${missed.map((q) => q.id).join(" ")}`);
+for (const id of ["premier-northwest-territories", "lieutenant-governor-newfoundland-and-labrador"])
+  console.log(`second ${id}: ${two.some((q) => q.id === id)}`);
+const q = rows.find((x) => x.id === "leader-opposition-nova-scotia");
+const also = { source: "https://www.gg.ca/en/node/94", proof: q.proof };
+const pages = { [q.source]: norm(q.proof.join("\n")), [also.source]: norm(q.proof.join("\n")) };
+console.log(`two-lists: ${problems("office", [{ ...q, also }], {}, pages, q.checked).join(" + ") || "none"}`);
+')"
+has "own-page changes missed: 0 of " "second premier-northwest-territories: true" \
+  "second lieutenant-governor-newfoundland-and-labrador: true" \
+  "two-lists: office/leader-opposition-nova-scotia: needs a second source"
+
 echo "ok US-04 bad quote"

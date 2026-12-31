@@ -7,9 +7,9 @@ COPY="$E2E_TMP/copy"
 mkdir -p "$COPY/web/src/exam"
 cp -R "$ROOT/scripts" "$COPY/"
 cp -R "$ROOT/web/src/exam/questions" "$COPY/web/src/exam/"
-# Every question from the Governor General's list gets a made-up second page in the copy, so the
+# Every question from a list that can be late gets a made-up second page in the copy, so the
 # counts below do not move with the data. "A second page is missing" is made on purpose.
-jq 'map(if .source == "https://www.gg.ca/en/node/94" and (.also | not)
+jq 'map(if (.source == "https://www.gg.ca/en/node/94" or (.source | contains("premiers-of-canada"))) and (.also | not)
   then .also = { source: "https://www.gg.ca/en/governor-general", proof: .proof } else . end)' \
   "$COPY/web/src/exam/questions/office.json" > "$E2E_TMP/seeded.json"
 cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
@@ -47,7 +47,7 @@ BASE_SHA="$(g rev-parse HEAD)"
 run() {
   rm -rf "$COPY/.cache"
   CODE=0
-  OUT="$(COPY="$COPY" FAULT="${1:-}" GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="${EVENT_PATH:-}" \
+  OUT="$(COPY="$COPY" FAULT="${1:-}" GITHUB_EVENT_NAME=pull_request GITHUB_ACTIONS="${ACTIONS:-}" GITHUB_EVENT_PATH="${EVENT_PATH:-}" \
     CHECK_BASE="${CHECK_BASE:-}" HANG="${HANG:-}" CHECK_GUIDE_LIMIT_MS="${LIMIT:-60000}" CHECK_GUIDE_WAIT_MS=0 \
     node --import="file://$E2E_TMP/fake.mjs" "$COPY/scripts/check-guide.mjs" 2>&1)" || CODE=$?
 }
@@ -78,6 +78,57 @@ case_second_name() {
   change office 'map(if .id == "lieutenant-governor-manitoba" then .also.proof = ["Lieutenant Governor of Manitoba"] else . end)'
   run
   [ "$CODE" -eq 1 ] && [[ "$OUT" == *"office/lieutenant-governor-manitoba: no proof names"* ]]
+}
+# One proof line of one office row, changed. The fake page holds the new words too.
+premier() { change office "map(if .id == \"premier-alberta\" then $1 else . end)"; }
+refused() { [ "$CODE" -eq 1 ] && [[ "$OUT" == *"office/premier-alberta: $1"* ]]; }
+# "Deputy Premier" is another office.
+case_other_office() {
+  premier '.proof |= map(gsub("Premier"; "Deputy Premier"))'
+  run
+  refused "no proof names"
+}
+# A name inside a longer name is another person.
+case_longer_name() {
+  premier '.answers[0] as $n | .proof |= map(gsub($n; "Mary " + $n))'
+  run
+  refused "no proof names"
+}
+# The old proof line stays on a page that says the holder has left.
+case_left() {
+  premier '.proof += ["Former Premier " + .answers[0]]'
+  run
+  refused "the page says"
+}
+# The second page is read for a departure too.
+case_second_left() {
+  change office 'map(if .id == "lieutenant-governor-manitoba" then .also.proof += ["Former Lieutenant Governor " + .answers[0]] else . end)'
+  run
+  [ "$CODE" -eq 1 ] && [[ "$OUT" == *"office/lieutenant-governor-manitoba: the page says"* ]]
+}
+# A lone row from a late list shows as a warning on the run page.
+case_lone_warning() {
+  change office 'map(if .id == "leader-opposition-nova-scotia" then del(.also) else . end)'
+  ACTIONS=true run
+  [[ "$OUT" == *"::warning title=check-guide::NOT CHECKED: office/leader-opposition-nova-scotia"* ]]
+}
+# The words quoted from a page that may say the holder left can hold an IP address.
+case_quoted_ip() {
+  premier '.proof += [.answers[0] + " resigned at 203.0.113.7"]'
+  run
+  [[ "$OUT" == *"the page may say"* && "$OUT" != *"203.0.113.7"* ]]
+}
+# A range of years that ends this year may be over.
+case_this_year() {
+  premier '.proof += [.answers[0] + " (2019 - " + (now | strftime("%Y")) + ")"]'
+  run
+  [[ "$OUT" == *"office/premier-alberta: the page may say"* ]]
+}
+# The library's list alone proves nothing.
+case_library() {
+  change office 'map(if .id == "leader-opposition-nova-scotia" then del(.also) else . end)'
+  run
+  stops "the Saskatchewan legislative library's list can be months late"
 }
 case_source() {
   change office 'map(if .id == "lieutenant-governor-ontario" then .source += "?v=2" else . end)'
@@ -142,7 +193,10 @@ CAUGHT=0
 for pair in quote:claim-without-quote source:claim-without-source now:claim-without-now \
   now_page:now-page-not-looked-at second_source:second-source-not-looked-at limit:limit-200 before:event-before-ignored \
   merge_group:merge-group-ignored green_main:green-main-ignored time_limit:no-time-limit \
-  chapter:claim-without-chapter second_name:second-page-need-not-name; do
+  chapter:claim-without-chapter second_name:second-page-need-not-name other_office:other-office-counts \
+  longer_name:longer-name-counts left:left-holder-not-looked-at library:library-list-not-late \
+  second_left:left-second-page-not-looked-at lone_warning:lone-row-no-warning quoted_ip:quoted-words-not-masked \
+  this_year:this-year-not-over; do
   case="${pair%%:*}" broken="${pair#*:}"
   reset
   "case_$case" || fail "the good check fails the case $case"
@@ -151,4 +205,4 @@ for pair in quote:claim-without-quote source:claim-without-source now:claim-with
   if "case_$case"; then fail "the broken copy '$broken' was not caught"; fi
   CAUGHT=$((CAUGHT + 1))
 done
-echo "ok US-04 broken copies: $CAUGHT of 12 caught"
+echo "ok US-04 broken copies: $CAUGHT of 20 caught"

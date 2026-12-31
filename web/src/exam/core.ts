@@ -112,12 +112,19 @@ const LEGISLATURES: Record<Place, [label: string, href: string]> = {
  * Where a person looks up an office that no question covers and a legislature's home page is not
  * enough. This list names a premier and an opposition leader for every province.
  */
-const HOLDERS: [label: string, href: string] = [
+export const HOLDERS: [label: string, href: string] = [
   "Saskatchewan Legislative Library’s list",
   "https://www.legassembly.sk.ca/library/research-help/premiers-of-canada-and-leaders-of-opposition/",
 ];
 /** The federal list of Lieutenant Governors and territorial Commissioners. */
 export const CROWN: [label: string, href: string] = ["Governor General’s list", "https://www.gg.ca/en/node/94"];
+/** A list can show a former leader here. The Assembly's page of members gives each one's posts and dates. */
+const OWN_PAGE: Partial<Record<`${Place}.${Office}`, [label: string, href: string]>> = {
+  "manitoba.opposition": [
+    "Legislative Assembly of Manitoba, members",
+    "https://www.gov.mb.ca/legislature/members/mla_bio_living.html",
+  ],
+};
 /** The only page that named these premiers by their title refuses the hosted check. */
 const UNREAD_PREMIERS: Place[] = ["prince-edward-island", "yukon"];
 /** Why an office has no checked question. */
@@ -151,7 +158,7 @@ export function gaps(place: Place, questions: Question[] = QUESTIONS): Gap[] {
     .filter((office) => !questions.some((q) => q.place === at && OFFICES[office].some((x) => q.id.startsWith(x))))
     .map((office) => {
       const premier = UNREAD_PREMIERS.includes(at) ? HOLDERS : LEGISLATURES[at];
-      const [label, href] = { premier, crown: CROWN, opposition: HOLDERS }[office];
+      const [label, href] = OWN_PAGE[`${at}.${office}`] ?? { premier, crown: CROWN, opposition: HOLDERS }[office];
       const why = WHY[`${at}.${office}`] ?? "This app has no checked question for it yet.";
       return { office, name: names[office], why, label, href };
     });
