@@ -402,19 +402,19 @@ PROVEN="$MANY_SHA" run push "canadas-regions.html 403"; exits 3
 has "$NOW " "more than the limit of 20"; lacks "is new or changed"
 # A page that may say the holder has left: NOT CHECKED with a warning, never counted, and no red main.
 g reset -q --hard "$BASE_SHA"
-jq 'map(if .id == "premier-quebec" then .proof += [.answers[0] + " resigned"] else . end)' "$E2E_TMP/seeded.json" > "$OFFICE"
+jq 'map(if .id == "mayor-toronto" then .proof += [.answers[0] + " resigned"] else . end)' "$E2E_TMP/seeded.json" > "$OFFICE"
 g commit -qam soft
 SOFT_SHA="$(g rev-parse HEAD)"
 g update-ref refs/remotes/origin/main HEAD
-DOUBT="NOT CHECKED: office/premier-quebec: the page may say"
+DOUBT="NOT CHECKED: office/mayor-toronto: the page may say"
 for event in pull_request push ""; do
   run "$event"; exits 0; has "$DOUBT" "$((ALL - 1)) of $ALL questions" "1 not checked" " 0 problem(s)"; lacks "::warning"
 done
 ACTIONS=true run pull_request; exits 0; has "::warning title=check-guide::$DOUBT"
 # A pull request that brings such a row in stops. The push of a merged one passes when it was read.
 g update-ref refs/remotes/origin/main "$BASE_SHA"
-run pull_request; exits 3; has "office/premier-quebec is new or changed"
-PROVEN="$SOFT_SHA" run push; exits 0; has "$NOW office/premier-quebec"
+run pull_request; exits 3; has "office/mayor-toronto is new or changed"
+PROVEN="$SOFT_SHA" run push; exits 0; has "$NOW office/mayor-toronto"
 g reset -q --hard "$BASE_SHA"
 g update-ref refs/remotes/origin/main "$BASE_SHA"
 echo "ok US-04 unreachable"

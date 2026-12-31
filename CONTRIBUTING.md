@@ -34,19 +34,26 @@ Two lists can be months late: the Governor General's list and the Saskatchewan l
 list (`LATE_LISTS` in the check). A question that uses one also needs a second page (`also`, with its
 own `source` and `proof`) that is not one of them.
 
-A page can keep the old proof line and also say the holder has left. The check has two levels for that:
+A page can keep the old proof line and also say the holder has left. The check knows a listed set of
+wordings. **A wording outside it can pass while the old proof line stays on the page.**
 
-- **A problem (the check fails)** only when the page says it with no other reading: "former" or "ex-"
-  directly before the office asked and the name, the name directly followed by "former" and that
-  office, or a range of full dates for that name and office that is over.
-- **NOT CHECKED, with a warning** for any other sign close to the name, such as "acting", "interim",
-  "until", "retired", "resigned", "no longer", "former" with another office, or a year range that ends
-  this year or earlier. The line quotes the words. Open the page and look. The row is not counted as
-  checked. It does not turn main red, but a new or changed row does not pass a pull request.
+- **A problem (the check fails)** only on proof, for the office asked and this holder's name:
+  - "former" or "ex-" directly before them. A possessive does not count ("former ... Ada Someone's father").
+  - A past end of the term with "served", "held office", "in office" or "term", such as "served as
+    Premier until May 1, 2025". The date has its day and ends the sentence.
+  - A date range alone never fails.
+- **NOT CHECKED, with a warning** for a listed sign close to the name: the words in `SIGNS` in
+  `scripts/check-guide.mjs` (such as "resigned", "retired", "replaced", "succeeded", "died", "the
+  late", "acting", "former"), "past" with an office, or a past date range. The line quotes the words.
+  Open the page and look. The row is not counted as checked. It does not turn main red, but a new or
+  changed row does not pass a pull request.
 
-Close to the name means on the same line of the page as the name (one heading, paragraph, list entry,
-table cell or link in a row of links), and at most 80 characters before or after it.
-Signs farther away, or on another line, are not seen. Every digit in the quoted words shows as `#`.
+Close to the name means at most 80 characters before or after the full name, or the surname with the
+office. Lines are read together there, so a heading and the line below it, or the cells of a table
+row, count. A menu entry next to the name can cause a warning too. Signs farther away are not seen.
+
+Every digit in text from a website shows as `#`, and control characters show as spaces. Two known
+limits: hex letters of an address can stay, and named entities such as `&colon;` are not decoded.
 
 The check cannot tell that a page is out of date. These answers rest on one page:
 

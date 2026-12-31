@@ -74,6 +74,8 @@ const forms = {
   port: "203.0.113.7:443", spaced: "203 . 0 . 113 . 7", number: "3405803783", wide: "２０３．０．１１３．７",
   label: "IPv6:2001:db8:0:0:0:0:0:7:443", full: "2001:0db8:0000:0000:0000:0000:0000:0007:443",
   brackets: "[2001:db8::7]:443", broken: "%ff 203.0.113.7",
+  // Wide colons become plain ones before the cut.
+  wideColons: "２００１：db8：：7",
 };
 const out = Object.entries(forms).map(([name, form]) => [name, mask(form)]);
 out.push(["url", bare("https://ip-203-0-113-7.example.com/x/2001:db8::7?ip=203.0.113.7")]);
@@ -84,7 +86,35 @@ console.log(`kept: ${kept.join(" ") || "none"}`);
 ')"
 OUT="$MASKED"
 has "kept: none" "dashed=ip-###-#-###-#.example.com" "broken=(text that cannot be decoded)" "number=##########" \
-  "url=https://ip-###-#-###-#.example.com/x/(cut)"
+  "url=https://ip-###-#-###-#.example.com/x/(cut)" "wideColons=(cut)"
+
+# A decoded line break or masked digits must not make a line that GitHub reads as a command.
+PLANTED="$(cd "$COPY" && node --input-type=module -e '
+import { mask } from "./scripts/download.mjs";
+const forms = ["Blocked %0A##[error]planted", "Blocked &#10;##[error]planted", "%0D%0A12[error]planted",
+  "%E2%80%A8##[error]planted", "%00%7F%C2%85%E2%80%A9##[error]planted", "Blocked %0A::error::planted", "a ＃＃［error］planted",
+  "###[error]planted", "1234[error]planted"];
+for (const form of forms) console.log(mask(form));
+const bad = forms.map(mask).filter((t) => /[\p{Cc}\u2028\u2029]|##\[|::/u.test(t));
+console.log(`unsafe: ${bad.length}`);
+')"
+OUT="$PLANTED"
+has "unsafe: 0"
+
+# The same through a whole run: no line starts with a command, and no line holds one.
+cat > "$E2E_TMP/fake.mjs" <<'JS'
+globalThis.fetch = async () => ({
+  ok: true,
+  status: 200,
+  url: "https://blocked.example.com/why/%0A##[error]planted",
+  text: async () => "<title>Blocked %0A##[error]planted %0A12[error]planted</title><main>other words</main>",
+});
+JS
+run check-guide.mjs
+[ "$CODE" -eq 1 ] || fail "guide check: exit $CODE, not 1"
+has "planted"
+N="$(grep -cE '^[[:space:]]*(##\[|::error)|##\[' <<<"$OUT" || true)"
+[ "$N" -eq 0 ] || fail "$N lines hold a workflow command"
 
 # An address from our own files is printed as we wrote it, also when a site adds a query to it.
 cat > "$E2E_TMP/fake.mjs" <<'JS'

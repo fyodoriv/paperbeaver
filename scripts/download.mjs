@@ -23,6 +23,11 @@ let added = 0;
  * in any form, so no form is looked for: every digit is "#", and every run of hex digits and colons
  * with two or more colons is cut. Percent forms (and numeric HTML ones) are decoded first. Text that
  * cannot be decoded is not printed at all.
+ * A decoded line break could start a new log line, so control characters and line separators become
+ * spaces. GitHub runs "::name::" at the start of a line, which the colon cut removes, and "##[name]"
+ * anywhere, which is split here.
+ * Known limits: hex letters of an address can stay ("0xCB007107", a dashed IPv6 host name).
+ * Known limits: named entities such as "&colon;" are not decoded.
  */
 export function mask(words) {
   let s = String(words);
@@ -36,7 +41,8 @@ export function mask(words) {
     }
   }
   if (encoded.test(s)) return "(text that cannot be decoded)";
-  return s.normalize("NFKC").replace(/[0-9a-f]*(?::[0-9a-f]*){2,}/gi, "(cut)").replace(/\p{Nd}/gu, "#");
+  return s.normalize("NFKC").replace(/[\p{Cc}\u2028\u2029]/gu, " ").replace(/[0-9a-f]*(?::[0-9a-f]*){2,}/gi, "(cut)")
+    .replace(/\p{Nd}/gu, "#").replace(/##\[/g, "## [");
 }
 
 /** An error's code, such as ENOTFOUND, as it is. Any other error words are masked. */
