@@ -124,9 +124,17 @@ row is open.
 - **Two files that do not agree block.** Two files can give the same home, job or school with
   overlapping days that are not equal. paperbeaver does not choose and does not guess which file is
   newer. It names both rows with their days and what else differs, and `answers` fails until you
-  make the files agree and collect the changed file again, or you `put` that list. A home with a postal code in one file only
-  is such a case. The same place or employer with days that do not overlap is fine: you can move back.
+  make the files agree and collect the changed file again, or you `put` that list. For a newer
+  export, copy the newer file over the old one, then collect it. These do not block: days that do
+  not overlap (you moved back), one home that ends the day the next starts, and a row that your
+  own `put` list already holds.
+- **One home, written two ways, is one home.** "St", "Rd", "Ave", "Blvd" and "Dr" after a street
+  name equal the long word, "Apt" equals "Apartment", "CA" in the country column is Canada, and
+  spaces in a postal code do not count. A postal code in one file only is the same home. Two unit
+  numbers or two postal codes are never one home.
 - **Use one file name per source.** A fixed file under a new name is a second file.
+- **`collect-all` goes on past what it cannot read.** A broken link or a folder named like a list
+  file is named. The other files are read.
 - **A `put` answers only what was there.** A problem with a whole file, such as no column names,
   stays open again when other content arrives under the same name.
 - **A lost or damaged record blocks.** This covers a sealed record that is damaged or gone, and a
@@ -157,7 +165,11 @@ row is open.
 | `Education.csv` | the same | `present` |
 
 A row is also named when it has no country (leases), ends before it starts, has too few or too
-many cells, has a broken quote or line break, or sits above the line of column names. A file with
+many cells, has a broken quote or line break, or sits above the line of column names. So is a row
+with a year after 2100, or with a value under another spelling of a column (`zip`, `Postal Code`,
+`Company`). A lease row is also named when a comma without quotes moved its cells and left a word
+as the postal code or a digit in the country. A comma that moves text into another text column is
+not found. A file with
 other column names, a file that is not UTF-8 text, a PDF, a ZIP or spreadsheet file, or a LinkedIn
 file with another name, is named too.
 

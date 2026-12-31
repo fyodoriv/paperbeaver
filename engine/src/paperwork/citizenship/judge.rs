@@ -521,15 +521,25 @@ pub fn run_as(
                 .collect();
             all.sort();
             let file = write_file()?;
+            let folder = |f: &String| Path::new(f).is_dir() && !f.to_lowercase().ends_with(".csv");
+            for f in all.iter().filter(|f| folder(f) && KINDS.iter().any(|k| matches_kind(k, f))) {
+                writeln!(out, "note: {} is a folder: its files were not read", file_name(f)).unwrap();
+            }
+            // A file that cannot be read fails the run, but only after the other kinds.
+            let mut failed = vec![];
             for kind in KINDS {
-                let files: Vec<String> = all.iter().filter(|f| matches_kind(kind, f)).cloned().collect();
+                let files: Vec<String> = all.iter().filter(|f| !folder(f) && matches_kind(kind, f)).cloned().collect();
                 if !files.is_empty() {
                     match collect_into(&file, kind, &files, today, &mut out) {
                         // A file with nothing readable must not stop the kinds after it.
                         Err(e) if e.starts_with(NO_STAYS) || e.starts_with(NO_ROWS) => writeln!(out, "note: {e}").unwrap(),
+                        Err(e) if e.starts_with("cannot read ") => failed.push(e),
                         r => r?,
                     }
                 }
+            }
+            if !failed.is_empty() {
+                return Err(format!("{out}{}", failed.join("; ")));
             }
             Ok((out.trim_end().to_string(), 0))
         }
@@ -820,7 +830,26 @@ fn read_lists(
     let mut contact = vec![];
     for f in files {
         let name = file_name(f);
-        let bytes = std::fs::read(f).map_err(|e| cannot_read(f, e))?;
+        let bytes = match std::fs::read(f) {
+            Ok(b) => b,
+            // A broken link or a folder is there but cannot be read: it is named like a
+            // bad file, and the files after it are read.
+            Err(_) if Path::new(f).symlink_metadata().is_ok() => {
+                // The folder's full path, so that a later file that reads takes this place.
+                let dir = Path::new(f).parent().filter(|p| !p.as_os_str().is_empty());
+                let dir = std::fs::canonicalize(dir.unwrap_or(Path::new(".")));
+                let path = dir.map_or_else(|_| f.into(), |d| d.join(&name));
+                let why = "cannot be read: a folder, a broken link or no permission";
+                shown.files.push(c::FileRead {
+                    path: path.to_string_lossy().to_string(),
+                    kind: kind.into(),
+                    rows: vec![],
+                    unread: vec![c::whole_file(format!("{name} ({why})"), name.as_bytes())],
+                });
+                continue;
+            }
+            Err(e) => return Err(cannot_read(f, e)),
+        };
         let not_csv = if bytes.starts_with(b"%PDF") {
             Some("a PDF, not a CSV file: write its rows as CSV")
         } else if bytes.starts_with(b"PK\x03\x04") {

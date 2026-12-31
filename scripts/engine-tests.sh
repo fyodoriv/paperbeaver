@@ -13,6 +13,12 @@ alone=(
   "citizenship_rows no_row_is_lost_and_no_block_stays_in_any_history"
 )
 
+# cargo skips by name in every file, so each name above must belong to one test only.
+for t in "${alone[@]}"; do
+  [ "$({ grep -rhE "fn ${t#* }\(" src tests || true; } | wc -l)" -eq 1 ] ||
+    { echo "engine-tests: the name '${t#* }' is not used exactly once" >&2; exit 1; }
+done
+
 skip=()
 for t in "${alone[@]}"; do skip+=(--skip "${t#* }"); done
 cargo test --quiet -- --exact "${skip[@]}"

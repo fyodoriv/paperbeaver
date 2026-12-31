@@ -6,7 +6,8 @@
 //! `Value::Null` removes a derived answer that no longer holds.
 
 use super::answers::{
-    Answers, count, get, is_day, iso, list, plus_days, police_countries, sfield, truthy, vday,
+    Answers, count, country_name, get, is_day, iso, list, plus_days, police_countries, sfield,
+    truthy, vday,
 };
 use super::draft::marked;
 use chrono::{DateTime, Duration, Months, NaiveDate};
@@ -204,7 +205,7 @@ fn full_day(v: Option<&Value>) -> Option<String> {
             .map(iso),
         x => day_value(Some(x), false),
     }?;
-    (d.as_str() >= "1900").then_some(d)
+    ("1900".."2101").contains(&d.as_str()).then_some(d)
 }
 
 /// A row that is not read, with the days that could be read from it.
@@ -499,6 +500,8 @@ struct Spec {
     months: bool,
     /// An empty end cell means "still there".
     blank_end_is_present: bool,
+    /// Columns that are read, each with other spellings of its name that are not.
+    also: &'static [(&'static [&'static str], &'static [&'static str])],
 }
 
 const LEASES: Spec = Spec {
@@ -508,6 +511,14 @@ const LEASES: Spec = Spec {
     free: &[],
     months: false,
     blank_end_is_present: false,
+    also: &[
+        (&["address", "Address"], &["street", "streetaddress"]),
+        (&["city", "City"], &["town"]),
+        (
+            &["postal_code", "Postal"],
+            &["postalcode", "postcode", "zip", "zipcode"],
+        ),
+    ],
 };
 const POSITIONS: Spec = Spec {
     start: &["Started On"],
@@ -516,6 +527,11 @@ const POSITIONS: Spec = Spec {
     free: &["Description"],
     months: true,
     blank_end_is_present: true,
+    also: &[
+        (&["Company Name"], &["company", "employer", "organization"]),
+        (&["Title"], &["jobtitle", "position"]),
+        (&["Location"], &[]),
+    ],
 };
 const EDUCATION: Spec = Spec {
     start: &["Start Date"],
@@ -524,6 +540,10 @@ const EDUCATION: Spec = Spec {
     free: &["Notes", "Activities"],
     months: true,
     blank_end_is_present: false,
+    also: &[
+        (&["School Name"], &["school"]),
+        (&["Degree Name"], &["degree"]),
+    ],
 };
 
 fn any_cell<'a>(r: &'a Row, names: &[&str]) -> &'a str {
@@ -541,7 +561,7 @@ fn row_days(line: &Line, spec: &Spec) -> Result<(String, String), &'static str> 
     }
     let read = |v: &str, end: bool| {
         if spec.months {
-            day(v, end).filter(|d| d.as_str() >= "1900")
+            day(v, end).filter(|d| ("1900".."2101").contains(&d.as_str()))
         } else {
             full_day(Some(&Value::String(v.to_string())))
         }
@@ -573,6 +593,44 @@ fn not_read(note: String, cells: &Row) -> Unread {
         note,
         ..Unread::default()
     }
+}
+
+/// Why the cells of a row with good days cannot be trusted. A value under another spelling
+/// of a column would be dropped without a word, and a comma without quotes moves the cells.
+fn row_cells(row: &Row, spec: &Spec) -> Option<String> {
+    let plain = |s: &str| -> String {
+        let letters = s.chars().filter(|c| c.is_alphanumeric());
+        letters.flat_map(char::to_lowercase).collect()
+    };
+    let needed = [spec.start, spec.end];
+    let needed = needed
+        .iter()
+        .chain(spec.more)
+        .map(|names| (*names, &[][..]));
+    for (names, other) in spec.also.iter().copied().chain(needed) {
+        if names.iter().any(|n| !any_cell(row, &[n]).is_empty()) {
+            continue;
+        }
+        let like = |h: &str| other.contains(&h) || names.iter().any(|n| plain(n) == h);
+        if let Some((h, _)) = row.iter().find(|(h, v)| !v.is_empty() && like(&plain(h))) {
+            return Some(format!(
+                "the column {h:?} is not read: name it {}",
+                names[0]
+            ));
+        }
+    }
+    let digit = |name: &str| any_cell(row, &[name]).chars().any(|c| c.is_ascii_digit());
+    let postal = any_cell(row, &["postal_code", "Postal"]);
+    let no_code = ["n/a", "na", "none"].contains(&postal.to_lowercase().as_str());
+    let word =
+        postal.chars().any(char::is_alphabetic) && !postal.chars().any(|c| c.is_ascii_digit());
+    if !spec.more.is_empty() && word && !no_code {
+        return Some("the postal code has no digit: put quotes around a cell with a comma".into());
+    }
+    if !spec.more.is_empty() && (digit("country") || digit("Country")) {
+        return Some("the country has a digit: put quotes around a cell with a comma".into());
+    }
+    None
 }
 
 /// Every row of one file, either with its days or in `unread` with the file and the reason.
@@ -617,10 +675,11 @@ fn rows_of(
     let mut out = vec![];
     for line in table.rows {
         let days = if known && !stray {
-            row_days(&line, spec)
+            row_days(&line, spec).map_err(str::to_string)
         } else {
-            Err("its columns are not known")
+            Err("its columns are not known".to_string())
         };
+        let days = days.and_then(|d| row_cells(&line.cells, spec).map_or(Ok(d), Err));
         match days {
             Ok((from, to)) => out.push((line.number, line.cells, from, to)),
             Err(why) => {
@@ -756,8 +815,8 @@ fn norm(s: &str) -> String {
 fn in_list(list: &[Value], row: &Value) -> bool {
     list.iter().any(|e| {
         row.as_object().into_iter().flatten().all(|(k, v)| {
-            let want = norm(v.as_str().unwrap_or(""));
-            let got = e.get(k).and_then(Value::as_str).map(norm);
+            let want = plain_value(k, v.as_str().unwrap_or(""));
+            let got = e.get(k).and_then(Value::as_str).map(|g| plain_value(k, g));
             match k.as_str() {
                 "postal_code" => true,
                 "address" | "city" | "organization" => {
@@ -772,7 +831,7 @@ fn in_list(list: &[Value], row: &Value) -> bool {
 /// The same home (country, street, city) or the same job or school (employer), whatever
 /// the days and the postal code. A part that one row leaves out does not tell them apart.
 fn same_place(a: &Value, b: &Value) -> bool {
-    let get = |v: &Value, k: &str| norm(v.get(k).and_then(Value::as_str).unwrap_or(""));
+    let get = |v: &Value, k: &str| plain_value(k, v.get(k).and_then(Value::as_str).unwrap_or(""));
     let fits = |k| {
         let (x, y) = (get(a, k), get(b, k));
         x.is_empty() || y.is_empty() || x == y
@@ -790,6 +849,64 @@ fn same_place(a: &Value, b: &Value) -> bool {
         }
 }
 
+/// A street with its short words written out, so that "St." and "Street" are one. A short
+/// word counts only where a street name ends, so "St" in "St Clair" or "St. John" stays.
+fn long_form(street: &str) -> String {
+    let mut out: Vec<&str> = vec![];
+    for part in street.split(',') {
+        let words: Vec<&str> = part.split([' ', '.']).filter(|w| !w.is_empty()).collect();
+        for (i, &word) in words.iter().enumerate() {
+            let named = i > 0 && !words[i - 1].chars().all(|c| c.is_ascii_digit());
+            let ends = named
+                && words.get(i + 1).is_none_or(|n| {
+                    let after = [
+                        "n", "s", "e", "w", "north", "south", "east", "west", "apt", "unit",
+                    ];
+                    after.contains(n) || n.starts_with(|c: char| c.is_ascii_digit() || c == '#')
+                });
+            out.push(match word {
+                "st" if ends => "street",
+                "rd" if ends => "road",
+                "ave" | "av" if ends => "avenue",
+                "blvd" if ends => "boulevard",
+                "dr" if ends => "drive",
+                "apt" => "apartment",
+                w => w,
+            });
+        }
+    }
+    out.join(" ")
+}
+
+/// One value as homes are compared: spelling, spacing and country codes do not count.
+fn plain_value(key: &str, v: &str) -> String {
+    match key {
+        "address" => long_form(&norm(v)),
+        "country" => country_name(v),
+        "postal_code" => norm(v).replace(' ', ""),
+        _ => norm(v),
+    }
+}
+
+/// A row as it is compared, without the postal code when `drop` says so.
+fn home_key(entry: &Value, drop: bool) -> String {
+    let plain: BTreeMap<&String, String> = entry
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(k, _)| !drop || *k != "postal_code")
+        .map(|(k, v)| (k, plain_value(k, v.as_str().unwrap_or(&v.to_string()))))
+        .collect();
+    serde_json::to_string(&plain).unwrap_or_default()
+}
+
+/// One row written two ways: only the spaces of the postal code differ, or one has none.
+fn twins(a: &Value, b: &Value) -> bool {
+    let code = |v: &Value| sfield(v, "postal_code").is_some_and(|p| !p.is_empty());
+    home_key(a, false) == home_key(b, false)
+        || code(a) != code(b) && home_key(a, true) == home_key(b, true)
+}
+
 /// Do the days of two rows share at least one day? "present" sorts after every day.
 fn overlap(a: &Value, b: &Value) -> bool {
     let get = |v, k| sfield(v, k).unwrap_or("");
@@ -798,9 +915,17 @@ fn overlap(a: &Value, b: &Value) -> bool {
 
 /// Pairs of rows from two files that give one home or job in two ways: neither file has the
 /// other's row, so the engine does not choose. A `put` answers the rows it saw.
-fn disagreements(l: &Ledger, answer: &str, kind: &str) -> Vec<String> {
+fn disagreements(l: &Ledger, saved: &[Value], answer: &str, kind: &str) -> Vec<String> {
     let answered = l.put.get(answer);
     let done = |k: &String| answered.is_some_and(|s| s.contains(k));
+    let listed = |r: &Saved| saved.iter().any(|e| twins(e, &r.entry));
+    // One row ends on the day the next one starts: a move, not two accounts of one time.
+    let next = |a: &Value, b: &Value| {
+        let get = |v, k| sfield(v, k).unwrap_or("");
+        get(a, "to") == get(b, "from")
+            && get(a, "from") < get(b, "from")
+            && get(a, "to") < get(b, "to")
+    };
     let files: Vec<(&str, Vec<(String, &Saved)>)> = l
         .read
         .iter()
@@ -832,9 +957,15 @@ fn disagreements(l: &Ledger, answer: &str, kind: &str) -> Vec<String> {
     let mut out = vec![];
     for (i, (first, rows)) in files.iter().enumerate() {
         for (j, (second, others)) in files.iter().enumerate().skip(i + 1) {
-            for (k, r) in rows.iter().filter(|x| !keys[j].contains(&x.0)) {
-                for (m, s) in others.iter().filter(|x| !keys[i].contains(&x.0)) {
-                    if (done(k) && done(m))
+            let alone = |r: &Saved, k: &String, theirs: &[(String, &Saved)], at: usize| {
+                !keys[at].contains(k) && !theirs.iter().any(|t| twins(&r.entry, &t.1.entry))
+            };
+            for (k, r) in rows.iter().filter(|x| alone(x.1, &x.0, others, j)) {
+                for (m, s) in others.iter().filter(|x| alone(x.1, &x.0, rows, i)) {
+                    if (done(k) && (done(m) || listed(s)))
+                        || (done(m) && listed(r))
+                        || next(&r.entry, &s.entry)
+                        || next(&s.entry, &r.entry)
                         || !same_place(&r.entry, &s.entry)
                         || !overlap(&r.entry, &s.entry)
                     {
@@ -920,8 +1051,16 @@ pub fn record(next: &mut Answers, kind: &str, files: &[FileRead]) -> Vec<Value> 
             .or_insert_with(|| r.entry.clone());
     }
     let mut rows: Vec<Value> = rows.into_values().collect();
-    rows.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
-    rows
+    // One row for twins: the one with the postal code.
+    rows.sort_by_key(|r| sfield(r, "postal_code").is_none_or(str::is_empty));
+    let mut once: Vec<Value> = vec![];
+    for r in rows {
+        if !once.iter().any(|x| twins(x, &r)) {
+            once.push(r);
+        }
+    }
+    once.sort_by(|a, b| sfield(b, "from").cmp(&sfield(a, "from")));
+    once
 }
 
 /// A contact file that reads fine holds no rows: it empties the record of its earlier
@@ -1226,12 +1365,12 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
         // Two bad files at one path can give one note.
         let mut seen = BTreeSet::new();
         open.retain(|x| seen.insert(x.clone()));
-        let apart = disagreements(&l, answer, kind);
+        let apart = disagreements(&l, saved, answer, kind);
         if !apart.is_empty() {
             out.push((
                 answer,
                 format!(
-                    "two {kind} files do not agree about {what}, and paperbeaver does not choose: {}; make the files agree and `collect {kind}` the changed file again, or check the whole list and `put` {answer}",
+                    "two {kind} files do not agree about {what}, and paperbeaver does not choose: {}; make the files agree and `collect {kind}` the changed file again (for a newer export, copy the newer file over the old one, then collect it), or check the whole list and `put` {answer}",
                     apart.join("; ")
                 ),
             ));

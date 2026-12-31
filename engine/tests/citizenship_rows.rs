@@ -2106,13 +2106,16 @@ fn a_later_stay_at_one_home_is_fine_and_a_postal_code_does_not_hide_a_home() {
     let home = "1 Example Street,Toronto,Canada";
     for (tag, first, second, blocks) in [
         ("back", "2019-01-01,2019-12-31", "2021-01-01,present", false),
-        ("postal", "2019-01-01,present", "2019-01-01,present", true),
+        // Until issue #80 this blocked; a code in one file only is the same home.
+        ("postal", "2019-01-01,present", "2019-01-01,present", false),
+        ("codes", "2019-01-01,present", "2019-01-01,present", true),
     ] {
+        let other = if tag == "codes" { "B2B 2B2" } else { "" };
         let u = user(tag);
         collect(
             &u,
             "leases",
-            &[("a.csv", &format!("{head}{first},{home},\n"))],
+            &[("a.csv", &format!("{head}{first},{home},{other}\n"))],
         );
         collect(
             &u,
@@ -3113,6 +3116,254 @@ fn a_home_swapped_for_another_with_the_same_days_blocks() {
     let (out, _) = answers(&u);
     assert!(
         held(&out, "addresses") && out.contains("removed rows"),
+        "{out}"
+    );
+}
+
+// ---- one row, two spellings (issue #80, parts A, B and C) ----
+
+const HOME_HEAD: &str = "from,to,address,city,country,postal_code\n";
+const OLD_DAYS: &str = "2019-01-01,2020-06-30";
+
+/// Two lease files of one home each, read in one collect: the saved list and `answers`.
+fn two_leases(tag: &str, a: &str, b: &str) -> (usize, String) {
+    let u = user(tag);
+    let (a, b) = (format!("{HOME_HEAD}{a}\n"), format!("{HOME_HEAD}{b}\n"));
+    collect(&u, "leases", &[("leases-a.csv", &a), ("leases-b.csv", &b)]);
+    let saved = draft(&u)["addresses"].as_array().unwrap().len();
+    (saved, answers(&u).0)
+}
+
+#[test]
+fn a_column_under_another_spelling_is_named() {
+    let lease = |head: &str| format!("from,to,address,city,country,{head}\n");
+    for head in [
+        "Postal Code",
+        "Postal_Code",
+        "POSTAL_CODE",
+        "zip",
+        "postcode",
+        "Town",
+    ] {
+        let u = user("look-alike");
+        let text = format!(
+            "from,to,address,country,{head}\n{OLD_DAYS},9 Sample Avenue,Freedonia,A1A 1A1\n"
+        );
+        let said = collect(&u, "leases", &[("leases.csv", &text)]);
+        assert_eq!(named(&said, "leases.csv"), [2], "{head}: {said}");
+        assert!(said.contains(head), "{said}");
+    }
+    for (head, name, row) in [
+        ("Company", "Positions.csv", "Example,Jan 2019,"),
+        ("Position", "Positions.csv", "Developer,Jan 2019,"),
+    ] {
+        let u = user("look-alike-job");
+        let text = format!("{head},Started On,Finished On\n{row}\n");
+        let said = collect(&u, "linkedin", &[(name, &text)]);
+        assert!(
+            said.contains(head) && said.contains("is not read"),
+            "{said}"
+        );
+    }
+    let u = user("look-alike-school");
+    let text = "School,Start Date,End Date\nExample University,2012,2016\n";
+    let said = collect(&u, "linkedin", &[("Education.csv", text)]);
+    assert!(said.contains("\"School\" is not read"), "{said}");
+    // A column of its own, an empty one, and a second one beside the read one stay silent.
+    for (tag, head, cells) in [
+        ("notes", "notes", "kept"),
+        ("empty-zip", "zip", ""),
+        ("both", "postal_code,zip", "A1A 1A1,A1A 1A1"),
+    ] {
+        let u = user(tag);
+        let text = lease(head) + &format!("{OLD_DAYS},9 Sample Avenue,Town,Freedonia,{cells}\n");
+        let said = collect(&u, "leases", &[("leases.csv", &text)]);
+        assert!(named(&said, "leases.csv").is_empty(), "{tag}: {said}");
+    }
+}
+
+#[test]
+fn a_comma_without_quotes_is_named_not_saved() {
+    // The unit's comma moves each cell one to the right; the empty last cell hides it.
+    let moved = format!("{HOME_HEAD}{OLD_DAYS},9 Sample, Apt 3,Town,Freedonia,\n");
+    let digit = format!("{HOME_HEAD}{OLD_DAYS},Sample Court, Block, 3,\n");
+    for (tag, text) in [("postal", moved), ("country", digit)] {
+        let u = user(tag);
+        let said = collect(&u, "leases", &[("leases.csv", &text)]);
+        assert_eq!(named(&said, "leases.csv"), [2], "{tag}: {said}");
+        assert!(said.contains("quotes"), "{said}");
+        assert!(draft(&u).get("addresses").is_none(), "{tag}");
+    }
+    for code in ["", "N/A", "none", "A1A 1A1", "75001", "SW1A 1AA"] {
+        let u = user("quoted");
+        let text = format!("{HOME_HEAD}{OLD_DAYS},\"9 Sample, Apt 3\",Town,Freedonia,{code}\n");
+        let said = collect(&u, "leases", &[("leases.csv", &text)]);
+        assert!(named(&said, "leases.csv").is_empty(), "{code}: {said}");
+    }
+}
+
+#[test]
+fn a_year_far_ahead_is_named() {
+    for (tag, from, to) in [
+        ("start", "2119-01-01", "present"),
+        ("end", "2019-01-01", "2119-01-01"),
+    ] {
+        let u = user(tag);
+        let text = format!("{HOME_HEAD}{from},{to},9 Sample Avenue,Town,Freedonia,\n");
+        let said = collect(&u, "leases", &[("leases.csv", &text)]);
+        assert_eq!(named(&said, "leases.csv"), [2], "{tag}: {said}");
+    }
+    let u = user("job-year");
+    let text = "Title,Started On,Finished On\nDev,Jan 2119,\n";
+    let said = collect(&u, "linkedin", &[("Positions.csv", text)]);
+    assert_eq!(named(&said, "Positions.csv"), [2], "{said}");
+    let u = user("last-year");
+    let text = format!("{HOME_HEAD}2019-01-01,2100-12-31,9 Sample Avenue,Town,Freedonia,\n");
+    let said = collect(&u, "leases", &[("leases.csv", &text)]);
+    assert!(named(&said, "leases.csv").is_empty(), "{said}");
+}
+
+#[test]
+fn one_home_written_two_ways_is_one_home() {
+    let row = |address: &str, country: &str, code: &str| {
+        format!("{OLD_DAYS},\"{address}\",Town,{country},{code}")
+    };
+    let base = row("12 Sample St", "Freedonia", "A1A 1A1");
+    for (tag, other) in [
+        ("street", row("12 Sample Street", "Freedonia", "A1A 1A1")),
+        ("dot", row("12 sample st.", "Freedonia", "a1a1a1")),
+        ("no-code", row("12 Sample St", "Freedonia", "")),
+    ] {
+        let (saved, out) = two_leases(tag, &base, &other);
+        assert_eq!(saved, 1, "{tag}: {out}");
+        assert!(!out.contains("do not agree"), "{tag}: {out}");
+    }
+    for (tag, a, b) in [
+        (
+            "west",
+            "5 Sample St W, Apt 2",
+            "5 Sample Street W Apartment 2",
+        ),
+        ("number", "5 Sample Ave #3", "5 Sample Avenue #3"),
+    ] {
+        let (saved, out) = two_leases(tag, &row(a, "CA", ""), &row(b, "Canada", ""));
+        assert_eq!(saved, 1, "{tag}: {out}");
+    }
+    // The near misses stay two homes: nothing is merged on a doubt.
+    for (tag, a, b) in [
+        ("unit", "12 Sample St Apt 3", "12 Sample St Apt 4"),
+        (
+            "unit-street",
+            "12 Sample St Apt 3",
+            "12 Sample Street Apt 4",
+        ),
+        ("one-unit", "12 Sample St", "12 Sample St Apt 3"),
+        ("clair", "12 St Clair", "12 Street Clair"),
+        ("john", "12 St. John Road", "12 Street John Road"),
+        ("first", "12 St N", "12 Street N"),
+    ] {
+        let u = [a, b].map(|x| row(x, "Freedonia", ""));
+        let (saved, out) = two_leases(tag, &u[0], &u[1]);
+        assert_eq!(saved, 2, "{tag}: {out}");
+    }
+    let (saved, out) = two_leases(
+        "two-codes",
+        &base,
+        &row("12 Sample St", "Freedonia", "B2B 2B2"),
+    );
+    assert_eq!(saved, 2, "{out}");
+    assert!(out.contains("do not agree"), "{out}");
+    // The same home with other days is a disagreement, however the street is written.
+    let other = "2019-01-01,2021-06-30,12 Sample Street,Town,Freedonia,A1A 1A1";
+    let (_, out) = two_leases("apart", &base, other);
+    assert!(out.contains("do not agree"), "{out}");
+    assert!(
+        out.contains("copy the newer file over the old one, then collect it"),
+        "{out}"
+    );
+}
+
+#[test]
+fn ca_is_canada_in_the_country_column_only() {
+    let u = user("ca");
+    ready_but_for_the_lists(&u);
+    let home = |country: &str, province: &str| {
+        format!(
+            "from,to,address,city,province,country\n2023-01-01,2024-12-31,9 Sample Avenue,Town,{province},{country}\n"
+        )
+    };
+    collect(&u, "leases", &[("leases.csv", &home("CA", "Ontario"))]);
+    let (out, _) = run(&u, &["police"]);
+    assert!(out.starts_with("no police certificate needed"), "{out}");
+    let u = user("ca-province");
+    ready_but_for_the_lists(&u);
+    collect(&u, "leases", &[("leases.csv", &home("Freedonia", "CA"))]);
+    let (out, _) = run(&u, &["police"]);
+    assert!(out.contains("Freedonia: needed"), "{out}");
+}
+
+#[test]
+fn two_leases_that_share_the_border_day_agree() {
+    let a = "2019-01-01,2020-06-30,12 Sample St,Town,Freedonia,";
+    let b = "2020-06-30,2021-06-30,12 Sample St,Town,Freedonia,";
+    let (saved, out) = two_leases("border", a, b);
+    assert_eq!(saved, 2, "{out}");
+    assert!(!out.contains("do not agree"), "{out}");
+    let b = "2020-06-29,2021-06-30,12 Sample St,Town,Freedonia,";
+    let (_, out) = two_leases("two-days", a, b);
+    assert!(out.contains("do not agree"), "{out}");
+}
+
+#[test]
+fn a_newer_export_that_agrees_with_the_put_list_does_not_block_again() {
+    let u = user("agrees");
+    let home = |to: &str| format!("{HOME_HEAD}2019-01-01,{to},9 Sample Avenue,Town,Freedonia,\n");
+    collect(&u, "leases", &[("leases-old.csv", &home("present"))]);
+    put(
+        &u,
+        "[[addresses]]\nfrom = \"2019-01-01\"\nto = \"2020-06-30\"\naddress = \"9 Sample Avenue\"\ncity = \"Town\"\ncountry = \"Freedonia\"\n",
+    );
+    collect(&u, "leases", &[("leases-new.csv", &home("2020-06-30"))]);
+    let (out, _) = answers(&u);
+    assert!(!out.contains("do not agree"), "{out}");
+    collect(&u, "leases", &[("leases-newest.csv", &home("2021-06-30"))]);
+    let (out, _) = answers(&u);
+    assert!(out.contains("do not agree"), "{out}");
+}
+
+#[test]
+fn collect_all_names_what_it_cannot_read_and_goes_on() {
+    let u = user("broken");
+    let dir = u.join("all");
+    std::fs::create_dir_all(dir.join("leases-a.csv")).unwrap();
+    std::fs::create_dir_all(dir.join("passport")).unwrap();
+    for name in ["leases-b.csv", "nomads.csv"] {
+        std::os::unix::fs::symlink(dir.join("gone"), dir.join(name)).unwrap();
+    }
+    let lease = format!("{HOME_HEAD}{OLD_DAYS},9 Sample Avenue,Town,Freedonia,\n");
+    std::fs::write(dir.join("leases-c.csv"), &lease).unwrap();
+    std::fs::write(dir.join("Positions.csv"), JOBS).unwrap();
+    let all = ["collect-all".to_string(), dir.to_string_lossy().to_string()];
+    let said = try_run(&u, &all);
+    for name in ["leases-a.csv", "leases-b.csv", "nomads.csv", "passport"] {
+        assert!(said.contains(name), "{name}: {said}");
+    }
+    let a = draft(&u);
+    for list in ["addresses", "activities"] {
+        assert_eq!(a[list].as_array().unwrap().len(), 1, "{list}: {said}");
+    }
+    let (out, _) = answers(&u);
+    assert!(
+        out.contains("leases-a.csv") && out.contains("leases-b.csv"),
+        "{out}"
+    );
+    // Once it is a file that reads, its row closes.
+    std::fs::remove_dir(dir.join("leases-a.csv")).unwrap();
+    std::fs::write(dir.join("leases-a.csv"), &lease).unwrap();
+    try_run(&u, &all);
+    let (out, _) = answers(&u);
+    assert!(
+        !out.contains("leases-a.csv (") && out.contains("leases-b.csv"),
         "{out}"
     );
 }

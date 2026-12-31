@@ -670,7 +670,7 @@ fn countries_before(
     }
     let mut homes: Vec<Stay> = vec![];
     for (i, x) in count_rows(a, "addresses", unusable).iter().enumerate() {
-        if !sfield(x, "country").is_some_and(|c| c.eq_ignore_ascii_case("canada")) {
+        if !c::canada(sfield(x, "country")) {
             let at = format!("`addresses` row {}", i + 1);
             homes.extend(stay(x, &at, span(x, "from", "to", Some(open)), unusable));
         }
@@ -901,6 +901,9 @@ fn left_out(from: &str, to: &str, trips: &[Value]) -> Vec<(String, String)> {
 /// One name for a country, so that "USA" and "United States" agree.
 pub(crate) fn country_name(name: &str) -> String {
     let name = name.trim();
+    if c::canada(Some(name)) {
+        return "canada".into();
+    }
     c::ICAO
         .iter()
         .find(|(code, _)| code.eq_ignore_ascii_case(name))
