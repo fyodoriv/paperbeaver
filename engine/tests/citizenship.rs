@@ -256,6 +256,33 @@ fn a_home_elsewhere_between_two_touching_trips_does_not_split_them() {
 }
 
 #[test]
+fn a_needed_police_certificate_fails_with_an_empty_list_and_no_addresses() {
+    let mut a: A::Answers = serde_json::from_value(serde_json::json!({
+        "sign_date": "2027-01-01",
+        "trips": [{"left": "2025-01-01", "returned": "2025-08-01", "country": "Mexico"}],
+        "police_certificates": [],
+    }))
+    .unwrap();
+    for addresses in [None, Some(json!([]))] {
+        if let Some(x) = addresses {
+            a.insert("addresses".into(), x);
+        }
+        let found = A::judge_answers(&a, "2026-12-01");
+        let police: Vec<_> = found.iter().filter(|f| f.id == "police").collect();
+        assert!(
+            police.len() == 1 && police[0].level == "FAIL" && police[0].msg.contains("Mexico"),
+            "{:?}",
+            police.iter().map(|f| &f.msg).collect::<Vec<_>>()
+        );
+    }
+    // With no trip that long and no addresses, nothing says that none is needed.
+    a.remove("addresses");
+    a.insert("trips".into(), json!([]));
+    let found = A::judge_answers(&a, "2026-12-01");
+    assert!(!found.iter().any(|f| f.id == "police"));
+}
+
+#[test]
 fn police_skips_origin_before_pr_but_not_after() {
     let mut a = base();
     // Lived in Freedonia right before PR: no certificate for that time.

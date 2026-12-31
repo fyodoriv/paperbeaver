@@ -1522,7 +1522,8 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
     }
 
     // Police certificates: each country with 183+ days in a row in the last 4 years.
-    if has("trips") && has("addresses") {
+    // Missing addresses can only add countries, so what the trips show is said without them.
+    if has("trips") {
         let need = police_countries(&a);
         let have = list(&a, "police_certificates");
         let six = minus_months(sign, 6);
@@ -1546,7 +1547,7 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
                 Some(_) => f.ok("police", format!("police certificate from {country} is in time")),
             }
         }
-        if need.is_empty() {
+        if need.is_empty() && !list(&a, "addresses").is_empty() {
             f.ok("police", "no police certificate needed from the answers");
         }
     }
