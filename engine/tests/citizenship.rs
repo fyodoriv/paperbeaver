@@ -4538,6 +4538,136 @@ fn nothing_from_an_earlier_count_is_said_after_a_refusal() {
     );
 }
 
+/// After the repair, the whole draft and every command are as before the fault: with a
+/// derived or an owner's sign day beside a derived empty police list, and with a collect
+/// of another kind before or after the fault.
+#[test]
+fn after_the_repair_the_draft_is_as_before_the_fault() {
+    let mut clean = ready_draft();
+    clean.remove("police_certificates");
+    at(&mut clean, "addresses")[2]["from"] = json!("2023-06-01");
+    let u = user("as-before");
+    let file = D::answers_file(&u);
+    let others = [
+        (
+            "linkedin",
+            "Email Addresses.csv",
+            "Email Address,Primary\nanna@example.com,Yes\n",
+        ),
+        (
+            "leases",
+            "leases.csv",
+            "from,to,address,city,country,postal_code\n2023-09-01,2027-04-30,9 Sample Avenue,Toronto,Canada,A1A 1B1\n",
+        ),
+        (
+            "cra",
+            "cra-tax-returns.txt",
+            "CRA My Account - Tax returns (synthetic)\n2024 Assessed\n2025 Assessed\n",
+        ),
+    ];
+    let collect = |kind: &str, name: &str, text: &str| {
+        let f = env().join(format!("as-before-{name}"));
+        std::fs::write(&f, text).unwrap();
+        run(
+            &u,
+            &["collect", kind, f.to_str().unwrap(), "--today", TODAY],
+        )
+        .unwrap();
+    };
+    let trips = toml_of("trips", &clean["trips"]);
+    let mut broken = clean["trips"].clone();
+    broken[0]["returned"] = json!("2025-13-01");
+    let (left, back) = (&clean["trips"][0]["left"], &clean["trips"][0]["returned"]);
+    let (left, back) = (left.as_str().unwrap(), back.as_str().unwrap());
+    let reversed = format!(
+        "start,end,city,country\n{left},{back},City,Freedonia\n{back},{left},City,Freedonia\n"
+    );
+    let mut wrong = vec![];
+    for state in ["derived", "owner day"] {
+        for (kind, name, text) in others {
+            for order in ["no collect", "fault first", "collect first", "nomads fault"] {
+                let tag = format!("{state}, {kind}, {order}");
+                let mut start = clean.clone();
+                start.remove("sign_date");
+                D::write_answers(&file, &start).unwrap();
+                if state == "owner day" {
+                    let day = format!("sign_date = {}\n", clean["sign_date"]);
+                    put_text(&u, "as-before", &day);
+                }
+                collect(kind, name, text);
+                put_text(&u, "as-before", &trips);
+                let draft = D::read_answers(&file).unwrap();
+                assert_eq!(
+                    draft.get("police_certificates"),
+                    Some(&json!([])),
+                    "{tag}: {draft:?}"
+                );
+                let before = every_command(&u);
+                match order {
+                    "nomads fault" => collect("nomads", "nomads.csv", &reversed),
+                    _ => {
+                        if order == "collect first" {
+                            collect(kind, name, text);
+                        }
+                        put_text(&u, "as-before", &toml_of("trips", &broken));
+                    }
+                }
+                let gone = D::read_answers(&file).unwrap();
+                assert!(!gone.contains_key("police_certificates"), "{tag}: {gone:?}");
+                if order == "fault first" || order == "nomads fault" {
+                    collect(kind, name, text);
+                }
+                put_text(&u, "as-before", &trips);
+                let (mut draft, mut after) = (draft.clone(), D::read_answers(&file).unwrap());
+                for d in [&mut draft, &mut after] {
+                    // A mark is salted, so only the fields that have one are compared.
+                    let marked = d["_marks"].as_object().unwrap().keys().cloned();
+                    let marked = json!(marked.collect::<Vec<_>>());
+                    d.insert("_marks".into(), marked);
+                    // The record of the nomads file that was read stays.
+                    if order == "nomads fault" {
+                        for k in ["_seen", "_settled", "_settled_rows"] {
+                            d.remove(k);
+                        }
+                    }
+                }
+                for k in draft
+                    .keys()
+                    .chain(after.keys().filter(|k| !draft.contains_key(*k)))
+                {
+                    if draft.get(k) != after.get(k) {
+                        let (was, is) = (draft.get(k), after.get(k));
+                        wrong.push(format!("{tag}: draft {k}: {was:?} -> {is:?}"));
+                    }
+                }
+                for (a, b) in every_command(&u).iter().zip(&before) {
+                    if a.1 != b.1 {
+                        wrong.push(format!("{tag}: {} differs", a.0));
+                    }
+                }
+            }
+        }
+    }
+    // A home broken before the list was ever worked out, with a day count that still
+    // works: the repair still gives the list.
+    let mut start = clean.clone();
+    at(&mut start, "addresses")[2]["country"] = json!("  ");
+    D::write_answers(&file, &start).unwrap();
+    let (kind, name, text) = others[0];
+    collect(kind, name, text);
+    let none = D::read_answers(&file).unwrap();
+    assert!(!none.contains_key("police_certificates"), "{none:?}");
+    put_text(&u, "as-before", &toml_of("addresses", &clean["addresses"]));
+    let got = D::read_answers(&file).unwrap();
+    assert_eq!(got.get("police_certificates"), Some(&json!([])), "{got:?}");
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
 /// The review's second example: a derived sign day after a row breaks.
 #[test]
 fn a_derived_sign_day_goes_when_a_row_breaks_and_comes_back_when_it_is_right() {

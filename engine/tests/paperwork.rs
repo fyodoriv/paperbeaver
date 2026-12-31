@@ -1626,20 +1626,52 @@ fn a_row_that_cannot_be_used_reopens_a_police_item_marked_na() {
     assert_eq!(count(&ps), open);
 }
 
-/// The same path for the age rule: a sign day that cannot be used rules nothing out.
+/// The same path for the age rule: a date that cannot be used rules nothing out, and each
+/// item says which date to correct.
 #[test]
-fn a_sign_day_that_cannot_be_used_reopens_an_age_item_marked_na() {
-    let aged = proc_()
+fn a_date_that_cannot_be_used_reopens_an_age_item_marked_na() {
+    let aged: Vec<&str> = proc_()
         .steps
         .iter()
         .flat_map(|s| s.items.iter())
-        .find(|i| i.when == Some("age-18-54"))
-        .unwrap()
-        .id;
+        .filter(|i| i.when == Some("age-18-54"))
+        .map(|i| i.id)
+        .collect();
     let mut ps = fresh();
-    store::mark(&mut ps, &proc_(), aged, "na", None, today()).unwrap();
-    store::set_field(&mut ps, "birth_date", "1990-01-01").unwrap();
-    assert_eq!(item(&ps, aged).status, "todo");
-    ps.fields.insert("sign_date".into(), "2027-13-01".into());
-    assert_eq!(item(&ps, aged).status, "todo");
+    store::set_field(&mut ps, "birth_date", "1950-01-01").unwrap();
+    store::set_field(&mut ps, "sign_date", "2027-03-01").unwrap();
+    for id in &aged {
+        store::mark(&mut ps, &proc_(), id, "na", None, today()).unwrap();
+    }
+    for (fields, named) in [
+        (vec![("sign_date", "2027-13-01")], "sign day"),
+        (vec![("birth_date", "1950-13-01")], "birth date"),
+        (vec![("birth_date", "0050-01-01")], "birth date"),
+        (
+            vec![("birth_date", "soon"), ("sign_date", "2027-13-01")],
+            "birth date and the sign day",
+        ),
+    ] {
+        let mut broken = ps.clone();
+        for (k, v) in &fields {
+            broken.fields.insert((*k).into(), (*v).into());
+        }
+        let want =
+            format!("cannot tell: the saved {named} is not a date from 1900 to 2100; set it again");
+        for id in &aged {
+            let it = item(&broken, id);
+            assert_eq!(it.status, "todo", "{id} {fields:?}");
+            assert_eq!(it.why.as_deref(), Some(want.as_str()), "{id} {fields:?}");
+        }
+    }
+    // With good dates the mark holds, and a rule that does apply says so.
+    for id in &aged {
+        assert_eq!(item(&ps, id).status, "na", "{id}");
+    }
+    ps.fields.insert("birth_date".into(), "1990-01-01".into());
+    let it = item(&ps, aged[0]);
+    assert_eq!(
+        it.why.as_deref(),
+        Some("you marked it not needed, but it applies now")
+    );
 }

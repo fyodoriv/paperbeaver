@@ -693,6 +693,16 @@ fn unusable_field(ps: &ProcessState, key: &str) -> bool {
         .is_some_and(|s| !s.is_empty() && !parse_day(s).is_some_and(real_year))
 }
 
+/// Which of these saved dates cannot be used, and what to do.
+fn bad_dates(ps: &ProcessState, fields: [(&str, &str); 2]) -> Option<String> {
+    let bad = fields.iter().filter(|(key, _)| unusable_field(ps, key));
+    let names: Vec<&str> = bad.map(|(_, name)| *name).collect();
+    (!names.is_empty()).then(|| {
+        let names = names.join(" and the ");
+        format!("the saved {names} is not a date from 1900 to 2100; set it again")
+    })
+}
+
 fn day_why(s: &str) -> Option<&'static str> {
     match parse_day(s) {
         _ if s.is_empty() => Some("is missing"),
@@ -724,18 +734,8 @@ pub fn row_faults(ps: &ProcessState) -> Vec<String> {
 
 /// Why no day count can be made from the saved values, when one of them cannot be used.
 pub fn cannot_count(ps: &ProcessState) -> Option<String> {
-    let fields: Vec<&str> = [("pr_date", "PR day"), ("sign_date", "sign day")]
-        .iter()
-        .filter(|(key, _)| unusable_field(ps, key))
-        .map(|(_, name)| *name)
-        .collect();
-    let mut why = vec![];
-    if !fields.is_empty() {
-        why.push(format!(
-            "the saved {} is not a date from 1900 to 2100; set it again",
-            fields.join(" and the ")
-        ));
-    }
+    let fields = [("pr_date", "PR day"), ("sign_date", "sign day")];
+    let mut why: Vec<String> = bad_dates(ps, fields).into_iter().collect();
     let rows = row_faults(ps);
     if !rows.is_empty() {
         why.push(format!(
@@ -1101,10 +1101,11 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
     } else {
         police_trips(p, ps, sign)
     };
-    let age = ps
-        .fields
-        .get("birth_date")
-        .filter(|_| !no_sign)
+    let born = ps.fields.get("birth_date").filter(|b| !b.is_empty());
+    let dates = [("birth_date", "birth date"), ("sign_date", "sign day")];
+    let no_age = born.and_then(|_| bad_dates(ps, dates));
+    let age = born
+        .filter(|_| no_age.is_none())
         .and_then(|b| parse_day(b))
         .map(|b| age_on(b, sign));
     let applies = |it: &Item| -> Applies {
@@ -1138,14 +1139,19 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                     // "Not needed" on a rule-based item comes back when the rule starts
                     // to apply. A police certificate comes back only for a long trip its
                     // "not needed" did not cover. A step with no rule is everyone's.
+                    // Why a rule cannot tell about this item, naming what to correct.
+                    let unknown = match (it.auto, it.when) {
+                        (Some("police"), _) if no_police => cannot_count(ps),
+                        (_, Some("age-18-54")) => {
+                            no_age.as_ref().map(|why| format!("cannot tell: {why}"))
+                        }
+                        _ => None,
+                    };
                     let reopened = saved.is_some_and(|s| {
                         s.mark == "na"
                             && (it.when.is_none()
                                 // A refusal reads no long trip and no age: unknown is never "no".
-                                || (it.auto == Some("police") && no_police)
-                                || (it.when == Some("age-18-54")
-                                    && no_sign
-                                    && ps.fields.contains_key("birth_date"))
+                                || unknown.is_some()
                                 || (a == Applies::Yes(true)
                                     && (it.auto != Some("police")
                                         || police
@@ -1214,8 +1220,8 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                             r.police_years
                         ));
                     }
-                    if it.auto == Some("police") && no_police {
-                        why = cannot_count(ps);
+                    if unknown.is_some() && (reopened || it.auto == Some("police")) {
+                        why = unknown;
                     }
                     let files = ps.files.iter().filter(|f| f.item == it.id).count();
                     // Only a rule can make a step not needed, and never the day count.

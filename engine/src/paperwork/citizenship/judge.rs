@@ -1027,10 +1027,7 @@ fn rederive(next: &mut Answers, today: &str, key: &[u8; 32]) {
     let mut derived = c::derive(next, &[], today, key);
     derived.retain(|k, _| matches!(k.as_str(), "sign_date" | "police_certificates"));
     *next = merge(next, &derived, "derived", Some(today), key).0;
-    // Both can tell again, so nothing is left to give back.
-    if next.contains_key("sign_date") && police_countries(next).unknown.is_none() {
-        next.remove("_taken");
-    }
+    draft::flag_taken(next, false);
 }
 
 /// Reads the files of one kind into the draft. What the nomads files showed is saved with
@@ -1432,15 +1429,12 @@ fn apply(
     let derived = c::derive(&next, &[], today, &key);
     let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
     added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
-    if next.contains_key("sign_date") {
-        next.remove("_taken");
-    } else if next.contains_key("pr_date")
-        && next.contains_key("trips")
-        && presence_unknown(&next).is_some()
-    {
-        // Held back for a row: the `put` that answers it works the day out.
-        next.insert("_taken".into(), true.into());
-    }
+    // Held back for a row: the `put` that answers it works the value out.
+    let has = |k| next.contains_key(k);
+    let day = has("pr_date") && has("trips") && presence_unknown(&next).is_some();
+    let police = has("sign_date") && has("trips") && has("addresses");
+    let held = day || police && police_countries(&next).unknown.is_some();
+    draft::flag_taken(&mut next, held);
     let kept = if kept.is_empty() {
         String::new()
     } else {

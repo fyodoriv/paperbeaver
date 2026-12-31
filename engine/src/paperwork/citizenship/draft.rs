@@ -497,6 +497,16 @@ pub fn read_answers(file: &Path) -> Result<Answers, String> {
     Ok(a)
 }
 
+/// The one owner of `_taken`: a worked-out value is held back, so `put` works it out again.
+/// It stays while either rule cannot tell. `held` sets it.
+pub fn flag_taken(a: &mut Answers, held: bool) {
+    if presence_unknown(a).is_none() && police_countries(a).unknown.is_none() {
+        a.remove("_taken");
+    } else if held {
+        a.insert("_taken".into(), json!(true));
+    }
+}
+
 /// Takes away what the tool worked out from a count or a police check that now cannot tell:
 /// the sign day and an empty certificate list. `merge` keeps the owner's. `_taken` asks `put`
 /// to work them out again. Returns why, when the sign day goes.
@@ -517,7 +527,7 @@ pub fn drop_stale(a: &mut Answers, key: &[u8; 32]) -> Option<String> {
         let (next, gone, _) = merge(a, &part, "derived", None, key);
         if !gone.is_empty() {
             *a = next;
-            a.insert("_taken".into(), json!(true));
+            flag_taken(a, true);
             said = said.or(why.filter(|_| day));
         }
     }
