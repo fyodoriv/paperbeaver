@@ -89,12 +89,41 @@ pull '.[0].base.ref = "other"'; none "merged into another branch"
 pull '.[0].base.repo.full_name = "stranger/app"'; none "another repository"
 pull '.[0].head.sha = "main"'; none "the head is not a commit id"
 pull '[]'; none "no pull request"
+pull '. + .'; none "two pull requests for one commit"
 echo '{"message":"Not Found"}' > "$E2E_TMP/pulls.json"; none "an error answer for the pull request"
 rm "$E2E_TMP/pulls.json"; none "the pull request cannot be read"
 
-# CI looks for the proof only on a push to main, with read rights only, and fetches that commit.
+# CI looks for the proof only on a push to main, and fetches that commit.
 OUT="$(cat "$CI")"
 has "if: github.event_name == 'push' && github.ref == 'refs/heads/main'" \
   'scripts/proven-head.sh "$REPO" "$GITHUB_SHA"' 'git fetch --quiet --no-tags origin "$head"' \
-  'echo "CHECK_PROVEN=$head" >> "$GITHUB_ENV"' "pull-requests: read" "checks: read"
+  'echo "CHECK_PROVEN=$head" >> "$GITHUB_ENV"'
+
+# The job that reads pull requests and checks has these rights and no other.
+OUT="$(awk '/^  [a-z]/ { job = $1 } job == "linux:" && /^    [a-z]/ { key = $1 }
+  job == "linux:" && key == "permissions:" && /^      / { print $1, $2 }' "$CI")"
+[ "$OUT" = $'contents: read\nactions: read\npull-requests: read\nchecks: read' ] || fail "the linux job's rights: $OUT"
+
+# The step's own script, run as GitHub runs it (bash -e): a failed lookup or a failed fetch gives no
+# proof, so the run stops as it did before, and the step itself does not fail.
+awk '/name: Which pull request head has a green gate/ { step = 1 }
+  step && /^        run: \|/ { body = 1; next }
+  body && !/^          / { exit }
+  body { sub(/^          /, ""); print }' "$CI" > "$E2E_TMP/step.sh"
+mkdir -p "$E2E_TMP/job/scripts" "$E2E_TMP/job/tools"
+printf '#!/bin/sh\n[ "$LOOKUP" = ok ] && echo "$HEAD_SHA"\n' > "$E2E_TMP/job/scripts/proven-head.sh"
+printf '#!/bin/sh\n[ "$FETCH" = ok ]\n' > "$E2E_TMP/job/tools/git"
+chmod +x "$E2E_TMP/job/scripts/proven-head.sh" "$E2E_TMP/job/tools/git"
+# step LOOKUP FETCH WANTED: the step ends well and leaves CHECK_PROVEN=WANTED.
+step() {
+  : > "$E2E_TMP/env"
+  CODE=0
+  OUT="$(cd "$E2E_TMP/job" && env -u BASH_ENV PATH="$E2E_TMP/job/tools:$PATH" LOOKUP="$1" FETCH="$2" \
+    REPO=owner/app GITHUB_SHA="$MERGED" GITHUB_ENV="$E2E_TMP/env" bash -e "$E2E_TMP/step.sh" 2>&1)" || CODE=$?
+  [ "$CODE" -eq 0 ] && [ "$(cat "$E2E_TMP/env")" = "CHECK_PROVEN=$3" ] ||
+    fail "lookup $1, fetch $2: exit $CODE, $(cat "$E2E_TMP/env") $OUT"
+}
+step ok ok "$HEAD_SHA"
+step fail ok ""
+step ok fail ""
 echo "ok US-04 green main"

@@ -12,12 +12,14 @@
 // A page that answers without a fact is asked 2 more times (60 seconds a run at most, in all).
 // A page that refuses (403, 429, 5xx) or does not answer is tried 3 times, then listed as NOT CHECKED,
 // and its site is not asked again in this run. So is a robot's waiting page (HTTP 200, a known whole
-// title, without the fact). That is a warning. It fails with exit 3 when a question there is new or changed against the base, when more than 20 questions were not checked, when no
+// title, without the fact). That is a warning. It fails with exit 3 when a question there is new or
+// changed against the base, when more than 20 questions were not checked, when no
 // site answered (saved pages can leave one site to ask, so up to 3 others are asked first), and in
 // the weekly run. It stops with exit 3 after 8 minutes: then nothing counts as checked.
 // An office question whose only page is the Governor General's list is NOT CHECKED too.
 // On a push to main, CI sets CHECK_PROVEN to the last commit of the merged pull request when its
 // gate passed (scripts/proven-head.sh). A refused row with the same claim there does not stop the run.
+// It still counts in the limit of 20.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
