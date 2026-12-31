@@ -1808,6 +1808,38 @@ fn as_older_version(u: &Path) {
     D::write_answers(&file, &a).unwrap();
 }
 
+/// The hand-made history behind the rule above for a lost draft (seeds 482 and 813): the
+/// restored version never saw the unread row, the newest one did, so the row stays open.
+#[test]
+fn restore_with_no_draft_keeps_the_unread_rows_of_the_newest_version() {
+    let u = user("lost-draft-rows");
+    let dir = env().join("lost-draft-rows-files");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = D::answers_file(&u);
+    let put = |name: &str, text: &str| {
+        let p = dir.join(name);
+        std::fs::write(&p, text).unwrap();
+        run(&u, &["put", p.to_str().unwrap()]).unwrap();
+    };
+    put("head.toml", "pr_date = \"2021-06-01\"\n");
+    put("head.toml", "pr_date = \"2021-06-02\"\n");
+    let before_the_row = D::list_versions(&file)[0].clone();
+    let csv = dir.join("nomads.csv");
+    std::fs::write(&csv, "start,end,city,country\n2023-01-01,2023-01-10,City,Mexico\n2023-03-01,,City,Mexico\n").unwrap();
+    run(
+        &u,
+        &["collect", "nomads", csv.to_str().unwrap(), "--today", "2026-06-01"],
+    )
+    .unwrap();
+    put("head.toml", "pr_date = \"2021-06-03\"\n"); // keeps a version that has the row
+    std::fs::remove_file(&file).unwrap();
+    let (said, _) = run(&u, &["restore", &before_the_row, "--today", "2026-06-02"]).unwrap();
+    assert!(said.contains("the newest kept version"), "{said}");
+    let a = D::read_answers(&file).unwrap();
+    let unread = a.get("_unread").map(ToString::to_string).unwrap_or_default();
+    assert!(unread.contains("no full end date"), "{unread}");
+}
+
 /// Made-up true histories, then random orders of collect (whole file, part file, a second
 /// tracker, bad row, swapped days, no country, planned end, a stay beside a trip, failed
 /// file), collect-all, put (whole, partial, shortened), restore over a whole, missing,
@@ -2031,6 +2063,14 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                             moved.fill(false);
                             // The draft kept before this restore knows nothing.
                             before = known.clone();
+                        }
+                        // With no draft to read (not one started again), `restore` takes the
+                        // record of the files from the newest kept version, so the history
+                        // still knows what that one knew.
+                        if matches!(lose, 1 | 3)
+                            && let Some(newest) = kept.last().and_then(|v| versions.get(v))
+                        {
+                            known.add(newest);
                         }
                         match lose {
                             1 => std::fs::remove_file(&file).unwrap(),
