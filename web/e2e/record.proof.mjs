@@ -76,7 +76,16 @@ const lost = await failedBack(async () => {});
 assert.equal(lost.answers, undefined, "a failure that is no timeout opened a tab");
 assert.equal(lost.later.movedLate, false);
 assert.ok(!lost.later.messages.some((m) => m.text.startsWith("e2e-saw popstate")));
-const slow = await failedBack(() => p.evaluate(() => setTimeout(() => history.back(), 1500)));
+// The page moves 1.5 s after the record first reads the address: a slow or paused machine cannot
+// make it move before that read.
+const realUrl = p.url.bind(p);
+const slow = await failedBack(async () => {
+  p.url = () => {
+    p.url = realUrl;
+    p.evaluate(() => setTimeout(() => history.back(), 1500));
+    return realUrl();
+  };
+});
 assert.equal(slow.later.movedLate, true);
 const saw = slow.later.messages.find((m) => m.text.startsWith("e2e-saw popstate"));
 const pageTime = Number(saw.text.split(" ")[2]);
@@ -229,9 +238,13 @@ assert.ok(!saved("order", 4).messages.some((m) => m.text === "from the late tab"
 console.log("a tab that opens late is closed, not watched, and the page comes back");
 
 // A page load that times out asks too, not only a click.
-await ctx.route("https://proof.test/never", () => {});
+let held;
+await ctx.route("https://proof.test/never", (route) => {
+  held = route;
+});
 const load = await q.goto("https://proof.test/never", { timeout: 500 }).catch((x) => x);
 assert.match(load.message, /page\.goto: Timeout/);
+await held.abort(); // the error is made: a load left open would hold up the end of the proof
 await order.save(q, { step: "load", problem: "stopped", error: load });
 assert.equal(saved("order", 5).answers?.blankTab.answered, true, "a page load time limit asks nothing");
 console.log("a page load that times out asks the page and a blank tab");
