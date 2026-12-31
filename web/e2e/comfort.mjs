@@ -9,10 +9,11 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { browser } from "./browser.mjs";
-import { noPaths, recorder } from "./record.mjs";
+import { cleanPrints, recorder } from "./record.mjs";
 
 const web = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-// Only record.proof.mjs sets this: a page that is not there, 3 views, and records kept out of dist.
+// Only record.proof.mjs sets this: 4 views, only "today" has its page, and records kept out of dist.
+cleanPrints();
 const proof = process.env.COMFORT_PROOF;
 const page = pathToFileURL(proof ? path.join(proof, "missing.html") : path.join(web, "dist/index.html")).href;
 const axe = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -130,7 +131,7 @@ const tally = { saved: 0 }; // one limit of records for all the screens
 const SCREENS = { phone: { width: 360, height: 740 }, desktop: { width: 1280, height: 800 } };
 for (const [screen, viewport] of Object.entries(SCREENS))
   for (const colorScheme of ["light", "dark"])
-    for (const [name, go] of Object.entries(VIEWS).slice(0, proof ? 3 : undefined)) {
+    for (const [name, go] of Object.entries(VIEWS).slice(0, proof ? 4 : undefined)) {
       const ctx = await b.newContext({ viewport, colorScheme, reducedMotion: "reduce", hasTouch: screen === "phone" });
       const label = `comfort-${name.replace(/\W+/g, "-")}-${screen}-${colorScheme}`;
       const rec = recorder(ctx, { label, dir: proof, tally });
@@ -141,7 +142,7 @@ for (const [screen, viewport] of Object.entries(SCREENS))
       p.on("request", (r) => /^https?:/.test(r.url()) && say(`request to ${r.url()}`));
       p.setDefaultTimeout(8000);
       try {
-        await p.goto(page);
+        await p.goto(proof && name === "today" ? pathToFileURL(path.join(proof, "ok.html")).href : page);
         await go(p);
         await p.waitForTimeout(250);
         for (const m of await p.evaluate(audit)) say(m);
@@ -154,9 +155,9 @@ for (const [screen, viewport] of Object.entries(SCREENS))
         if (shots)
           await p.screenshot({ path: path.join(shots, `${name.replace(/ /g, "-")}-${screen}-${colorScheme}.png`) });
       } catch (e) {
-        say(`did not open: ${noPaths(e.message.split("\n")[0])}`);
+        say(`did not open: ${e.message.split("\n")[0]}`);
         // The first line does not say what the step waited for: the whole call log does.
-        console.log(`${name}, ${screen}, ${colorScheme}:\n${noPaths(e.message)}`);
+        console.log(`${name}, ${screen}, ${colorScheme}:\n${e.message}`);
         const asked = await p
           .locator(".question")
           .textContent({ timeout: 1000 })
@@ -202,7 +203,7 @@ try {
   const lines = await high.$$eval(".option", (all) => all.map((e) => getComputedStyle(e).outlineStyle));
   if (lines[1] === "none" || lines[0] !== "none") problems.push(`high contrast: a picked answer has no line: ${lines}`);
 } catch (e) {
-  problems.push(`taps and buttons: not checked: ${noPaths(e.message.split("\n")[0])}`);
+  problems.push(`taps and buttons: not checked: ${e.message.split("\n")[0]}`);
 }
 await b.close();
 

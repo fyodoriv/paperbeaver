@@ -6,6 +6,9 @@
 import { devices } from "playwright";
 import { browser, site } from "./browser.mjs";
 import { checkNavigation } from "./navigation-steps.mjs";
+import { cleanPrints } from "./record.mjs";
+
+cleanPrints();
 
 const names = (process.env.BROWSERS ?? "").split(",").filter(Boolean);
 const web = await site();

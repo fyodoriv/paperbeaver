@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { format } from "node:util";
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "../dist/record");
 /** A broken page fails many checks: the first records are enough. */
@@ -17,8 +18,39 @@ const ANSWER_MS = 5000;
 /** How long the look at the button may take in all: a stuck page is asked soon after. */
 const LOOK_MS = 8000;
 
-/** A page load error names the file: print its name, not the folders of this machine. */
-export const noPaths = (text) => String(text).replace(/file:\/\/[^\s"']*\/(?=[^\s"'/]*)/g, "");
+// Folder names may hold spaces and quotes. A part of a path ends only at a separator, at the start
+// of the next path, at a quote with punctuation after it, or at ": ".
+const STOP = String.raw`\s["']?(?:[\\/]|[A-Za-z]:[\\/]|file:)|["'][,)\]]|:\s`;
+const PART = String.raw`(?:(?!${STOP})[^\\/\n])`;
+const DRIVE = "(?<![A-Za-z])[A-Za-z]:";
+const BEFORE = String.raw`(?<![\w.~%\\/-])`;
+/** A home folder itself: its last part is the user's name. */
+const HOME = new RegExp(
+  String.raw`(?:file:[\\/]*(?:[A-Za-z]:)?|${DRIVE}|${BEFORE})[\\/]+[Uu]sers[\\/]+(?:(?!["'](?:\s|$)|,)${PART})+(?!${PART}*[\\/])|(?:file:[\\/]*|${BEFORE})/home/(?:(?!["'](?:\s|$)|,)${PART})+(?!${PART}*[\\/])`,
+  "g",
+);
+const START = [
+  String.raw`file:[\\/]*`,
+  String.raw`${DRIVE}[\\/]`,
+  String.raw`${BEFORE}(?:\\\\|~[\\/]|(?:\.\.[\\/])+)`,
+  // A Unix path has two slashes or more. A pattern such as /passport/i is not one.
+  String.raw`${BEFORE}/(?!/|\s|[^/\n]*/[dgimsuy]*\s?[,)}\]])(?=${PART}*/)`,
+].join("|");
+const FOLDERS = new RegExp(String.raw`(?:${START})(?:${PART}*[\\/]+)*`, "g");
+
+/** The same text with each path cut to its file name: no folder or user name of a machine. */
+export const noPaths = (text) => String(text).replace(HOME, "~").replace(FOLDERS, "");
+
+/** Sends every line that this script prints, a crash too, through noPaths. Call it once, first. */
+export function cleanPrints() {
+  for (const name of ["log", "error", "warn"]) {
+    const real = console[name].bind(console);
+    console[name] = (...parts) => real(noPaths(format(...parts)));
+  }
+  process.on("uncaughtException", (e) => {
+    process.stderr.write(`${noPaths(format(e))}\n`, () => process.exit(1));
+  });
+}
 
 /** A part of the record that hangs or breaks says so and leaves the rest. */
 async function tried(f, ms = 5000) {
@@ -205,7 +237,7 @@ export function recorder(ctx, { label, shot, dir = DIR, tally = { saved: 0 } }) 
           record.later = { after: 5000, address, movedLate: address !== before, messages: said().slice(-10) };
         }
         fs.writeFileSync(`${file}.json`, JSON.stringify(record, null, 2));
-        console.log(`record: ${path.relative(process.cwd(), file)}.json`);
+        console.log(`record: ${path.basename(file)}.json`);
       } catch (e) {
         console.log(`record: not saved: ${e.message}`);
       }

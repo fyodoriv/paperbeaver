@@ -9,7 +9,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { browser } from "./browser.mjs";
-import { recorder } from "./record.mjs";
+import { cleanPrints, noPaths, recorder } from "./record.mjs";
+
+cleanPrints();
 
 // It starts browsers and stops one: it ends itself rather than hang a run.
 let comfort; // the comfort run below, stopped with the proof
@@ -19,6 +21,41 @@ setTimeout(() => {
   comfort?.kill();
   process.exit(1); // Playwright kills its browsers on the way out
 }, LIMIT_MS).unref();
+
+// No printed line shows a folder or a user name. All these names are made up.
+for (const [line, clean] of [
+  ["at file:///Users/O'Brien/apps/pb/web/dist/index.html", "at index.html"],
+  [
+    'navigating to "file:///Users/Mary%20Jane/O%27Brien/index.html", waiting until "load"',
+    'navigating to "index.html", waiting until "load"',
+  ],
+  [
+    `EEXIST: file already exists, mkdir '/Users/Mary "MJ" Jane/my dir/dist/record'`,
+    "EEXIST: file already exists, mkdir 'record'",
+  ],
+  ["rename '/home/o'brien/a b/x.tmp' -> '/home/o'brien/x.json'", "rename 'x.tmp' -> 'x.json'"],
+  ["Cannot find C:\\Users\\Mary Jane\\pb\\page.html: gone", "Cannot find page.html: gone"],
+  ["at file:///C:/Users/Mary%20Jane/pb/index.html", "at index.html"],
+  ["at \\\\server\\share\\mary\\x.txt", "at x.txt"],
+  ["    at run (/Users/o'brien/pb/web/e2e/comfort.mjs:12:3)", "    at run (comfort.mjs:12:3)"],
+  ["EACCES: permission denied, scandir '/Users/Mary Jane'", "EACCES: permission denied, scandir '~'"],
+  ["record: ../../Users/mary/x/proof-1.json", "record: proof-1.json"],
+  ["see ~/apps/pb/x.md", "see x.md"],
+  // Useful text stays as it is.
+  ["waiting for getByRole('link', { name: /passport/i })", null],
+  ['navigating to "https://proof.test/never", waiting until "load"', null],
+  ["record: page answered (3 ms), blank tab no answer (5001 ms)", null],
+  ["1 / 2 done and/or dist/record/x.json", null],
+])
+  assert.equal(noPaths(line), clean ?? line, `a printed line is not clean: ${line}`);
+
+const e2e = path.dirname(fileURLToPath(import.meta.url));
+// Every script that prints sends its lines through cleanPrints.
+for (const name of fs.readdirSync(e2e).filter((f) => f.endsWith(".mjs") && f !== "record.mjs")) {
+  const code = fs.readFileSync(path.join(e2e, name), "utf8");
+  if (name !== "navigation-steps.mjs" && code.includes("console."))
+    assert.match(code, /^cleanPrints\(\);$/m, `${name} prints without cleanPrints`);
+}
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "record-proof-"));
 const PAGE = `<style>button{width:120px;height:48px}
@@ -72,7 +109,16 @@ async function failedBack(press) {
   n++;
   return read();
 }
+await p.evaluate(() => {
+  console.debug("the first of two");
+  console.debug("the second of two");
+});
 const lost = await failedBack(async () => {});
+assert.deepEqual(
+  lost.messages.map((m) => m.text).filter((t) => t.endsWith("of two")),
+  ["the first of two", "the second of two"],
+  "not all messages are kept",
+);
 assert.equal(lost.answers, undefined, "a failure that is no timeout opened a tab");
 assert.equal(lost.later.movedLate, false);
 assert.ok(!lost.later.messages.some((m) => m.text.startsWith("e2e-saw popstate")));
@@ -250,10 +296,16 @@ assert.equal(saved("order", 5).answers?.blankTab.answered, true, "a page load ti
 console.log("a page load that times out asks the page and a blank tab");
 await q.close();
 
-// The comfort check: one cap for all its screens, and no full path when a page does not load.
-const e2e = path.dirname(fileURLToPath(import.meta.url));
+// The comfort check. A made-up folder name shows whether a printed line leaks folders.
+const odd = path.join(dir, `Mary O'Brien "MJ" %41`);
+const proofDir = path.join(odd, "comfort");
+fs.mkdirSync(proofDir, { recursive: true });
+fs.writeFileSync(
+  path.join(proofDir, "ok.html"), // the one view that passes
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ok</title></head><body><main><h1>ok</h1></main></body></html>',
+);
 const run = await new Promise((resolve) => {
-  const env = { ...process.env, COMFORT_PROOF: path.join(dir, "comfort") };
+  const env = { ...process.env, COMFORT_PROOF: proofDir };
   comfort = execFile(
     process.execPath,
     [path.join(e2e, "comfort.mjs")],
@@ -262,12 +314,53 @@ const run = await new Promise((resolve) => {
   );
 });
 assert.equal(run.code, 1, `comfort did not fail as expected:\n${run.out}`);
-assert.match(run.out, /12 screens checked/, run.out);
-assert.match(run.out, /ERR_FILE_NOT_FOUND at missing\.html/, "the first error is not shown with the file name");
-assert.ok(!run.out.includes("file://"), "a full file path is printed");
-const records = fs.readdirSync(path.join(dir, "comfort")).filter((f) => f.endsWith(".json"));
+assert.ok(!/Mary|Brien|file:/.test(run.out), `a folder name is printed:\n${run.out}`);
+for (const view of ["today with progress", "move progress", "listen"])
+  for (const screen of ["phone, light", "phone, dark", "desktop, light", "desktop, dark"])
+    assert.ok(
+      run.out.includes(`✗ ${view}, ${screen}: did not open: page.goto: net::ERR_FILE_NOT_FOUND at missing.html`),
+      `a view that did not open is not a problem: ${view}, ${screen}\n${run.out}`,
+    );
+assert.match(run.out, /✗ taps and buttons: not checked: page\.goto: /, "a crash in taps and buttons is not a problem");
+assert.match(run.out, /16 screens checked, 13 problem\(s\)/, run.out);
+const records = fs.readdirSync(proofDir).filter((f) => f.endsWith(".json"));
+assert.ok(!records.some((f) => /^comfort-today-(phone|desktop)/.test(f)), "a view that passed is saved as a failure");
 assert.equal(records.length, 8, `comfort saved ${records.length} records, not 8`);
-console.log("comfort: 8 records for all screens, and file names only");
+console.log("comfort: a broken view fails it, 8 records for all screens, and file names only");
+
+// A recorder error and a crash print file names only.
+fs.writeFileSync(path.join(odd, "blocker"), "a file where a folder should be");
+const child = `import { cleanPrints, recorder } from ${JSON.stringify(new URL("./record.mjs", import.meta.url).href)};
+cleanPrints();
+await recorder({ on() {} }, { label: "x", dir: process.argv[1] }).save(null, { step: "x" });
+throw new Error("cannot open " + process.argv[1]);`;
+const crash = await new Promise((resolve) => {
+  execFile(
+    process.execPath,
+    ["--input-type=module", "-e", child, path.join(odd, "blocker", "records")],
+    { timeout: 20_000 },
+    (error, stdout, stderr) => resolve({ code: error?.code, out: stdout + stderr }),
+  );
+});
+assert.equal(crash.code, 1, `a crash does not fail:\n${crash.out}`);
+assert.ok(!/Mary|Brien|file:/.test(crash.out), `a folder name is printed:\n${crash.out}`);
+assert.match(crash.out, /record: not saved: ENOTDIR.*'records'/, `the recorder error is lost:\n${crash.out}`);
+assert.match(crash.out, /cannot open records/, `the crash is lost:\n${crash.out}`);
+console.log("a recorder error and a crash print file names only");
+
+// Without a folder given, records go where CI picks them up.
+const fallback = path.join(e2e, "../dist/record");
+const own = `proof-default-${process.pid}`;
+await recorder(ctx, { label: own }).save(p, { step: "default", problem: "stopped" });
+assert.ok(fs.existsSync(path.join(fallback, `${own}-1.json`)), "the default record folder is not dist/record");
+for (const end of ["png", "json"]) fs.rmSync(path.join(fallback, `${own}-1.${end}`), { force: true });
+for (const workflow of ["ci.yml", "devices.yml"])
+  assert.match(
+    fs.readFileSync(path.join(e2e, "../../.github/workflows", workflow), "utf8"),
+    /path: web\/dist\/record$/m,
+    `${workflow} does not upload the record folder`,
+  );
+console.log("records go to the folder that CI uploads");
 
 // A recorder that cannot record says so, and neither throws nor hangs.
 await p.close();
