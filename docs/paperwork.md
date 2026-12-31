@@ -55,7 +55,7 @@ Exit 0 means enough. When a saved day is missing or is not a date from 1900 to 2
 that it cannot tell, and names the day. A saved trip or visit that cannot be used (no date, a
 year outside 1900 to 2100, or an end before its start) stops the whole count: no total, no sign
 day, no police list. It names the row. Remove it with `untrip` or `untemp`, then add it again.
-A rule item you marked `na` opens again while the rule cannot tell. It says which date or row to correct. The mark comes back after.
+A rule item you marked `na` opens again while a saved value cannot be used. It says which date or row to correct. The mark comes back after.
 `--sign` asks for another sign day. Without `--reveal` you get yes, no, or
 "not certain": the days are enough only if you came home on a day that two trips share. If you did
 not, `untrip` both and add one `trip` for the whole absence. `--json` then has `"met": false` and
@@ -105,7 +105,7 @@ Ask your agent: "help me with my citizenship application"
 | `police` | which countries need a police certificate. Trips or stays in one country that touch count as one time away. When the sign day, trips or addresses are missing or unusable, or a row of them has no country or a date that cannot be used, or a `nomads` or lease row is not read or answered, it says that it cannot tell and names each one. It still names the countries it found. It never reads that as none needed |
 | `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |
 | `show` | the answers, ID numbers and unknown fields hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |
-| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. It keeps the current record of lease and LinkedIn files ([below](#lease-and-linkedin-rows)). A damaged current draft is kept aside. When the current draft is damaged or gone, the record comes from the newest kept version: collect nomads, leases and linkedin again |
+| `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. It keeps the current record of lease and LinkedIn files ([below](#lease-and-linkedin-rows)). A damaged current draft is kept aside. When the current draft is damaged or gone, the travel record comes from the newest kept version and the file record from all of them: collect nomads, leases and linkedin again |
 | `proof <question> <image> --source "<where>"` | keeps a sealed screenshot |
 | `report` | asks for Touch ID or your login password, then makes a local evidence page, removed after 10 minutes |
 
@@ -129,22 +129,25 @@ row is open.
 - **Use one file name per source.** A fixed file under a new name is a second file.
 - **A `put` answers only what was there.** A problem with a whole file, such as no column names,
   stays open again when other content arrives under the same name.
-- **A damaged record blocks.** If the sealed record of your files is damaged or gone, but the draft
-  shows there was one, `answers` fails until you check every row and `put` the list.
+- **A lost or damaged record blocks.** This covers a sealed record that is damaged or gone, and a
+  draft file that is damaged or gone. paperbeaver rebuilds what it can from every kept version. A
+  read after the last kept version is in none of them. So `answers` fails for both lists, and names
+  the files it knows. Collect them again, check each list against them, and `put` it. A later
+  `restore` to a draft from before the damage does not take that `put` as an answer to it.
 - **After a `put` your list wins.** A home, job or school that a file has and your list does not is
   named and blocks until the next `put`.
 - **`restore` does not turn a file back.** It takes back your answers, not what the files say.
-  Each file keeps its newest reading. Only the `put`s of the restored draft answer rows. A row
+  Each file keeps its newest known reading. Only the `put`s of the restored draft answer rows. A row
   that a file gives and the restored list lacks is named. A row in the restored list that no file
-  gives now is named too, by `restore` itself and then by `answers`: your next `collect` of that
-  kind removes it. To keep it, add it back to its file and collect that file again, or `put` the
-  list. So collect again after a `restore`.
-  If the current draft is damaged or gone, the record comes from the newest kept version. It can
-  miss your last reads, so collect every file again. If an older version of paperbeaver wrote
-  the current draft, it has no record, and the record of the restored draft is used.
-- **A removed row is said.** When a `collect` takes a row out of your list, it prints the days
-  of that row. This also happens when you write a file again under the same name with fewer rows,
-  so write the whole list each time.
+  gives now is named too. `restore` prints every open row, as `answers` does. So collect again
+  after a `restore`. If an older version of paperbeaver wrote a draft, it has no record of its
+  files. Its whole list then stays to be checked.
+- **A removed row blocks.** When a `collect` takes a row out of your list, it prints the days of
+  that row, and `answers` fails. This also happens when you write a file again under the same name
+  with fewer rows, so write the whole list each time. Add the row back to its file and collect that
+  file again, or `put` the checked list. A `put` of one list answers that list only. A newer export
+  in a new file removes nothing. A row whose details changed is printed as "changed" and does not
+  block.
 - **File paths stay in the sealed draft.** Messages print the file name only.
 
 | File | Dates it reads | "Still there" |

@@ -698,8 +698,12 @@ fn bad_dates(ps: &ProcessState, fields: [(&str, &str); 2]) -> Option<String> {
     let bad = fields.iter().filter(|(key, _)| unusable_field(ps, key));
     let names: Vec<&str> = bad.map(|(_, name)| *name).collect();
     (!names.is_empty()).then(|| {
+        let (verb, what, them) = match names.len() {
+            1 => ("is", "a date", "it"),
+            _ => ("are", "dates", "them"),
+        };
         let names = names.join(" and the ");
-        format!("the saved {names} is not a date from 1900 to 2100; set it again")
+        format!("the saved {names} {verb} not {what} from 1900 to 2100; set {them} again")
     })
 }
 
