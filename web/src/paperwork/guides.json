@@ -1429,7 +1429,7 @@
       "command": "bin/paperbeaver presence",
       "name": "presence",
       "runs": "agent",
-      "what": "Say if you have enough days in Canada"
+      "what": "Say if you have enough days in Canada: yes, no or not certain"
     },
     {
       "command": "bin/paperbeaver files",

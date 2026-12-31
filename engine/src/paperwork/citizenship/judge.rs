@@ -412,8 +412,10 @@ pub fn run_as(
                 );
                 let put = |key: &str| keys.iter().any(|k| k == key);
                 let stays = if put("trips") { answered_warnings(&next, today) } else { Vec::new() };
-                // A new sign day can need the shared days too.
-                let shared = (put("trips") || put("sign_date"))
+                // Each of these changes the day count, so it can come to need the shared days.
+                let shared = ["trips", "sign_date", "pr_date", "temp_periods"]
+                    .into_iter()
+                    .any(put)
                     .then(|| shared_day_warning(&next, today))
                     .flatten();
                 for w in stays.into_iter().chain(shared) {

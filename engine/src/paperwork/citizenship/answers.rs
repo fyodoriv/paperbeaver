@@ -924,7 +924,9 @@ pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
         && let Some(p) = presence(pr, sign, &trip_spans(a), &temp_spans(a), today)
     {
         let derived = a.get("_sources").and_then(|s| sfield(s, "sign_date")) == Some("derived");
-        let needs_shared = p.shared_counted > 0 && p.total - p.shared_counted < p.needed;
+        // Short even with the shared days is said once, by the presence check.
+        let needs_shared =
+            p.shared_counted > 0 && p.total >= p.needed && p.total - p.shared_counted < p.needed;
         if !derived {
             write!(
                 msg,
@@ -934,7 +936,9 @@ pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
             .ok();
             // The owner's day stays. `earliest` is counted without the shared days.
             if needs_shared {
-                let safe = match p.earliest.as_deref() {
+                // Searched from the typed day, also a past one: never a day before it.
+                let from_sign = presence(pr, sign, &trip_spans(a), &temp_spans(a), sign);
+                let safe = match from_sign.and_then(|p| p.earliest).as_deref() {
                     Some(day) => format!(": the first day with enough days is {day}"),
                     None => String::new(),
                 };

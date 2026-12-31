@@ -5,7 +5,7 @@
 //! folder (mode 600) and opened on this Mac; never published. Its
 //! Content-Security-Policy lets it load nothing from the network. Pure.
 
-use super::answers::{Answers, judge_answers, parse_day, questions};
+use super::answers::{Answers, country_warning, judge_answers, parse_day, questions};
 use super::draft::{Coverage, Row};
 use serde_json::Value;
 
@@ -286,6 +286,10 @@ pub fn evidence_page(x: &EvidenceInput) -> String {
                 ))
                 .collect::<String>()
         ),
+    };
+    let police = match country_warning(x.answers, x.today) {
+        Some(w) => format!("{police}<p><b>Check:</b> {}</p>", esc(&w)),
+        None => police,
     };
     // Certificates follow from where the owner was, at home or on a trip.
     let open_home = super::collect::row_fails(x.answers)

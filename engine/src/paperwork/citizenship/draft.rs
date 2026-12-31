@@ -5,7 +5,9 @@
 //! `status` says, per question, what is filled, from which source, and what
 //! is still open. File parts take paths and never print a value.
 
-use super::answers::{Answers, Finding, get, judge_answers, questions, shared_day_warning};
+use super::answers::{
+    Answers, Finding, country_warning, get, judge_answers, questions, shared_day_warning,
+};
 use super::judge::KINDS;
 use crate::paperwork::vault;
 use serde::Serialize;
@@ -293,6 +295,15 @@ pub fn status(a: &Answers, today: &str) -> Vec<Row> {
                 // Done, but the owner still has to read it.
                 _ if k == "trips" => shared_day_warning(a, today).unwrap_or_default(),
                 _ => String::new(),
+            };
+            // Certificates follow the trips, so a country the files named otherwise shows here.
+            let note = match (k == "police_certificates")
+                .then(|| country_warning(a, today))
+                .flatten()
+            {
+                Some(w) if note.is_empty() => w,
+                Some(w) => format!("{note}; {w}"),
+                None => note,
             };
             Row {
                 id: k.into(),

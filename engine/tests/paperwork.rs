@@ -1314,3 +1314,59 @@ fn a_saved_date_far_in_the_future_gives_no_count_and_status_still_works() {
     let said = store::presence(&proc_(), &ps, Some("9999-12-31"), today()).unwrap_err();
     assert!(said.contains("1900 to 2100"), "{said}");
 }
+
+/// Two days that trips share: the words are plural, and `show` says why the step is open.
+#[test]
+fn shared_days_are_said_in_the_plural_and_show_says_why() {
+    let u = home();
+    store::update(&u, P, |ps, _| {
+        store::set_field(ps, "pr_date", "2027-02-15")?;
+        for (left, back) in [
+            ("2028-03-01", "2028-03-10"),
+            ("2028-03-10", "2028-03-15"),
+            ("2028-03-15", "2028-03-20"),
+        ] {
+            store::add_trip(ps, left, back, "")?;
+        }
+        Ok(())
+    })
+    .unwrap();
+    let text = agent(&u, &["presence", P]).said;
+    assert!(text.contains("trips share days"), "{text}");
+    assert!(text.contains("came home on those days"), "{text}");
+    let shown = owner(&u, &["presence", P, "--reveal"], &[]).said;
+    assert!(
+        shown.contains("trips share days: 2 of the days counted are shared days"),
+        "{shown}"
+    );
+    let why = item(&ps_of(&u).unwrap(), "presence").why.unwrap();
+    assert!(why.contains("trips share days"), "{why}");
+    let show = agent(&u, &["show", P]).said;
+    assert!(show.contains(&why), "{show}");
+    // No date and no count, only what the law asks for (T4).
+    assert!(!why.contains(|c: char| c.is_ascii_digit()), "{why}");
+}
+
+/// Kept on purpose (#74): a saved sign day between the official day and the safe day stays
+/// "not certain", though the person may have come home that day.
+#[test]
+fn a_saved_sign_day_that_needs_a_shared_day_stays_not_certain() {
+    let mut ps = fresh();
+    ps.fields.insert("pr_date".into(), "2027-02-15".into());
+    for (left, back) in [("2028-03-01", "2028-03-10"), ("2028-03-10", "2028-03-20")] {
+        store::add_trip(&mut ps, left, back, "").unwrap();
+    }
+    let at = |ps: &ProcessState| {
+        store::presence(&proc_(), ps, None, today())
+            .unwrap()
+            .unwrap()
+    };
+    let safe = at(&ps).earliest.unwrap();
+    let official = at(&ps).earliest_with_shared.unwrap();
+    assert!(official < safe);
+    ps.fields.insert("sign_date".into(), official);
+    assert!(!at(&ps).met && at(&ps).needs_shared_day);
+    // It clears when the day is moved to the safe day.
+    ps.fields.insert("sign_date".into(), safe);
+    assert!(at(&ps).met && !at(&ps).needs_shared_day);
+}

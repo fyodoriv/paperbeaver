@@ -173,7 +173,7 @@ since the PR date, because each wrong day moves the count by 1.
   - a row with no day, or one an older version answered;
   - a row not read from before the 5-year window, or a one-day trip whose row had no start day
     or no end day.
-- **A trip in another country than the files showed warns.** A `put` can change a stay's
+- **A trip in another country than the files showed warns** (in `put`, `answers`, `police`, `status` and the evidence page). A `put` can change a stay's
   country, and so can a later file. `answers` and `police` name it. Police certificates follow
   the trips. Ask the owner which country is right, then `put` it. If a file was wrong, the
   warning can stay.
@@ -182,7 +182,9 @@ since the PR date, because each wrong day moves the count by 1.
   whole absence. A true homecoming keeps this warning; it does not block. A trip that ends the
   day it starts shares no day. A sign day that the tool works out counts these days as days
   abroad. A sign day you `put` stays, and the warning says how many of its days are shared days.
-  If it needs them, the warning calls the day too early and names the first safe day.
+  If it needs them, the warning calls the day too early and names the first safe day from that day
+  on. A day that is short even with them is a `presence` FAIL only. A `put` of trips, `sign_date`,
+  `pr_date` or `temp_periods` prints this warning.
 - **Lease and LinkedIn rows stay with their file.** A collect replaces only the rows of the files
   it reads. An open row closes in two ways only: its own file (same name and folder) is read again
   and is fine, or the owner `put`s that list. A renamed or moved file is a new file, so then only

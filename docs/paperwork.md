@@ -4,7 +4,7 @@ paperbeaver tracks 4 processes on this Mac. Dates, trips and scans are sealed.
 Why and how: [threat-model.md](threat-model.md).
 
 Run private commands **in your own Terminal**. They ask for Touch ID or your login password.
-An agent or a pipe gets only statuses and yes/no.
+An agent or a pipe gets only statuses and yes, no or not certain.
 
 ## The processes
 
@@ -55,6 +55,10 @@ Exit 0 means enough. `--sign` asks for another sign day. Without `--reveal` you 
 "not certain": the days are enough only if you came home on a day that two trips share. If you did
 not, `untrip` both and add one `trip` for the whole absence. `--json` then has `"met": false` and
 `"needs_shared_day": true`.
+
+A `sign_date` you saved between the first day by the official count and the first safe day stays
+"not certain", also when you did come home on the shared day. paperbeaver cannot check that. To clear
+it, move the sign day to the safe day or later, or remove it.
 
 ## 3. Work through the steps
 

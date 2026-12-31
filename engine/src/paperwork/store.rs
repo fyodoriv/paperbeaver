@@ -687,6 +687,17 @@ struct Count {
     total: i64,
 }
 
+impl Presence {
+    /// How to name the shared days this answer stands on: one, or more than one.
+    pub fn shared_words(&self) -> (&'static str, &'static str) {
+        if self.shared_counted > 1 {
+            ("trips share days", "on those days")
+        } else {
+            ("two trips share a day", "that day")
+        }
+    }
+}
+
 // Day counts for any sign day in [lo, hi]: prefix sums over day numbers, so
 // the earliest sign day search stays fast.
 struct Counter {
@@ -1082,7 +1093,10 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                                 format!("{} days · {} needed", count(x.total), count(x.needed))
                             }
                             Some(x) if x.needs_shared_day => {
-                                "not certain: two trips share a day, and you have enough days only if you came home that day".into()
+                                let (trips, that) = x.shared_words();
+                                format!(
+                                    "not certain: {trips}, and you have enough days only if you came home {that}"
+                                )
                             }
                             Some(x) => format!("{} short", plural(x.short_by, "day")),
                         });
@@ -1220,7 +1234,8 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
     })
 }
 
-/// The yes or no on the days, with no date and no count (threat model T4).
+/// The answer on the days (yes, no, or not certain), with no date and no count (threat
+/// model T4).
 pub fn presence_answer(p: &Presence) -> Value {
     json!({"met": p.met, "needed": p.needed, "needs_shared_day": p.needs_shared_day})
 }

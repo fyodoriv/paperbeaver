@@ -3267,6 +3267,29 @@ fn a_changed_country_of_an_answered_stay_is_named() {
     named(&answers_of(&u));
     let (police, _) = run(&u, &["police"]).unwrap();
     assert!(police.contains("Sylvania"), "{police}");
+    // `status` and the police part of the evidence page name the country too.
+    let (status, _) = run(&u, &["status"]).unwrap();
+    let cert = status
+        .lines()
+        .filter(|l| l.contains("police_certificates"))
+        .collect::<String>();
+    assert!(
+        cert.contains("another country") && cert.contains("Sylvania"),
+        "{status}"
+    );
+    let (report, _) = run(&u, &["report"]).unwrap();
+    let path = report
+        .lines()
+        .next()
+        .unwrap()
+        .trim_start_matches("report: ");
+    let page = std::fs::read_to_string(path).unwrap();
+    let part = page.split("<h2>Police certificates</h2>").nth(1).unwrap();
+    let part = part.split("</section>").next().unwrap();
+    assert!(
+        part.contains("another country") && part.contains("Sylvania"),
+        "{part}"
+    );
     // The owner corrects the country, and the file agrees again.
     put_as(&u, "sylvania", &trip("Sylvania"));
     collect_on(&u, "sylvania", &row("Sylvania"), TODAY);
@@ -3453,4 +3476,122 @@ fn restore_keeps_the_newer_country_of_a_shown_stay() {
     // The new country: nothing is left to say.
     let said = put_as(&u, "newer-shown", &trip("Sylvania"));
     assert!(!said.contains("another country"), "{said}");
+}
+
+#[test]
+fn a_put_of_only_the_pr_date_or_the_temporary_days_warns_of_shared_days() {
+    let u = user("put-only");
+    put_as(&u, "put-only", &SHARED);
+    for (tag, text) in [
+        ("pr", "pr_date = \"2024-02-01\"\n"),
+        (
+            "temp",
+            "[[temp_periods]]\nfrom = \"2023-01-01\"\nto = \"2023-02-01\"\n",
+        ),
+    ] {
+        let toml = env().join(format!("put-only-{tag}.toml"));
+        std::fs::write(&toml, text).unwrap();
+        let (said, _) = run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+        assert!(
+            said.contains("two saved trips share these days"),
+            "{tag}: {said}"
+        );
+    }
+}
+
+#[test]
+fn a_past_sign_day_that_is_too_early_names_the_true_first_day() {
+    let u = user("past-sign");
+    put_pr(&u, "past-sign", "2023-02-01");
+    put_as(&u, "past-sign", &SHARED);
+    // 1,113 days after PR, the first day with enough days, and it is before today.
+    let said = put_sign(&u, "past-sign", "2026-02-17");
+    assert!(said.contains("2026-02-17 is too early"), "{said}");
+    assert!(said.contains("enough days is 2026-02-18"), "{said}");
+}
+
+#[test]
+fn a_sign_day_short_even_with_the_shared_days_is_said_once() {
+    let u = user("short-sign");
+    put_pr(&u, "short-sign", "2024-02-01");
+    put_as(&u, "short-sign", &SHARED);
+    put_sign(&u, "short-sign", "2027-02-10");
+    let out = answers_of(&u);
+    assert!(
+        lines(&out, "FAIL presence").join("").contains("short of"),
+        "{out}"
+    );
+    assert!(!out.contains("too early"), "{out}");
+}
+
+#[test]
+fn a_too_early_day_named_is_never_before_the_typed_day() {
+    let mut seed = 0x9e37_79b9_u64;
+    let mut roll = move |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let first = chrono::NaiveDate::from_ymd_opt(2021, 1, 1).unwrap();
+    let day = |n: u64| A::iso(first + chrono::Duration::days(n as i64));
+    let mut named = 0;
+    for _ in 0..1500 {
+        let mut trips = vec![];
+        let mut at = 400 + roll(600);
+        for _ in 0..1 + roll(4) {
+            let back = at + 1 + roll(400);
+            trips.push(json!({"left": day(at), "returned": day(back), "country": "France"}));
+            // Half of the next trips start on the day this one ends.
+            at = back + roll(2) * roll(200);
+        }
+        let pr = day(roll(300));
+        let spans: Vec<(String, String)> = trips
+            .iter()
+            .map(|t| {
+                let s = |k: &str| t[k].as_str().unwrap().to_string();
+                (s("left"), s("returned"))
+            })
+            .collect();
+        // Type a day near the first day the official count allows.
+        let Some(official) =
+            A::presence(&pr, &pr, &spans, &[], &pr).and_then(|p| p.earliest_with_shared)
+        else {
+            continue;
+        };
+        let near = A::parse_day(&official).unwrap() + chrono::Duration::days(roll(3) as i64);
+        let sign = A::iso(near);
+        let mut a = A::Answers::new();
+        a.insert("pr_date".into(), json!(pr));
+        a.insert("sign_date".into(), json!(sign));
+        a.insert("trips".into(), Value::Array(trips));
+        let Some(said) = A::shared_day_warning(&a, "2026-11-07") else {
+            continue;
+        };
+        if let Some((_, rest)) = said.split_once("the first day with enough days is ") {
+            named += 1;
+            assert!(rest[..10] > sign[..], "{sign}: {said}\n{a:?}");
+        }
+    }
+    assert!(named > 100, "only {named} lists named a day");
+}
+
+#[test]
+fn a_safe_day_before_the_typed_day_is_not_named() {
+    // Days before a long absence are safe, and the typed day after it is not.
+    let mut a = A::Answers::new();
+    a.insert("pr_date".into(), json!("2020-01-01"));
+    a.insert("sign_date".into(), json!("2026-08-01"));
+    a.insert(
+        "trips".into(),
+        json!([
+            {"left": "2023-06-01", "returned": "2024-06-01", "country": "France"},
+            {"left": "2024-06-01", "returned": "2025-06-03", "country": "France"},
+        ]),
+    );
+    let said = A::shared_day_warning(&a, "2024-01-01").unwrap();
+    assert!(said.contains("2026-08-01 is too early"), "{said}");
+    if let Some((_, rest)) = said.split_once("the first day with enough days is ") {
+        assert!(rest[..10] > *"2026-08-01", "{said}");
+    }
 }
