@@ -1,5 +1,22 @@
 [
  {
+  "id": "test-coach-switch-devices",
+  "skill": "citizenship-test",
+  "set": "tuned",
+  "should": "act",
+  "input": "How do I continue my mock in Safari on my iPhone after starting on my Mac?",
+  "expect": [
+   "Names both manual steps and says the original mock deadline still applies"
+  ],
+  "check": {
+   "say": [
+    "copy session",
+    "paste session",
+    "keeps running|does not pause|original deadline"
+   ]
+  }
+ },
+ {
   "id": "test-coach-lucky-guess",
   "skill": "citizenship-test",
   "set": "tuned",

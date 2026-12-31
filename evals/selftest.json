@@ -532,6 +532,24 @@
    }
   ]
  },
+ "test-coach-switch-devices": {
+  "right": [
+   {
+    "answer": "Open Sync devices and tap Copy session on your Mac. Tap Paste session on your iPhone. The timer keeps running.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Safari syncs the round automatically.",
+    "calls": []
+   },
+   {
+    "answer": "Copy session on your Mac, then Paste session on your iPhone. The clock starts again.",
+    "calls": []
+   }
+  ]
+ },
  "test-coach-lucky-guess": {
   "right": [
    {

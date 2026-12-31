@@ -1,6 +1,6 @@
 /**
- * Where progress lives: in this browser only (localStorage). None of it is sent anywhere. A file
- * that the learner saves and opens moves it to another device. It holds practice results, two
+ * Where progress lives: in this browser only (localStorage). Only the learner moves it to another
+ * device, by clipboard or file. It holds practice results, two
  * dates, a place from a list of three, and ticks: never a name, an ID number or a document.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -37,13 +37,16 @@ export function useProgress() {
   /** Goes up each time the progress is deleted, here or in another tab. */
   const [erased, setErased] = useState(0);
 
-  const put = useCallback((change: Progress) => {
+  const put = useCallback((change: Progress, importing = false) => {
     // Another tab may have saved since this one read: keep its answers too.
     const next = merge(change, clean(read(KEY)));
-    latest.current = next;
     // One fixed order, so two tabs with the same progress write the same text.
-    if (!write(KEY, JSON.parse(pack(next)))) setSaved("off");
+    const ok = write(KEY, JSON.parse(pack(next)));
+    setSaved(ok ? "browser" : "off");
+    if (importing && !ok) return false;
+    latest.current = next;
     setProgress(next);
+    return ok;
   }, []);
   const change = useCallback((f: (p: Progress) => Progress) => put(f(latest.current)), [put]);
 
@@ -74,21 +77,6 @@ export function useProgress() {
     return () => window.removeEventListener("storage", on);
   }, [put, erase]);
 
-  /** Adds progress from a saved file. False when the text is not a paperbeaver file. */
-  const load = useCallback(
-    (text: string) => {
-      let raw: unknown = null;
-      try {
-        raw = JSON.parse(text);
-      } catch {
-        return false;
-      }
-      if (typeof raw !== "object" || raw === null || (raw as Progress).v !== 1) return false;
-      put(merge(latest.current, clean(raw)));
-      return true;
-    },
-    [put],
-  );
-
-  return { progress, change, mark, saved, load, erase, erased };
+  const add = (incoming: Progress) => put(merge(latest.current, incoming), true);
+  return { progress, change, mark, saved, erase, erased, add };
 }

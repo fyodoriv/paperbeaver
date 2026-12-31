@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Tap, tapTime } from "../tap";
 import { Bar, Button, Out } from "../ui/kit";
 import {
+  answer,
   type Choice,
   CROWN,
   EXAM,
@@ -23,6 +24,10 @@ export interface Item extends Choice {
 }
 /** Saved in this browser as it changes, so a refresh never loses a test. */
 export interface Run {
+  /** One round across device switches. Older browser saves have neither field. */
+  id?: number;
+  revision?: number;
+  finishedAt?: number;
   mode: "mock" | "practice";
   title: string;
   items: Item[];
@@ -38,6 +43,15 @@ export const makeItem = (id: string, random = Math.random): Item => ({
 });
 export const isRight = (x: Item) => x.pick === question(x.id)?.answers[0];
 export const score = (items: Item[]) => items.filter(isRight).length;
+
+/** Grade the picked answers once, against the history that went with the round. */
+export function gradeMock(p: Progress, r: Run, at: number): Progress {
+  const round = r.id ?? r.ends;
+  const picked = r.items.filter((x) => x.pick !== null);
+  const next = picked.reduce((q, x) => answer(q, x.id, isRight(x), at, { ...x, round }), p);
+  const mark = { at, right: score(r.items), of: r.items.length, round, revision: r.revision ?? 0 };
+  return { ...next, mocks: [...next.mocks, mark].slice(-50) };
+}
 
 /** A saved run is used only when every part of it still makes sense. */
 export function cleanRun(raw: unknown): Run | null {
@@ -212,6 +226,7 @@ export function Session({
   };
   const keys = useRef((_: KeyboardEvent) => {});
   keys.current = (e) => {
+    if (e.target instanceof HTMLInputElement) return;
     if (asking || e.metaKey || e.ctrlKey || e.altKey) return;
     const o = it.options[Number(e.key) - 1];
     if (o && !shown) pick(o);
@@ -362,7 +377,9 @@ export function Result({
   more,
   home,
   again,
+  sync,
 }: {
+  sync: ReactNode;
   run: Run;
   guesses: Guesses;
   left: number;
@@ -423,6 +440,7 @@ export function Result({
         <Button onClick={home}>Back to today</Button>
         {mock && <Button onClick={again}>Take another mock test</Button>}
       </div>
+      {sync}
       {wrong.length > 0 && <h2>Review what you missed ({wrong.length})</h2>}
       {wrong.map(card)}
       {right > 0 && <h2>Review what you got right ({right})</h2>}

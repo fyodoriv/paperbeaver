@@ -17,6 +17,10 @@ Never ask for a UCI, an application number or any ID number. If one appears, do 
    If reviews are due, **New questions only** saves the reviews for later.
 4. For a lucky guess, tap **I guessed** after picking a mock answer, on a correct practice answer
    or in the results. A correct guess keeps its point and returns in **Today**. Tap again to undo.
+5. To switch devices, open **Sync devices** and tap **Copy session**. On the other device,
+   open **Sync devices** and tap **Paste session**. Repeat each time you switch. The mock timer
+   keeps running. Without a shared clipboard, save a file on one device and add it on the other.
+   Never ask for the copied text.
 
 ## Quiz in chat
 

@@ -90,6 +90,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 test("a full mock test: no hints during it, pass mark and review after it", () => {
@@ -951,4 +952,376 @@ test("a key press after a scroll in the open box keeps its own time", () => {
   beat();
   click("Finish and see the score");
   expect(screen.getByText("0 of 20")).toBeTruthy();
+});
+
+/** Each switch starts a fresh browser. Only the copied text travels between them. */
+function devices() {
+  let text = "";
+  vi.stubGlobal("navigator", {
+    ...navigator,
+    clipboard: {
+      writeText: async (s: string) => {
+        text = s;
+      },
+      readText: async () => text,
+    },
+  });
+  const open = (storage: Record<string, string> = {}) => {
+    cleanup();
+    localStorage.clear();
+    for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v);
+    history.replaceState(null, "", "#today");
+    render(<App now={now} />);
+  };
+  const sync = async (name: string) => {
+    const summary = screen.getByText("Sync devices").closest("details");
+    if (!summary?.open) fireEvent.click(screen.getByText("Sync devices"));
+    await act(async () => {
+      click(name);
+    });
+  };
+  open();
+  return {
+    open,
+    copy: async () => {
+      await sync("Copy session");
+      return text;
+    },
+    paste: async (s = text) => {
+      text = s;
+      await sync("Paste session");
+    },
+    round: () => JSON.parse(localStorage.getItem("paperbeaver-run") ?? "null"),
+    history: () => JSON.parse(localStorage.getItem("paperbeaver-progress") ?? "null"),
+  };
+}
+
+test("sync practice both ways keeps picks, guesses and progress and rejects an older round", async () => {
+  const d = devices();
+  localStorage.setItem("unrelated", "do not copy");
+  click("Start today’s questions");
+  const first = asked();
+  choose(first.answers[0]);
+  click("I guessed");
+  click("Next");
+  const round = d.round();
+  const mac = { ...localStorage };
+  const early = await d.copy();
+  expect(early).not.toContain("do not copy");
+  const other = QUESTIONS.find((q) => q.id !== first.id && q.id !== asked().id) as Question;
+  d.open({ "paperbeaver-progress": pack(answer(EMPTY, other.id, true, NOW)) });
+  await d.paste();
+  expect(d.round()).toEqual(round);
+  expect(d.history().cards[first.id].guess.on).toBe(true);
+  choose(right()[1]);
+  const later = d.round();
+  await d.copy();
+  d.open(mac);
+  await d.paste();
+  expect(d.round()).toEqual(later);
+  expect(d.history().cards[other.id].right).toBe(1);
+  await d.paste(early);
+  expect(d.round()).toEqual(later);
+});
+
+test("sync mock both ways preserves the deadline and pending guesses, then imports a score once", async () => {
+  const d = devices();
+  click("Take a mock test");
+  const first = asked();
+  choose(first.answers[0]);
+  click("I guessed");
+  const mac = { ...localStorage };
+  const active = await d.copy();
+  time += 60_000;
+  d.open();
+  await d.paste();
+  expect(screen.getByRole("timer").textContent).toBe("44:00 left");
+  expect(control("I guessed").getAttribute("aria-pressed")).toBe("true");
+  expect(page()).not.toContain(first.why);
+  click("Next");
+  choose(right()[0]);
+  const round = d.round();
+  const phone = { ...localStorage };
+  await d.copy();
+  d.open(mac);
+  await d.paste();
+  expect(d.round()).toEqual(round);
+  expect(Object.keys(d.history().cards)).toHaveLength(0);
+  time = round.ends + 1;
+  cleanup();
+  render(<App now={now} />);
+  expect(screen.getByText("2 of 20")).toBeTruthy();
+  await d.copy();
+  d.open(phone);
+  await d.paste();
+  await d.paste();
+  await d.paste(active);
+  expect(d.round().done.items).toEqual(round.items);
+  expect(d.history().mocks).toMatchObject([{ at: round.ends, right: 2 }]);
+  expect(d.history().cards[first.id].guess.on).toBe(true);
+});
+
+test("sync rejects a broken transfer and protects a different open mock", async () => {
+  const d = devices();
+  click("Start today’s questions");
+  choose(right()[0]);
+  const practice = await d.copy();
+  d.open();
+  click("Take a mock test");
+  choose(right()[0]);
+  const mock = d.round();
+  const broken = JSON.parse(practice);
+  broken.round.run.items[0].options = ["bogus"];
+  await d.paste(JSON.stringify(broken));
+  expect(d.history()).toBeNull();
+  expect(d.round()).toEqual(mock);
+  await d.paste(practice);
+  expect(d.round()).toEqual(mock);
+  expect(page()).toContain("Finish or stop");
+});
+
+test("sync a stale timeout cannot undo a corrected mock answer or duplicate its score", async () => {
+  const d = devices();
+  click("Take a mock test");
+  const first = asked();
+  choose(first.answers[1]);
+  const stale = { ...localStorage };
+  await d.copy();
+  d.open();
+  await d.paste();
+  choose(first.answers[0]);
+  click("I guessed");
+  for (let i = 1; i < 20; i++) click(i === 1 ? "Next" : "Skip");
+  click("Finish");
+  beat();
+  click("Finish and see the score");
+  const finished = { ...localStorage };
+  const good = await d.copy();
+  time += EXAM.minutes * 60_000;
+  d.open(stale);
+  click("See the score");
+  const expired = await d.copy();
+  await d.paste(good);
+  expect(d.history().cards[first.id].last).toBe(true);
+  d.open(finished);
+  await d.paste(expired);
+  expect(d.history().cards[first.id].guess.on).toBe(true);
+  expect(d.history().mocks).toMatchObject([{ right: 1 }]);
+  expect(d.round().done.items[0].pick).toBe(first.answers[0]);
+});
+
+test.each(["paperbeaver-run", "paperbeaver-progress"])(
+  "sync reports a failed %s write and a retry survives reload",
+  async (key) => {
+    const d = devices();
+    click("Start today’s questions");
+    choose(right()[0]);
+    const round = d.round();
+    await d.copy();
+    d.open();
+    const write = Storage.prototype.setItem;
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, k, v) {
+      if (k === key) throw Error("full");
+      write.call(this, k, v);
+    });
+    await d.paste();
+    expect(screen.getByText(/Could not save/)).toBeTruthy();
+    expect(d.round()).toBeNull();
+    blocked.mockRestore();
+    await d.paste();
+    cleanup();
+    render(<App now={now} />);
+    expect(d.round()).toEqual(round);
+    expect(d.history().cards[round.items[0].id].right).toBe(1);
+  },
+);
+
+test("sync keeps a newer practice review when adding an older result", async () => {
+  studied(1);
+  const older = { ...localStorage };
+  const d = devices();
+  const complete = async () => {
+    d.open(older);
+    click("Keep studying");
+    choose(right()[0]);
+    click("Finish");
+    return d.copy();
+  };
+  const first = await complete();
+  time += 60000;
+  await complete();
+  const last = d.round();
+  await d.paste(first);
+  expect(d.round()).toEqual(last);
+});
+
+test("sync waits for the paste decision even if a mock expires during it", async () => {
+  const d = devices();
+  const other = answer(EMPTY, QUESTIONS[0].id, true, NOW);
+  click("Take a mock test");
+  let resolve!: (text: string) => void;
+  vi.spyOn(navigator.clipboard, "readText").mockReturnValue(
+    new Promise<string>((r) => {
+      resolve = r;
+    }),
+  );
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  choose(right()[0]);
+  await d.paste();
+  time += EXAM.minutes * 60000;
+  act(() => {
+    vi.advanceTimersByTime(1100);
+  });
+  expect(d.round().done.timedOut).toBe(true);
+  await act(async () => {
+    resolve(pack({ ...other, ticks: { example: { t: NOW, on: true } } }));
+  });
+  expect(d.history().ticks.example).toBeTruthy();
+});
+
+test("sync a mock never starts with extra time if the receiving clock is behind", async () => {
+  const d = devices();
+  click("Take a mock test");
+  const round = d.round();
+  await d.copy();
+  d.open();
+  time -= 60_000;
+  await d.paste();
+  expect(screen.getByText(/Check the date and time/)).toBeTruthy();
+  expect(d.round()).toBeNull();
+  time = NOW;
+  await d.paste();
+  expect(d.round().ends).toBe(round.ends);
+});
+
+test("sync lets the learner paste directly when Safari blocks a clipboard read", async () => {
+  const d = devices();
+  click("Take a mock test");
+  const round = d.round();
+  const text = await d.copy();
+  d.open();
+  vi.spyOn(navigator.clipboard, "readText").mockRejectedValue(Error("permission"));
+  await d.paste();
+  fireEvent.paste(screen.getByLabelText("Paste session here"), { clipboardData: { getData: () => text } });
+  expect(d.round()).toEqual(round);
+  expect(page()).not.toContain(text);
+});
+
+test("sync after zero scores newer picks once even when an abandoned copy already expired", async () => {
+  const d = devices();
+  click("Take a mock test");
+  const first = asked();
+  choose(first.answers[1]);
+  const mac = { ...localStorage };
+  await d.copy();
+  d.open();
+  await d.paste();
+  choose(first.answers[0]);
+  click("Next");
+  choose(right()[0]);
+  await d.copy();
+  time += EXAM.minutes * 60000;
+  d.open(mac);
+  click("See the score");
+  expect(screen.getByText("0 of 20")).toBeTruthy();
+  await d.paste();
+  await d.paste();
+  expect(d.history().mocks).toMatchObject([{ right: 2 }]);
+  expect(d.history().cards[first.id]).toMatchObject({ right: 1, wrong: 0 });
+  expect(d.round().done.timedOut).toBe(true);
+  expect(screen.getByText("2 of 20")).toBeTruthy();
+});
+
+test("sync a timeout with identical picks keeps the early review and later practice", async () => {
+  const d = devices();
+  click("Take a mock test");
+  const first = asked();
+  choose(first.answers[1]);
+  for (let i = 1; i < 20; i++) click(i === 1 ? "Next" : "Skip");
+  const mac = { ...localStorage };
+  await d.copy();
+  d.open();
+  await d.paste();
+  click("Finish");
+  beat();
+  click("Finish and see the score");
+  const result = { ...localStorage };
+  click("Back to today");
+  click("Practice");
+  click("Repeat missed questions");
+  choose(first.answers[0]);
+  click("Finish");
+  const practiced = { ...localStorage };
+  time += EXAM.minutes * 60000;
+  d.open(mac);
+  click("See the score");
+  const stale = await d.copy();
+  d.open(practiced);
+  await d.paste(stale);
+  expect(d.history().cards[first.id].last).toBe(true);
+  d.open(result);
+  await d.paste(stale);
+  expect(d.round().done.timedOut).toBeUndefined();
+});
+
+test("sync a pending Safari paste cannot bring back progress after deletion", async () => {
+  const d = devices();
+  click("Take a mock test");
+  const text = await d.copy();
+  d.open();
+  let resolve!: (text: string) => void;
+  vi.spyOn(navigator.clipboard, "readText").mockReturnValue(
+    new Promise<string>((r) => {
+      resolve = r;
+    }),
+  );
+  await d.paste();
+  click("Delete my data");
+  click("Delete everything");
+  await act(async () => {
+    resolve(text);
+  });
+  expect(d.round()).toBeNull();
+  expect(d.history()).toBeNull();
+});
+
+test("sync keeps later practice but replaces the expired copy’s wrong grade", async () => {
+  const d = devices();
+  click("Take a mock test");
+  const first = asked();
+  choose(first.answers[1]);
+  const mac = { ...localStorage };
+  await d.copy();
+  d.open();
+  await d.paste();
+  choose(first.answers[0]);
+  for (let i = 1; i < 20; i++) click(i === 1 ? "Next" : "Skip");
+  click("Finish");
+  beat();
+  click("Finish and see the score");
+  await d.copy();
+  time += EXAM.minutes * 60_000;
+  d.open(mac);
+  click("See the score");
+  click("Back to today");
+  click("Practice");
+  click("Repeat missed questions");
+  choose(first.answers[0]);
+  click("Finish");
+  await d.paste();
+  await d.paste();
+  expect(d.history().cards[first.id]).toMatchObject({ last: true, right: 2, wrong: 0, box: 1 });
+});
+
+test("sync keyboard input cannot answer a question, and old copy messages clear", async () => {
+  const d = devices();
+  click("Start today’s questions");
+  vi.spyOn(navigator.clipboard, "readText").mockRejectedValue(Error("permission"));
+  await d.paste();
+  fireEvent.keyDown(screen.getByLabelText("Paste session here"), { key: "1" });
+  expect(d.round().items[0].pick).toBeNull();
+  await d.copy();
+  expect(screen.getByText(/Copied\. Tap/)).toBeTruthy();
+  choose(right()[0]);
+  expect(screen.queryByText(/Copied\. Tap/)).toBeNull();
 });
