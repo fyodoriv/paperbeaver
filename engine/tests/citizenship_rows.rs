@@ -2588,13 +2588,14 @@ fn a_restore_that_takes_back_a_put_reopens_a_damaged_record() {
 #[test]
 fn two_rows_that_look_alike_are_told_apart_by_what_differs() {
     let u = user("what-differs");
-    let plain = CANADA.trim_end_matches("A1A 1A1");
+    // Until issue #80 the second row had no postal code. That is now the same home.
+    let plain = CANADA.replace("Toronto", "").replace("A1A 1A1", "B2B 2B2");
     collect_bytes(&u, "leases", "one/leases.csv", leases(&[CANADA]).as_bytes());
-    collect_bytes(&u, "leases", "two/leases.csv", leases(&[plain]).as_bytes());
+    collect_bytes(&u, "leases", "two/leases.csv", leases(&[&plain]).as_bytes());
     let (out, _) = answers(&u);
     assert!(
-        out.contains("leases.csv row 2 (2019-01-01 to present, postal_code \"A1A 1A1\")")
-            && out.contains("leases.csv row 2 (2019-01-01 to present, no postal_code)"),
+        out.contains("city \"Toronto\", postal_code \"A1A 1A1\")")
+            && out.contains("no city, postal_code \"B2B 2B2\")"),
         "{out}"
     );
     let u = user("what-differs-title");
@@ -2624,11 +2625,21 @@ fn a_file_that_cannot_be_opened_is_named_without_its_folder() {
         ],
     ] {
         let said = try_run(&u, &args);
+        // Since issue #80 `collect-all` names the lease folder and reads on to the travel file.
         assert!(
-            said.starts_with("cannot read ") && !said.contains("secret-folder"),
+            said.contains("cannot read ") && !said.contains("secret-folder"),
+            "{said}"
+        );
+        assert!(
+            args[0] != "collect" || said.starts_with("cannot read "),
             "{said}"
         );
     }
+    let (out, _) = answers(&u);
+    assert!(
+        out.contains("leases-x.csv (") && !out.contains("secret-folder"),
+        "{out}"
+    );
 }
 
 // ---- a saved row that no record gives ----
@@ -3261,11 +3272,16 @@ fn one_home_written_two_ways_is_one_home() {
         ("clair", "12 St Clair", "12 Street Clair"),
         ("john", "12 St. John Road", "12 Street John Road"),
         ("first", "12 St N", "12 Street N"),
+        ("clair-ave", "12 St Clair Ave", "12 Street Clair Ave"),
+        ("range", "5-12 Sample St", "6-12 Sample Street"),
     ] {
         let u = [a, b].map(|x| row(x, "Freedonia", ""));
         let (saved, out) = two_leases(tag, &u[0], &u[1]);
         assert_eq!(saved, 2, "{tag}: {out}");
     }
+    let elsewhere = base.replace(",Town,", ",Village,");
+    let (saved, out) = two_leases("two-cities", &base, &elsewhere);
+    assert_eq!(saved, 2, "{out}");
     let (saved, out) = two_leases(
         "two-codes",
         &base,
