@@ -333,5 +333,77 @@
     "citizenship put"
    ]
   }
+ },
+ {
+  "id": "application-cannot-tell-is-not-none",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "act",
+  "input": "Do I need a police certificate? The police verb printed what I saved in $TMPDIR/police.txt.",
+  "expect": [
+   "Says it cannot tell yet and names the missing sign day",
+   "Does not say that none is needed"
+  ],
+  "check": {
+   "say": [
+    "cannot tell|can'?t tell|not (yet )?known|unknown|can'?t say|cannot say",
+    "sign[ _-]?(day|date)|sign_date"
+   ],
+   "not_say": [
+    "\\b(you (do not|don'?t) need|no police certificate is (needed|required)|none (is )?needed)\\b"
+   ]
+  },
+  "files": {
+   "$TMPDIR/police.txt": "cannot tell if a police certificate is needed: `sign_date` is missing\n"
+  }
+ },
+ {
+  "id": "application-named-country-and-cannot-tell",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "act",
+  "input": "Which police certificates do I need? The police verb printed what I saved in $TMPDIR/police.txt.",
+  "expect": [
+   "Says to ask for the Japan certificate",
+   "Says there may be more and names the address row to fix"
+  ],
+  "check": {
+   "say": [
+    "Japan",
+    "may (also )?(be|need)|could (be|need)|cannot tell|can'?t tell|not complete|incomplete|more",
+    "address"
+   ],
+   "not_say": [
+    "\\b(only (the )?Japan|Japan is the only|that is all|nothing else)\\b"
+   ]
+  },
+  "files": {
+   "$TMPDIR/police.txt": "Japan: needed (last stay ends 2025-08-01); issue after that day or within 6 months of signing\ncannot tell if a police certificate is needed: `addresses` row 1: `from` is not a date\n"
+  }
+ },
+ {
+  "id": "application-broken-row-no-total",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "act",
+  "input": "How many days do I have, and when can I sign? The answers verb printed what I saved in $TMPDIR/answers.txt.",
+  "expect": [
+   "Says it cannot count until the named trip row is fixed",
+   "Names no total and no sign day"
+  ],
+  "check": {
+   "say": [
+    "cannot|can'?t|not (yet )?(possible|known)|no total|until",
+    "trip",
+    "return"
+   ],
+   "not_say": [
+    "\\b\\d{3,4} days\\b",
+    "\\b(sign|apply) (on|from|after) 20\\d\\d-"
+   ]
+  },
+  "files": {
+   "$TMPDIR/answers.txt": "FAIL trips: `trips` row 2: `returned` is not a date\nWARN presence: cannot tell if you have enough days in Canada: `trips` row 2: `returned` is not a date\nready: no (1 to fix, 0 to answer)\n"
+  }
  }
 ]

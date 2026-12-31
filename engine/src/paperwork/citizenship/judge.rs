@@ -18,14 +18,15 @@
 //! Errors (usage included) come back as `Err`, exit 2.
 
 use super::answers::{
-    Answers, OLDER_ROW, READER, answered_warnings, country_name, country_warning, judge_answers,
-    judge_screen, police_countries, questions, shared_day_warning, uncovered_text,
+    Answers, OLDER_ROW, READER, answered_warnings, country_name, country_warning, day_fault,
+    judge_answers, judge_screen, police_countries, presence_unknown, questions, shared_day_warning,
+    uncovered_text,
 };
 use super::collect::{self as c, Partial};
 use super::draft::{
-    self, add_proof, answers_file, citizenship_dir, coverage, keep_version, list_versions, merge,
-    open_scratch, read_answers, read_proof, sealed, status, upgrade_marks, versions_dir,
-    write_answers,
+    self, add_proof, answers_file, citizenship_dir, coverage, drop_stale, keep_version,
+    list_versions, merge, open_scratch, read_answers, read_proof, sealed, status, upgrade_marks,
+    versions_dir, write_answers,
 };
 use super::evidence::{EvidenceInput, evidence_page};
 use super::safe::{check_part, masked};
@@ -401,7 +402,12 @@ pub fn run_as(
                 if keys.iter().any(|k| k == "trips") {
                     settle_nomads(&before, &mut next, today);
                     next.insert("_put_day".into(), today.into());
-                    rederive_sign_day(&mut next, today)?;
+                }
+                let key = vault::ensure_key()?;
+                let taken = drop_stale(&mut next, &key);
+                let shared = keys.iter().any(|k| k == "trips") && shared_day_warning(&next, today).is_some();
+                if shared || next.contains_key("_taken") {
+                    rederive(&mut next, today, &key);
                 }
                 let v = keep_version(&file, 100)?;
                 write_answers(&file, &next)?;
@@ -412,11 +418,20 @@ pub fn run_as(
                 );
                 let put = |key: &str| keys.iter().any(|k| k == key);
                 let stays = if put("trips") { answered_warnings(&next, today) } else { Vec::new() };
-                // A new sign day can need the shared days too.
-                let shared = (put("trips") || put("sign_date"))
+                // Each of these changes the day count, so it can come to need the shared days.
+                let shared = ["trips", "sign_date", "pr_date", "temp_periods"]
+                    .into_iter()
+                    .any(put)
                     .then(|| shared_day_warning(&next, today))
                     .flatten();
-                for w in stays.into_iter().chain(shared) {
+                let years = keys
+                    .iter()
+                    .filter(|k| odd_day(k, &part[k.as_str()]))
+                    .map(|k| format!("{k}: a date here is not a day from 1900 to 2100: check it"));
+                if let Some(why) = taken {
+                    write!(said, "\nthe worked-out sign day was taken away: {why}").unwrap();
+                }
+                for w in years.chain(stays).chain(shared) {
                     write!(said, "\nwarning: {w}").unwrap();
                 }
                 Ok(said)
@@ -463,7 +478,19 @@ pub fn run_as(
                 reveal = line.is_some_and(|l| l.trim() == "reveal");
             }
             let (shown, hidden) = if reveal { (ans, 0) } else { masked(&ans) };
+            let said = load(&file)?.0;
             out = draft::to_toml(&shown);
+            // The same lines as `answers`, so that `show` is never silent about them.
+            for w in [
+                shared_day_warning(&said, today),
+                presence_unknown(&said),
+                police_countries(&said).unknown,
+            ]
+            .into_iter()
+            .flatten()
+            {
+                writeln!(out, "# {w}").unwrap();
+            }
             if hidden > 0 {
                 writeln!(out, "# {} not shown: paperbeaver does not know the field or its form", plural(hidden, "value is", "values are")).unwrap();
             }
@@ -520,15 +547,16 @@ pub fn run_as(
         }
         "police" => {
             let ans = read_answers(&file_of())?;
-            let need = police_countries(&ans);
-            if ans.get("sign_date").is_none() || ans.get("trips").is_none() {
-                out = "needs sign_date and trips first (collect nomads, pr-card)".into();
-            } else if need.is_empty() {
-                out = "no police certificate needed (no 183+ days in a row abroad in the last 4 years, from 18)".into();
-            } else {
-                for (c, l) in need {
-                    writeln!(out, "{c}: needed (last stay ends {l}); issue after that day or within 6 months of signing").unwrap();
+            let police = police_countries(&ans);
+            for (c, l) in &police.need {
+                writeln!(out, "{c}: needed (last stay ends {l}); issue after that day or within 6 months of signing").unwrap();
+            }
+            match police.unknown {
+                Some(why) => out.push_str(&why),
+                None if police.need.is_empty() => {
+                    out = "no police certificate needed (no 183+ days in a row abroad in the last 4 years, from 18)".into();
                 }
+                None => {}
             }
             if let Some(w) = country_warning(&ans, today) {
                 out = format!("{}\n{w}", out.trim_end());
@@ -646,7 +674,7 @@ pub fn run_as(
                     None => missing += 1,
                 }
             }
-            let police = (ans.get("sign_date").is_some() && ans.get("trips").is_some()).then(|| police_countries(&ans));
+            let police = police_countries(&ans);
             let html = evidence_page(&EvidenceInput {
                 answers: &ans,
                 rows: &rows,
@@ -655,7 +683,10 @@ pub fn run_as(
                 images: &images,
                 today,
             });
-            let folder = crate::paperwork::vault::private_dir(file.parent().unwrap_or(&dir))?;
+            let folder = crate::paperwork::vault::private_dir(
+                &crate::paths::private_root(),
+                crate::paperwork::vault::folder_of(&file),
+            )?;
             remove_old_temps(&folder);
             let page = folder.join("evidence.html");
             write_private(&page, html.as_bytes())?;
@@ -963,17 +994,40 @@ fn collect_part(
     }
 }
 
+/// The fields of a draft that hold a day.
+const DAY_FIELDS: &[&str] = &[
+    "birth_date",
+    "pr_date",
+    "sign_date",
+    "from",
+    "to",
+    "left",
+    "returned",
+    "issued",
+    "expires",
+];
+
+/// A day field in a typed value that holds no day a count can use.
+fn odd_day(key: &str, v: &Value) -> bool {
+    match v {
+        Value::Array(a) => a.iter().any(|x| odd_day(key, x)),
+        Value::Object(o) => o.iter().any(|(k, x)| odd_day(k, x)),
+        _ => {
+            // Inside a row an empty day is a missing one, and "present" is an end day.
+            let fine = !key.ends_with("_date")
+                && (v.is_null() || v == "" || (key == "to" && v == "present"));
+            !fine && DAY_FIELDS.contains(&key) && day_fault(Some(v)).is_some()
+        }
+    }
+}
+
 /// A sign day the tool worked out may depend on a day that two new trips share: work it
 /// out again. A day the owner wrote is kept by `merge`.
-fn rederive_sign_day(next: &mut Answers, today: &str) -> Result<(), String> {
-    if shared_day_warning(next, today).is_none() {
-        return Ok(());
-    }
-    let key = vault::ensure_key()?;
-    let mut derived = c::derive(next, &[], today, &key);
+fn rederive(next: &mut Answers, today: &str, key: &[u8; 32]) {
+    let mut derived = c::derive(next, &[], today, key);
     derived.retain(|k, _| matches!(k.as_str(), "sign_date" | "police_certificates"));
-    *next = merge(next, &derived, "derived", Some(today), &key).0;
-    Ok(())
+    *next = merge(next, &derived, "derived", Some(today), key).0;
+    draft::flag_taken(next, false);
 }
 
 /// Reads the files of one kind into the draft. What the nomads files showed is saved with
@@ -1038,6 +1092,7 @@ const LEDGER: &[&str] = &[
     "_settled_rows",
     "_seen",
     "_reader",
+    "_taken",
     "_files",
     "_files_for",
 ];
@@ -1364,13 +1419,22 @@ fn apply(
         }
     }
     let (next, mut added, kept) = merge(&base, &part, kind, Some(today), &key);
-    let derived = c::derive(&next, &[], today, &key);
-    let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
-    added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
+    // First, so that the day count below knows the rows this collect could not read.
+    let mut next = next;
     if let Some(now) = nomads {
         note_nomads(&before, &mut next, now, today, out);
         next.insert("_reader".into(), READER.into());
     }
+    drop_stale(&mut next, &key);
+    let derived = c::derive(&next, &[], today, &key);
+    let (mut next, der, _) = merge(&next, &derived, "derived", Some(today), &key);
+    added.extend(der.into_iter().map(|k| format!("{k} (derived)")));
+    // Held back for a row: the `put` that answers it works the value out.
+    let has = |k| next.contains_key(k);
+    let day = has("pr_date") && has("trips") && presence_unknown(&next).is_some();
+    let police = has("sign_date") && has("trips") && has("addresses");
+    let held = day || police && police_countries(&next).unknown.is_some();
+    draft::flag_taken(&mut next, held);
     let kept = if kept.is_empty() {
         String::new()
     } else {

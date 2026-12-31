@@ -372,21 +372,54 @@ pub fn where_() -> String {
     format!("macOS Keychain, service {SERVICE}, account {ACCOUNT}")
 }
 
-pub fn private_dir(path: &Path) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(path).map_err(|e| format!("cannot create {}: {e}", path.display()))?;
+/// Makes `path` private. Every folder this makes is mode 700, from its first moment. A folder
+/// below `root` that an older version left open is closed too. `root` is the private folder
+/// the caller works under: it and every folder above it are the owner's and never change.
+pub fn private_dir(root: &Path, path: &Path) -> Result<PathBuf, String> {
+    let mut maker = std::fs::DirBuilder::new();
+    maker.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        maker.mode(0o700);
+    }
+    maker
+        .create(path)
+        .map_err(|e| format!("cannot create {}: {e}", path.display()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
-            .map_err(|e| format!("cannot protect {}: {e}", path.display()))?;
+        let keep = crate::paths::resolve_path(root);
+        // Below the root by its real place, or by its name: a link inside the root still
+        // closes what it points to, but never the root or a folder above it.
+        let below = |folder: &&Path| {
+            let real = crate::paths::resolve_path(folder);
+            let named = folder.starts_with(root)
+                && !folder
+                    .components()
+                    .any(|c| c == std::path::Component::ParentDir);
+            !keep.starts_with(&real) && (named || real.starts_with(&keep))
+        };
+        for folder in path.ancestors().take_while(below) {
+            std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
+                .map_err(|e| format!("cannot protect {}: {e}", folder.display()))?;
+        }
     }
     Ok(path.to_path_buf())
+}
+
+/// The folder a file is in. A bare file name is in the one the command runs in.
+pub fn folder_of(path: &Path) -> &Path {
+    match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    }
 }
 
 /// The new file is on disk (fsync) before it replaces the old one, and the
 /// folder after: a power cut leaves the old file or the new one.
 pub fn write_sealed(path: &Path, plain: &[u8], purpose: &str) -> Result<(), String> {
-    let folder = private_dir(path.parent().unwrap_or(Path::new(".")))?;
+    let folder = private_dir(&crate::paths::private_root(), folder_of(path))?;
     let blob = seal(&ensure_key()?, plain, purpose);
     let tmp = PathBuf::from(format!("{}.{}.tmp", path.display(), to_hex(&random(4))));
     let err = |e: std::io::Error| format!("cannot write {}: {e}", path.display());

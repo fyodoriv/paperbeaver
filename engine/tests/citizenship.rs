@@ -239,6 +239,85 @@ fn older_than_55_needs_no_language_and_yes_text_counts() {
 }
 
 #[test]
+fn a_home_elsewhere_between_two_touching_trips_does_not_split_them() {
+    let a: A::Answers = serde_json::from_value(serde_json::json!({
+        "sign_date": "2027-01-01",
+        "trips": [
+            {"left": "2025-01-01", "returned": "2025-04-11", "country": "Mexico"},
+            {"left": "2025-04-11", "returned": "2025-07-20", "country": "Mexico"},
+        ],
+        "addresses": [{"from": "2025-03-01", "to": "2025-03-05", "country": "Peru"}],
+    }))
+    .unwrap();
+    assert_eq!(
+        A::police_countries(&a).need,
+        [("Mexico".to_string(), "2025-07-20".to_string())]
+    );
+}
+
+#[test]
+fn a_needed_police_certificate_fails_with_an_empty_list_and_no_addresses() {
+    let mut a: A::Answers = serde_json::from_value(serde_json::json!({
+        "sign_date": "2027-01-01",
+        "trips": [{"left": "2025-01-01", "returned": "2025-08-01", "country": "Mexico"}],
+        "police_certificates": [],
+    }))
+    .unwrap();
+    for addresses in [None, Some(json!([]))] {
+        if let Some(x) = addresses {
+            a.insert("addresses".into(), x);
+        }
+        let found = A::judge_answers(&a, "2026-12-01");
+        let police: Vec<_> = found.iter().filter(|f| f.id == "police").collect();
+        // The country is named, and so is what cannot be told: the homes are not there.
+        assert!(
+            police.len() == 2
+                && police[0].level == "WARN"
+                && police[0].msg.contains("cannot tell")
+                && police[0].msg.contains("`addresses` is missing")
+                && police[1].level == "FAIL"
+                && police[1].msg.contains("Mexico"),
+            "{:?}",
+            police.iter().map(|f| &f.msg).collect::<Vec<_>>()
+        );
+    }
+    // With no trip that long and no addresses, nothing says that none is needed.
+    a.remove("addresses");
+    a.insert("trips".into(), json!([]));
+    let found = A::judge_answers(&a, "2026-12-01");
+    let police: Vec<_> = found.iter().filter(|f| f.id == "police").collect();
+    assert!(
+        police.len() == 1 && police[0].level == "WARN" && police[0].msg.contains("cannot tell")
+    );
+}
+
+#[test]
+fn a_date_far_in_the_future_fails_and_gives_no_sign_day() {
+    for key in ["pr_date", "sign_date", "birth_date"] {
+        let mut a = base();
+        a.insert(key.into(), json!("9999-12-31"));
+        let found = A::judge_answers(&a, "2026-12-01");
+        assert!(
+            found
+                .iter()
+                .any(|f| f.id == key && f.level == "FAIL" && f.msg.contains("1900 to 2100")),
+            "{key}"
+        );
+        let odd: Vec<&str> = found
+            .iter()
+            .map(|f| f.msg.as_str())
+            .filter(|m| m.contains("+1"))
+            .collect();
+        assert!(odd.is_empty(), "{key}: {odd:?}");
+    }
+    assert!(presence("9999-12-31", "2026-12-01", &[], &[], "2026-12-01").is_none());
+    assert!(presence("2023-01-01", "9999-12-31", &[], &[], "2026-12-01").is_none());
+    let p = presence("2100-12-31", "2100-12-31", &[], &[], "2026-12-01").unwrap();
+    // A day after 2100 is one the tool refuses, so none is named.
+    assert!(p.earliest.is_none());
+}
+
+#[test]
 fn police_skips_origin_before_pr_but_not_after() {
     let mut a = base();
     // Lived in Freedonia right before PR: no certificate for that time.
@@ -246,14 +325,14 @@ fn police_skips_origin_before_pr_but_not_after() {
         json!({"from": "2020-01-01", "to": "2023-08-31", "address": "x", "city": "y", "country": "Freedonia"}),
     );
     a.insert("pr_date".into(), json!("2023-09-01"));
-    assert!(A::police_countries(&a).is_empty());
+    assert!(A::police_countries(&a).need.is_empty());
     // Another country with 183+ days in a row is needed.
     at(&mut a, "trips")
         .as_array_mut()
         .unwrap()
         .push(json!({"left": "2027-01-01", "returned": "2027-07-02", "country": "Sylvania"}));
     assert_eq!(
-        A::police_countries(&a),
+        A::police_countries(&a).need,
         vec![("Sylvania".into(), "2027-07-02".into())]
     );
 }
@@ -999,7 +1078,7 @@ fn paperwork_and_citizenship_count_the_same_days() {
             .collect();
         let now = NaiveDate::parse_from_str(&today, "%Y-%m-%d").unwrap();
         let tracker = store::presence(&p, &ps, Some(&sign), now).unwrap().unwrap();
-        let guided = A::presence(&pr, &sign, &trips, &temps, &today).unwrap();
+        let guided = presence(&pr, &sign, &trips, &temps, &today).unwrap();
         assert_eq!(
             (
                 guided.total,
@@ -1104,7 +1183,7 @@ fn a_short_gap_does_not_break_a_police_stay() {
     let mut a = base();
     a.insert("trips".into(), Value::Array(trips));
     a.insert("sign_date".into(), json!("2026-11-08"));
-    let need = A::police_countries(&a);
+    let need = A::police_countries(&a).need;
     assert!(need.iter().any(|(c, _)| c == "Mexico"), "{need:?}");
 }
 
@@ -1167,12 +1246,32 @@ fn nomads_temporary_days_are_warned_like_trips() {
     );
 }
 
+/// The draft count for rows written as day pairs, through the one function every caller uses.
+fn presence(
+    pr: &str,
+    sign: &str,
+    trips: &[(String, String)],
+    temps: &[(String, String)],
+    today: &str,
+) -> Option<A::Presence> {
+    let mut a = A::Answers::new();
+    a.insert("pr_date".into(), json!(pr));
+    let rows = |v: &[(String, String)], from: &str, to: &str| {
+        v.iter()
+            .map(|(f, t)| json!({ from: f, to: t }))
+            .collect::<Vec<_>>()
+    };
+    a.insert("trips".into(), json!(rows(trips, "left", "returned")));
+    a.insert("temp_periods".into(), json!(rows(temps, "from", "to")));
+    A::count(&a, sign, today)
+}
+
 /// Hand-counted cases of the CIT 0407 rules, so the counter is not only compared with itself.
 #[test]
 fn the_counter_matches_hand_counted_cases() {
     let pair = |a: &str, b: &str| vec![(a.to_string(), b.to_string())];
     let total = |trips: &[(String, String)], temps: &[(String, String)]| {
-        A::presence("2021-01-01", "2024-01-01", trips, temps, "2024-01-01")
+        presence("2021-01-01", "2024-01-01", trips, temps, "2024-01-01")
             .unwrap()
             .total
     };
@@ -1808,6 +1907,51 @@ fn as_older_version(u: &Path) {
     D::write_answers(&file, &a).unwrap();
 }
 
+/// The hand-made history behind the rule above for a lost draft (seeds 482 and 813): the
+/// restored version never saw the unread row, the newest one did, so the row stays open.
+#[test]
+fn restore_with_no_draft_keeps_the_unread_rows_of_the_newest_version() {
+    let u = user("lost-draft-rows");
+    let dir = env().join("lost-draft-rows-files");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = D::answers_file(&u);
+    let put = |name: &str, text: &str| {
+        let p = dir.join(name);
+        std::fs::write(&p, text).unwrap();
+        run(&u, &["put", p.to_str().unwrap()]).unwrap();
+    };
+    put("head.toml", "pr_date = \"2021-06-01\"\n");
+    put("head.toml", "pr_date = \"2021-06-02\"\n");
+    let before_the_row = D::list_versions(&file)[0].clone();
+    let csv = dir.join("nomads.csv");
+    std::fs::write(
+        &csv,
+        "start,end,city,country\n2023-01-01,2023-01-10,City,Mexico\n2023-03-01,,City,Mexico\n",
+    )
+    .unwrap();
+    run(
+        &u,
+        &[
+            "collect",
+            "nomads",
+            csv.to_str().unwrap(),
+            "--today",
+            "2026-06-01",
+        ],
+    )
+    .unwrap();
+    put("head.toml", "pr_date = \"2021-06-03\"\n"); // keeps a version that has the row
+    std::fs::remove_file(&file).unwrap();
+    let (said, _) = run(&u, &["restore", &before_the_row, "--today", "2026-06-02"]).unwrap();
+    assert!(said.contains("the newest kept version"), "{said}");
+    let a = D::read_answers(&file).unwrap();
+    let unread = a
+        .get("_unread")
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    assert!(unread.contains("no full end date"), "{unread}");
+}
+
 /// Made-up true histories, then random orders of collect (whole file, part file, a second
 /// tracker, bad row, swapped days, no country, planned end, a stay beside a trip, failed
 /// file), collect-all, put (whole, partial, shortened), restore over a whole, missing,
@@ -2031,6 +2175,14 @@ fn no_order_of_collects_puts_and_restores_reads_more_days_than_the_truth() {
                             moved.fill(false);
                             // The draft kept before this restore knows nothing.
                             before = known.clone();
+                        }
+                        // With no draft to read (not one started again), `restore` takes the
+                        // record of the files from the newest kept version, so the history
+                        // still knows what that one knew.
+                        if matches!(lose, 1 | 3)
+                            && let Some(newest) = kept.last().and_then(|v| versions.get(v))
+                        {
+                            known.add(newest);
                         }
                         match lose {
                             1 => std::fs::remove_file(&file).unwrap(),
@@ -3145,6 +3297,29 @@ fn a_changed_country_of_an_answered_stay_is_named() {
     named(&answers_of(&u));
     let (police, _) = run(&u, &["police"]).unwrap();
     assert!(police.contains("Sylvania"), "{police}");
+    // `status` and the police part of the evidence page name the country too.
+    let (status, _) = run(&u, &["status"]).unwrap();
+    let cert = status
+        .lines()
+        .filter(|l| l.contains("police_certificates"))
+        .collect::<String>();
+    assert!(
+        cert.contains("another country") && cert.contains("Sylvania"),
+        "{status}"
+    );
+    let (report, _) = run(&u, &["report"]).unwrap();
+    let path = report
+        .lines()
+        .next()
+        .unwrap()
+        .trim_start_matches("report: ");
+    let page = std::fs::read_to_string(path).unwrap();
+    let part = page.split("<h2>Police certificates</h2>").nth(1).unwrap();
+    let part = part.split("</section>").next().unwrap();
+    assert!(
+        part.contains("another country") && part.contains("Sylvania"),
+        "{part}"
+    );
     // The owner corrects the country, and the file agrees again.
     put_as(&u, "sylvania", &trip("Sylvania"));
     collect_on(&u, "sylvania", &row("Sylvania"), TODAY);
@@ -3331,4 +3506,1309 @@ fn restore_keeps_the_newer_country_of_a_shown_stay() {
     // The new country: nothing is left to say.
     let said = put_as(&u, "newer-shown", &trip("Sylvania"));
     assert!(!said.contains("another country"), "{said}");
+}
+
+#[test]
+fn a_put_of_only_the_pr_date_or_the_temporary_days_warns_of_shared_days() {
+    let u = user("put-only");
+    put_as(&u, "put-only", &SHARED);
+    for (tag, text) in [
+        ("pr", "pr_date = \"2024-02-01\"\n"),
+        (
+            "temp",
+            "[[temp_periods]]\nfrom = \"2023-01-01\"\nto = \"2023-02-01\"\n",
+        ),
+    ] {
+        let toml = env().join(format!("put-only-{tag}.toml"));
+        std::fs::write(&toml, text).unwrap();
+        let (said, _) = run(&u, &["put", toml.to_str().unwrap()]).unwrap();
+        assert!(
+            said.contains("two saved trips share these days"),
+            "{tag}: {said}"
+        );
+    }
+}
+
+#[test]
+fn a_past_sign_day_that_is_too_early_names_the_true_first_day() {
+    let u = user("past-sign");
+    put_pr(&u, "past-sign", "2023-02-01");
+    put_as(&u, "past-sign", &SHARED);
+    // 1,113 days after PR, the first day with enough days, and it is before today.
+    let said = put_sign(&u, "past-sign", "2026-02-17");
+    assert!(said.contains("2026-02-17 is too early"), "{said}");
+    // A day that has passed is refused as a sign day, so the day named is from today on.
+    assert!(
+        said.contains("from today, the first day with enough days is 2026-11-07"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_sign_day_short_even_with_the_shared_days_is_said_once() {
+    let u = user("short-sign");
+    put_pr(&u, "short-sign", "2024-02-01");
+    put_as(&u, "short-sign", &SHARED);
+    put_sign(&u, "short-sign", "2027-02-10");
+    let out = answers_of(&u);
+    assert!(
+        lines(&out, "FAIL presence")
+            .join("")
+            .contains("even with the shared days, your sign day 2027-02-10 is too early"),
+        "{out}"
+    );
+    assert_eq!(out.matches("too early").count(), 1, "{out}");
+}
+
+#[test]
+fn a_too_early_day_named_is_never_before_the_typed_day() {
+    let mut seed = 0x9e37_79b9_u64;
+    let mut roll = move |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let first = chrono::NaiveDate::from_ymd_opt(2021, 1, 1).unwrap();
+    let day = |n: u64| A::iso(first + chrono::Duration::days(n as i64));
+    let mut named = 0;
+    for _ in 0..1500 {
+        let mut trips = vec![];
+        let mut at = 400 + roll(600);
+        for _ in 0..1 + roll(4) {
+            let back = at + 1 + roll(400);
+            trips.push(json!({"left": day(at), "returned": day(back), "country": "France"}));
+            // Half of the next trips start on the day this one ends.
+            at = back + roll(2) * roll(200);
+        }
+        let pr = day(roll(300));
+        let spans: Vec<(String, String)> = trips
+            .iter()
+            .map(|t| {
+                let s = |k: &str| t[k].as_str().unwrap().to_string();
+                (s("left"), s("returned"))
+            })
+            .collect();
+        // Type a day near the first day the official count allows.
+        let Some(official) =
+            presence(&pr, &pr, &spans, &[], &pr).and_then(|p| p.earliest_with_shared)
+        else {
+            continue;
+        };
+        let near = A::parse_day(&official).unwrap() + chrono::Duration::days(roll(3) as i64);
+        let sign = A::iso(near);
+        let mut a = A::Answers::new();
+        a.insert("pr_date".into(), json!(pr));
+        a.insert("sign_date".into(), json!(sign));
+        a.insert("trips".into(), Value::Array(trips));
+        let Some(said) = A::shared_day_warning(&a, "2026-11-07") else {
+            continue;
+        };
+        if let Some((_, rest)) = said.split_once("the first day with enough days is ") {
+            named += 1;
+            assert!(rest[..10] > sign[..], "{sign}: {said}\n{a:?}");
+        }
+    }
+    assert!(named > 100, "only {named} lists named a day");
+}
+
+#[test]
+fn a_safe_day_before_the_typed_day_is_not_named() {
+    // Days before a long absence are safe, and the typed day after it is not.
+    let mut a = A::Answers::new();
+    a.insert("pr_date".into(), json!("2020-01-01"));
+    a.insert("sign_date".into(), json!("2026-08-01"));
+    a.insert(
+        "trips".into(),
+        json!([
+            {"left": "2023-06-01", "returned": "2024-06-01", "country": "France"},
+            {"left": "2024-06-01", "returned": "2025-06-03", "country": "France"},
+        ]),
+    );
+    let said = A::shared_day_warning(&a, "2024-01-01").unwrap();
+    assert!(said.contains("2026-08-01 is too early"), "{said}");
+    if let Some((_, rest)) = said.split_once("the first day with enough days is ") {
+        assert!(rest[..10] > *"2026-08-01", "{said}");
+    }
+}
+
+fn put_text(u: &Path, tag: &str, text: &str) -> String {
+    let toml = env().join(format!("{tag}-text.toml"));
+    std::fs::write(&toml, text).unwrap();
+    run(u, &["put", toml.to_str().unwrap()]).unwrap().0
+}
+
+/// `--answers` may name a draft anywhere. No folder of the owner around it changes.
+#[cfg(unix)]
+#[test]
+fn a_draft_outside_the_private_folder_changes_no_folder_of_the_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let u = user("own-folders");
+    let top = env().parent().unwrap().join("owner");
+    let around = [
+        top.clone(),
+        top.join("paperwork"),
+        top.join("paperwork/repo"),
+    ];
+    std::fs::create_dir_all(&around[2]).unwrap();
+    for f in &around {
+        std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let kept = |step: &str| {
+        let modes = around
+            .clone()
+            .map(|f| std::fs::metadata(f).unwrap().permissions().mode() & 0o777);
+        assert_eq!(modes, [0o755; 3], "{step}");
+    };
+    let file = around[2].join("draft.sqv");
+    let answers = file.to_str().unwrap();
+    let toml = env().join("own-folders.toml");
+    for step in ["first put (write_sealed)", "second put (keep_version)"] {
+        std::fs::write(&toml, "uci = \"0000000042\"\n").unwrap();
+        run(&u, &["put", toml.to_str().unwrap(), "--answers", answers]).unwrap();
+        kept(step);
+    }
+    let image = env().join("own-folders.png");
+    std::fs::write(&image, b"SYNTH").unwrap();
+    D::add_proof(&file, "uci", &image, "SYNTH", None, None, TODAY).unwrap();
+    kept("proof");
+    run(&u, &["report", "--answers", answers]).unwrap();
+    kept("report");
+}
+
+/// The lines of `out` that say the sign day does not have enough days.
+fn too_early_said(out: &str) -> usize {
+    out.matches("too early").count()
+}
+
+/// Two stays in France share 2024-06-01. PR 2024-02-01: 2027-03-31 is enough only with the
+/// shared day, 2027-04-01 is the first day with enough days.
+const PAIR: &str = "pr_date = \"2024-02-01\"\ntemp_periods = []\n[[trips]]\nleft = \"2024-05-01\"\nreturned = \"2024-06-01\"\ncountry = \"France\"\n[[trips]]\nleft = \"2024-06-01\"\nreturned = \"2024-07-01\"\ncountry = \"France\"\n";
+
+#[test]
+fn each_command_says_a_too_early_sign_day_exactly_once() {
+    for (tag, sign, times) in [
+        ("once-short", "2027-02-10", 1),
+        ("once-shared", "2027-03-31", 1),
+        ("once-enough", "2027-04-01", 0),
+    ] {
+        let u = user(tag);
+        put_text(&u, tag, PAIR);
+        let put = put_text(&u, tag, &format!("sign_date = \"{sign}\"\n"));
+        put_text(&u, tag, "city = \"Toronto\"\n");
+        let newest = D::list_versions(&D::answers_file(&u)).pop().unwrap();
+        let restore = run(&u, &["restore", &newest]).unwrap().0;
+        for (command, out) in [
+            ("put", put),
+            ("restore", restore),
+            ("answers", answers_of(&u)),
+            ("status", run(&u, &["status"]).unwrap().0),
+            ("show", run(&u, &["show"]).unwrap().0),
+        ] {
+            assert_eq!(too_early_said(&out), times, "{tag} {command}: {out}");
+            if times == 1 {
+                assert!(out.contains("2027-04-01"), "{tag} {command}: {out}");
+                assert!(
+                    out.contains("1 of the days counted for your sign day is a shared day"),
+                    "{tag} {command}: {out}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_first_day_the_tool_would_refuse_is_never_named() {
+    // A typed day in the past: the day named is not in the past too.
+    let u = user("named-past");
+    put_text(&u, "named-past", &PAIR.replace("2024-", "2022-"));
+    let out = put_text(&u, "named-past", "sign_date = \"2025-01-01\"\n");
+    assert_eq!(too_early_said(&out), 1, "{out}");
+    let named = out.split_once("enough days is ").map(|(_, r)| &r[..10]);
+    assert!(named.is_none_or(|d| d >= TODAY), "{out}");
+    // Near 2100: no day after it is named.
+    let u = user("named-2100");
+    let late = PAIR
+        .replace("2024-02-01", "2099-02-01")
+        .replace("2024-", "2099-");
+    put_text(&u, "named-2100", &late);
+    let out = put_text(&u, "named-2100", "sign_date = \"2100-12-01\"\n");
+    for text in [out, answers_of(&u)] {
+        assert!(!text.contains("2101-") && !text.contains("2102-"), "{text}");
+    }
+}
+
+/// A long stay in Mexico, and every part a police answer needs but the one left out.
+fn abroad(u: &Path, tag: &str, without: &str) {
+    let mut a = base();
+    a.insert(
+        "trips".into(),
+        json!([{"left": "2025-01-01", "returned": "2025-08-01", "country": "Mexico"}]),
+    );
+    a.insert("sign_date".into(), json!("2028-06-01"));
+    a.remove(without);
+    if without.is_empty() {
+        a.insert("sign_date".into(), json!("9999-12-31"));
+    }
+    D::write_answers(&D::answers_file(u), &a).unwrap();
+    let _ = tag;
+}
+
+/// What each command says about one draft.
+fn every_command(u: &Path) -> Vec<(&'static str, String)> {
+    let out = |verb: &str| run(u, &[verb]).unwrap().0;
+    let report = out("report");
+    let page = report
+        .split_whitespace()
+        .find(|w| w.ends_with("evidence.html"))
+        .unwrap();
+    vec![
+        ("police", out("police")),
+        ("answers", answers_of(u)),
+        ("status", out("status")),
+        ("show", out("show")),
+        ("report", std::fs::read_to_string(page).unwrap()),
+    ]
+}
+
+#[test]
+fn a_row_that_cannot_be_used_is_said_by_every_command() {
+    let japan = json!({"left": "2025-09-01", "returned": "2026-06-01", "country": "Japan"});
+    let trip = json!({"left": "2025-01-01", "returned": "2025-08-01", "country": "Mexico",
+        "stays": [{"country": "Mexico", "from": "2025-01-01", "to": "2025-08-01"}]});
+    let home = json!({"from": "2022-01-01", "to": "2024-01-31", "country": "Mexico"});
+    let canada = json!({"from": "2024-02-01", "to": "present", "country": "Canada"});
+    let draft = |trips: Value, home: Value| {
+        let mut a = base();
+        a.insert("pr_date".into(), json!("2024-02-01"));
+        a.insert("sign_date".into(), json!("2028-06-01"));
+        a.insert("trips".into(), trips);
+        a.insert("addresses".into(), json!([canada, home]));
+        a
+    };
+    let mut cases: Vec<(String, A::Answers, bool)> = vec![];
+    let days = [
+        json!(null),
+        json!("2025-13-01"),
+        json!("2025-02-30"),
+        json!("2025-08"),
+        json!("0001-01-01"),
+        json!("2101-01-01"),
+    ];
+    for (row, fields) in [
+        ("home", ["from", "to", "country"]),
+        ("trip", ["left", "returned", "country"]),
+        ("stay", ["from", "to", "country"]),
+    ] {
+        for field in fields {
+            let mut bad = if field == "country" {
+                vec![json!(null), json!(""), json!(" ")]
+            } else {
+                days.to_vec()
+            };
+            // No end day means still there.
+            if (row, field) == ("home", "to") {
+                bad.remove(0);
+            }
+            // It ends before it starts.
+            if field == "to" || field == "returned" {
+                bad.push(json!("2020-01-01"));
+            }
+            for value in bad {
+                let (mut t, mut h) = (trip.clone(), home.clone());
+                let at = match row {
+                    "home" => &mut h,
+                    "trip" => &mut t,
+                    _ => &mut t["stays"][0],
+                };
+                at[field] = value.clone();
+                let presence = row == "trip" && field != "country";
+                cases.push((
+                    format!("{row} {field} {value}"),
+                    draft(json!([t]), h),
+                    presence,
+                ));
+            }
+        }
+    }
+    // A country already named does not hide what cannot be told.
+    let mut broken = home.clone();
+    broken["to"] = json!("2025-13-01");
+    cases.push(("japan".into(), draft(json!([japan]), broken), false));
+    // A list or a part of a trip that is not a list.
+    let mut stays = trip.clone();
+    stays["stays"] = json!("Mexico");
+    let not_lists = [
+        ("trips", draft(json!("Mexico"), home.clone())),
+        ("stays", draft(json!([stays]), home.clone())),
+        ("addresses", {
+            let mut a = draft(json!([trip]), home.clone());
+            a.insert("addresses".into(), json!("Mexico"));
+            a
+        }),
+    ];
+    for (name, a) in not_lists {
+        let said = A::police_countries(&a).unknown.unwrap_or_default();
+        let list = format!("`{name}` is not a list");
+        assert!(said.contains(&list), "{name}: {said}");
+    }
+    let u = user("rows");
+    for (name, a, presence) in cases {
+        D::write_answers(&D::answers_file(&u), &a).unwrap();
+        let mut b = a.clone();
+        b.remove("police_certificates");
+        let collected = C::derive(&b, &[], TODAY, &[0xab; 32]);
+        assert_ne!(
+            collected.get("police_certificates"),
+            Some(&json!([])),
+            "{name} collect"
+        );
+        for (command, out) in every_command(&u) {
+            assert!(
+                out.contains("cannot tell if a police certificate is needed"),
+                "{name} {command}: {out}"
+            );
+            assert!(
+                !out.contains("no police certificate needed") && !out.contains("None needed"),
+                "{name} {command}: {out}"
+            );
+            assert!(!out.contains("from  ("), "{name} {command}: {out}");
+            // The police part of the page says it itself, not only the row of the list.
+            if command == "report" {
+                assert!(
+                    out.contains("<p>cannot tell if a police certificate is needed"),
+                    "{name} {command}: {out}"
+                );
+            }
+            if name == "japan" {
+                assert!(out.contains("Japan"), "{name} {command}: {out}");
+            }
+            if presence && command != "police" {
+                assert!(
+                    out.contains("cannot tell if you have enough days"),
+                    "{name} {command}: {out}"
+                );
+                assert!(!out.contains("OK presence"), "{name} {command}: {out}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_broken_row_of_the_day_count_gives_no_ok_and_no_sign_day() {
+    let trip = json!({"left": "2025-01-01", "returned": "2025-08-01", "country": "Mexico"});
+    let visit = json!({"from": "2023-01-01", "to": "2023-06-01", "status": "visitor"});
+    let mut whole = base();
+    whole.insert("trips".into(), json!([trip]));
+    whole.insert("temp_periods".into(), json!([visit]));
+    let derived = |a: &A::Answers| {
+        let mut b = a.clone();
+        b.remove("sign_date");
+        C::derive(&b, &[], TODAY, &[0xab; 32])
+            .get("sign_date")
+            .is_some_and(|d| !d.is_null())
+    };
+    assert!(derived(&whole), "a whole draft gets a sign day");
+    for (k, field) in [
+        ("trips", "left"),
+        ("trips", "returned"),
+        ("temp_periods", "from"),
+        ("temp_periods", "to"),
+    ] {
+        for value in [json!(null), json!("2025-13-01"), json!("2101-01-01")] {
+            let mut a = whole.clone();
+            at(&mut a, k)[0][field] = value.clone();
+            let name = format!("{k} {field} {value}");
+            let found = A::judge_answers(&a, TODAY);
+            let presence: Vec<_> = found.iter().filter(|f| f.id == "presence").collect();
+            let row = format!("`{k}` row 1: `{field}`");
+            assert!(
+                presence.iter().any(|f| f.msg.contains(&row)),
+                "{name}: {:?}",
+                presence.iter().map(|f| &f.msg).collect::<Vec<_>>()
+            );
+            assert!(
+                presence
+                    .iter()
+                    .all(|f| f.level == "FAIL" || f.msg.contains("cannot tell")),
+                "{name}: {:?}",
+                presence.iter().map(|f| &f.msg).collect::<Vec<_>>()
+            );
+            assert!(!derived(&a), "{name} collect");
+        }
+    }
+}
+
+#[test]
+fn a_home_with_no_end_day_is_lived_in_still() {
+    let mut a = base();
+    a.insert("sign_date".into(), json!("2028-06-01"));
+    a.insert("trips".into(), json!([]));
+    a.insert(
+        "addresses".into(),
+        json!([{"from": "2027-01-01", "country": "Mexico"}]),
+    );
+    let u = user("open-home");
+    D::write_answers(&D::answers_file(&u), &a).unwrap();
+    let out = run(&u, &["police"]).unwrap().0;
+    assert!(out.starts_with("Mexico: needed"), "{out}");
+    assert!(!out.contains("cannot tell"), "{out}");
+}
+
+#[test]
+fn a_police_answer_that_cannot_be_worked_out_is_never_none_needed() {
+    let u = user("cannot-sign");
+    abroad(&u, "cannot-sign", "");
+    let police = run(&u, &["police"]).unwrap().0;
+    let answers = answers_of(&u);
+    let status = run(&u, &["status"]).unwrap().0;
+    let show = run(&u, &["show"]).unwrap().0;
+    let (report, _) = run(&u, &["report"]).unwrap();
+    let page = report
+        .split_whitespace()
+        .find(|w| w.ends_with("evidence.html"))
+        .unwrap()
+        .to_string();
+    let page = std::fs::read_to_string(page).unwrap();
+    for (command, out) in [
+        ("police", police),
+        ("answers", answers),
+        ("status", status),
+        ("show", show),
+        ("report", page),
+    ] {
+        assert!(
+            out.contains("cannot tell if a police certificate is needed")
+                && out.contains("sign_date"),
+            "{command}: {out}"
+        );
+        assert!(
+            !out.contains("no police certificate needed") && !out.contains("None needed"),
+            "{command}: {out}"
+        );
+    }
+    for missing in ["sign_date", "trips", "addresses"] {
+        let tag = format!("cannot-{missing}");
+        let u = user(&tag);
+        abroad(&u, &tag, missing);
+        // Nothing long is left to name once the trips are gone.
+        if missing != "trips" {
+            let mut a = D::read_answers(&D::answers_file(&u)).unwrap();
+            a.insert("trips".into(), json!([]));
+            D::write_answers(&D::answers_file(&u), &a).unwrap();
+        }
+        let out = run(&u, &["police"]).unwrap().0;
+        assert!(
+            out.contains("cannot tell") && out.contains(missing),
+            "{missing}: {out}"
+        );
+        assert!(
+            !out.contains("no police certificate needed"),
+            "{missing}: {out}"
+        );
+    }
+}
+
+#[test]
+fn a_presence_answer_that_cannot_be_worked_out_is_said() {
+    for (tag, key, value) in [
+        ("presence-nosign", "sign_date", None),
+        ("presence-badsign", "sign_date", Some("9999-12-31")),
+        ("presence-nopr", "pr_date", None),
+        ("presence-badpr", "pr_date", Some("0001-01-01")),
+        ("presence-notrips", "trips", None),
+    ] {
+        let u = user(tag);
+        let mut a = base();
+        match value {
+            Some(v) => a.insert(key.into(), json!(v)),
+            None => a.remove(key),
+        };
+        D::write_answers(&D::answers_file(&u), &a).unwrap();
+        for command in ["status", "show"] {
+            let out = run(&u, &[command]).unwrap().0;
+            assert!(
+                out.contains("cannot tell if you have enough days") && out.contains(key),
+                "{tag} {command}: {out}"
+            );
+        }
+        let out = answers_of(&u);
+        let line = lines(&out, "WARN presence").join("");
+        assert!(line.contains(key), "{tag}: {out}");
+    }
+}
+
+#[test]
+fn every_check_that_needs_the_sign_day_says_when_it_cannot_tell() {
+    for (tag, value) in [
+        ("window-nosign", None),
+        ("window-badsign", Some("9999-12-31")),
+    ] {
+        let u = user(tag);
+        let mut a = base();
+        match value {
+            Some(v) => a.insert("sign_date".into(), json!(v)),
+            None => a.remove("sign_date"),
+        };
+        D::write_answers(&D::answers_file(&u), &a).unwrap();
+        let status = run(&u, &["status"]).unwrap().0;
+        let answers = answers_of(&u);
+        for key in [
+            "birth_date",
+            "addresses",
+            "activities",
+            "taxes",
+            "passports",
+        ] {
+            assert!(a.contains_key(key), "the draft has no {key}");
+            let row = status
+                .lines()
+                .find(|l| l.split_whitespace().nth(1) == Some(key))
+                .unwrap_or_default();
+            assert!(
+                row.contains("cannot tell") && row.contains("sign_date"),
+                "{tag} status {key}: {status}"
+            );
+            let id = if key == "birth_date" { "age" } else { key };
+            let line = lines(&answers, &format!("WARN {id}")).join("");
+            assert!(
+                line.contains("cannot tell") && line.contains("sign_date"),
+                "{tag} answers {key}: {answers}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_put_of_a_year_that_cannot_be_says_so_at_once() {
+    let u = user("put-year");
+    let said = put_text(&u, "put-year", "sign_date = \"9999-12-31\"\n");
+    assert!(
+        said.contains("warning: sign_date") && said.contains("1900 to 2100"),
+        "{said}"
+    );
+    let said = put_text(
+        &u,
+        "put-year",
+        "[[trips]]\nleft = \"2025-01-01\"\nreturned = \"2205-01-09\"\ncountry = \"Mexico\"\n",
+    );
+    assert!(said.contains("warning: trips"), "{said}");
+    let said = put_text(&u, "put-year", "sign_date = \"2028-01-01\"\n");
+    assert!(!said.contains("1900 to 2100"), "{said}");
+    // A day that no calendar has.
+    for typed in [
+        "sign_date = \"2025-13-01\"\n",
+        "sign_date = \"next June\"\n",
+        "[[trips]]\nleft = \"2025-02-30\"\nreturned = \"2025-03-09\"\ncountry = \"Mexico\"\n",
+        "[[addresses]]\nfrom = \"2025-08\"\nto = \"present\"\ncountry = \"Canada\"\n",
+    ] {
+        let said = put_text(&u, "put-year", typed);
+        assert!(
+            said.contains("is not a day from 1900 to 2100"),
+            "{typed}: {said}"
+        );
+    }
+}
+
+#[test]
+fn a_collected_sign_day_that_cannot_be_never_writes_none_needed() {
+    let mut a = base();
+    a.insert("sign_date".into(), json!("9999-12-31"));
+    a.remove("police_certificates");
+    let out = C::derive(&a, &[], TODAY, &[0xab; 32]);
+    assert_ne!(out.get("police_certificates"), Some(&json!([])));
+}
+
+#[test]
+fn two_earlier_separate_stays_in_one_country_do_not_hide_a_later_long_one() {
+    let mut a = base();
+    a.insert(
+        "trips".into(),
+        json!([
+            {"left": "2027-01-01", "returned": "2027-02-01", "country": "Mexico"},
+            {"left": "2028-01-01", "returned": "2028-04-15", "country": "Mexico"},
+            {"left": "2028-04-16", "returned": "2028-08-01", "country": "Mexico"}]),
+    );
+    let findings = bad(&a);
+    assert!(
+        findings
+            .iter()
+            .any(|f| f.starts_with("FAIL police") && f.contains("Mexico")),
+        "{findings:?}"
+    );
+}
+
+// ── one gate: a row that cannot be used ──────────────────────────────────────
+
+/// A draft that is ready: two trips (one with a stay in it), a visit before PR, and homes
+/// in and outside Canada.
+fn ready_draft() -> A::Answers {
+    let mut a = base();
+    at(&mut a, "trips")[0]["stays"] =
+        json!([{"country": "Freedonia", "from": "2026-07-01", "to": "2026-07-20"}]);
+    a.insert(
+        "temp_periods".into(),
+        json!([{"from": "2023-10-01", "to": "2023-11-01", "status": "visitor"}]),
+    );
+    at(&mut a, "addresses").as_array_mut().unwrap().push(
+        json!({"from": "2022-01-01", "to": "2023-08-31", "address": "2 Test Road", "city": "Ciudad", "country": "Mexico"}),
+    );
+    a
+}
+
+/// Every command that reads the draft, with what it prints.
+fn all_said(u: &Path, a: &A::Answers) -> Vec<(&'static str, String)> {
+    D::write_answers(&D::answers_file(u), a).unwrap();
+    let mut said = every_command(u);
+    said.push(("put", put_text(u, "gate", "representative = false\n")));
+    // The version `put` kept is the draft as it was.
+    let versions = run(u, &["restore"]).map(|x| x.0).unwrap_or_else(|e| e);
+    let last = versions.split_whitespace().rfind(|w| w.ends_with(".sqv"));
+    if let Some(v) = last {
+        said.push(("restore", run(u, &["restore", v]).unwrap().0));
+    }
+    let mut b = a.clone();
+    b.remove("sign_date");
+    let day = C::derive(&b, &[], TODAY, &[0xab; 32]);
+    let day = day.get("sign_date").and_then(Value::as_str).unwrap_or("");
+    said.push(("collect", format!("derived sign day: {day}")));
+    said
+}
+
+/// What a count of days says when it names a total or a sign day.
+const COUNTED: &[&str] = &[
+    "days in Canada in the 5 years",
+    "days in Canada (",
+    " short of ",
+    "earliest sign day",
+    "first day with enough days",
+    "first day would be",
+    "too early",
+    "OK   presence",
+    "derived sign day: 2",
+];
+
+#[test]
+fn one_fault_in_one_row_is_one_thing_to_fix_and_no_count() {
+    let u = user("gate");
+    let good = ready_draft();
+    let out = all_said(&u, &good);
+    let answers = &out.iter().find(|x| x.0 == "answers").unwrap().1;
+    assert!(
+        answers.contains("ready: yes (0 to fix, 0 to answer)"),
+        "{answers}"
+    );
+    // The table would be empty if the good draft named no count at all.
+    assert!(
+        out.iter().any(|x| x.1.contains("days in Canada (")),
+        "{out:?}"
+    );
+    assert!(
+        out.iter().any(|x| x.1.contains("derived sign day: 2")),
+        "{out:?}"
+    );
+    assert!(
+        out.iter()
+            .any(|x| x.1.contains("no police certificate needed")),
+        "{out:?}"
+    );
+
+    // (kind, list, row, field of the first day, field of the last day). The first two homes
+    // of the draft are in Canada and the third one is abroad.
+    let kinds = [
+        ("trip", "trips", 0, "left", "returned"),
+        ("temporary period", "temp_periods", 0, "from", "to"),
+        ("stay", "trips", 0, "from", "to"),
+        ("home in Canada", "addresses", 0, "from", "to"),
+        ("home abroad", "addresses", 2, "from", "to"),
+    ];
+    let mut wrong = vec![];
+    for (kind, list, row, first, last) in kinds {
+        let mut faults = vec![
+            ("no date", first, json!(null)),
+            ("2026-13-01", last, json!("2026-13-01")),
+            ("year 0026", first, json!("0026-07-01")),
+            ("year 2205", last, json!("2205-07-20")),
+            ("reversed", last, json!("2020-01-01")),
+            ("no end", last, json!(null)),
+            ("blank country", "country", json!("  ")),
+        ];
+        // A visit before PR is in Canada: it has no country.
+        if kind == "temporary period" {
+            faults.retain(|f| f.1 != "country");
+        }
+        faults.push(("no list", "", json!("Mexico")));
+        for (fault, field, value) in faults {
+            let mut a = good.clone();
+            let name = format!("{fault} in a {kind}");
+            let at_row = match kind {
+                "stay" => "`trips` row 1 stay 1".to_string(),
+                _ => format!("`{list}` row {}", row + 1),
+            };
+            let expect = if field.is_empty() {
+                if kind == "stay" {
+                    at(&mut a, "trips")[0]["stays"] = value;
+                    "`trips` row 1: `stays` is not a list".to_string()
+                } else {
+                    a.insert(list.into(), value);
+                    format!("`{list}` is not a list")
+                }
+            } else {
+                let rows = at(&mut a, list);
+                match kind {
+                    "stay" => rows[0]["stays"][0][field] = value,
+                    _ => rows[row][field] = value,
+                }
+                format!("{at_row}: `{field}`")
+            };
+            let out = all_said(&u, &a);
+            let answers = &out.iter().find(|x| x.0 == "answers").unwrap().1;
+            // A home abroad with no end day is lived in still, so its certificate is a second
+            // thing to do, and a true one.
+            let todo = if kind == "home abroad" && fault == "no end" {
+                2
+            } else {
+                1
+            };
+            if !answers.contains(&format!("ready: no ({todo} to fix, 0 to answer)")) {
+                wrong.push(format!("{name}: not one thing to fix\n{answers}"));
+            }
+            if !lines(answers, &format!("FAIL {list}"))
+                .join("")
+                .contains(&expect)
+            {
+                wrong.push(format!("{name}: no FAIL {list} with {expect}"));
+            }
+            let status = &out.iter().find(|x| x.0 == "status").unwrap().1;
+            let done = status.lines().any(|l| {
+                let mut w = l.split_whitespace();
+                w.next() == Some("done") && w.next() == Some(list)
+            });
+            if done {
+                wrong.push(format!("{name}: status shows {list} done"));
+            }
+            // A home and a stay are no part of the day count, and a blank country changes no
+            // day in it, so a total can stand beside those.
+            let home = kind.starts_with("home");
+            let counts = home || kind == "stay" || (kind == "trip" && field == "country");
+            // These can truly need no certificate: a visit in Canada, a home in Canada, and
+            // a home with no end day, which is lived in still.
+            let police = kind != "temporary period"
+                && !(kind == "home in Canada" && field != "country" && !field.is_empty())
+                && !(kind == "home abroad" && fault == "no end");
+            for (command, said) in &out {
+                if !counts {
+                    for c in COUNTED.iter().filter(|c| said.contains(*c)) {
+                        wrong.push(format!("{name}: {command} says {c:?}"));
+                    }
+                }
+                if police
+                    && (said.contains("no police certificate needed")
+                        || said.contains("None needed"))
+                {
+                    wrong.push(format!("{name}: {command} says none needed"));
+                }
+                if said.contains("ready: yes") {
+                    wrong.push(format!("{name}: {command} says ready"));
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// The review's first example: a total and a first day from the rows that were left.
+#[test]
+fn a_broken_return_day_gives_no_total_and_no_first_sign_day() {
+    for ret in ["2025-08-01", "2026-01-01"] {
+        let mut a = base();
+        a.insert("pr_date".into(), json!("2024-02-01"));
+        a.insert("sign_date".into(), json!("2027-03-01"));
+        a.insert(
+            "trips".into(),
+            json!([
+                {"left": "2025-01-01", "returned": ret, "country": "Mexico"},
+                {"left": "2025-09-01", "returned": "2026-13-01", "country": "Japan"}]),
+        );
+        let u = user("broken-return");
+        let out = all_said(&u, &a);
+        for (command, said) in &out {
+            for c in COUNTED {
+                assert!(!said.contains(c), "{ret} {command}: {said}");
+            }
+        }
+    }
+}
+
+/// A day field is known by its name, never by the look of the text.
+#[test]
+fn put_warns_on_a_day_field_only() {
+    let u = user("put-field");
+    let said = put_text(
+        &u,
+        "put-field",
+        "[[addresses]]\nfrom = \"2025-01-01\"\nto = \"present\"\naddress = \"1203-150 Example Street\"\ncity = \"Toronto\"\ncountry = \"Canada\"\n\n[[activities]]\nfrom = \"2025-01-01\"\nto = \"present\"\nwhat = \"2020-99 Survey\"\norganization = \"2020-2021 Project\"\ncity = \"Toronto\"\ncountry = \"Canada\"\n",
+    );
+    assert!(!said.contains("warning"), "{said}");
+    for typed in [
+        "[[trips]]\nleft = \"June 2025\"\nreturned = \"2025-07-01\"\ncountry = \"Mexico\"\n",
+        "[[temp_periods]]\nfrom = \"2025-01-01\"\nto = \"later\"\n",
+        "[[trips]]\nleft = \"2025-06-01\"\nreturned = \"present\"\ncountry = \"Mexico\"\n",
+    ] {
+        let said = put_text(&u, "put-field", typed);
+        assert!(
+            said.contains("is not a day from 1900 to 2100"),
+            "{typed}: {said}"
+        );
+    }
+}
+
+// ── one gate: nothing from an earlier count speaks after a refusal ───────────
+
+/// A draft as a `collect` leaves it: the sign day and the empty certificate list worked out.
+fn with_derived_day(a: &A::Answers) -> A::Answers {
+    let mut b = a.clone();
+    b.remove("sign_date");
+    let key = [0xab; 32];
+    let day = C::derive(&b, &[], TODAY, &key);
+    D::merge(&b, &day, "derived", Some(TODAY), &key).0
+}
+
+fn toml_of(list: &str, rows: &Value) -> String {
+    let mut out = String::new();
+    for row in rows.as_array().unwrap() {
+        out.push_str(&format!("[[{list}]]\n"));
+        for (k, v) in row.as_object().unwrap() {
+            if !v.is_array() {
+                out.push_str(&format!("{k} = {v}\n"));
+            }
+        }
+    }
+    out
+}
+
+/// The four commands whose whole output is compared after a repair.
+fn shown(u: &Path) -> Vec<(&'static str, String)> {
+    let mut said = every_command(u);
+    said.retain(|x| x.0 != "report");
+    said
+}
+
+/// What in the output still reads as done, OK, "not needed" or a day. `owners` is the sign
+/// day the owner typed, which stays.
+fn stale(said: &[(&'static str, String)], counted: bool, owners: bool) -> Vec<String> {
+    let mut wrong = vec![];
+    for (command, out) in said {
+        let mut bad: Vec<&str> = vec![
+            "no police certificate needed",
+            "None needed",
+            "police_certificates = []",
+            "ready: yes",
+        ];
+        if !counted {
+            bad.extend(COUNTED);
+            if !owners {
+                bad.push("sign_date = \"");
+            }
+        }
+        for b in bad.into_iter().filter(|b| out.contains(b)) {
+            wrong.push(format!("{command} says {b:?}"));
+        }
+        for line in out.lines().filter(|_| *command == "status") {
+            let w: Vec<&str> = line.split_whitespace().collect();
+            let done = |id| w.first() == Some(&"done") && w.get(1) == Some(&id);
+            if done("police_certificates") || (!counted && !owners && done("sign_date")) {
+                wrong.push(format!("status says {line:?}"));
+            }
+        }
+    }
+    wrong
+}
+
+#[test]
+fn nothing_from_an_earlier_count_is_said_after_a_refusal() {
+    // No certificate list of the owner's own: an owner's answer stays.
+    let mut clean = ready_draft();
+    clean.remove("police_certificates");
+    // A home abroad too short to need a certificate, so the worked-out list is empty.
+    at(&mut clean, "addresses")[2]["from"] = json!("2023-06-01");
+    let states = [
+        ("clean", {
+            let mut a = clean.clone();
+            a.remove("sign_date");
+            a
+        }),
+        ("derived", with_derived_day(&clean)),
+        ("owner", clean.clone()),
+    ];
+    assert!(
+        states[1].1.contains_key("police_certificates"),
+        "{:?}",
+        states[1].1.get("police_certificates")
+    );
+    // (name, list, row, field, value, the day count still works)
+    let faults = [
+        ("return", "trips", 0, "returned", json!("2025-13-01"), false),
+        (
+            "reversed",
+            "trips",
+            0,
+            "returned",
+            json!("2020-01-01"),
+            false,
+        ),
+        (
+            "visit",
+            "temp_periods",
+            0,
+            "from",
+            json!("0026-07-01"),
+            false,
+        ),
+        ("home abroad", "addresses", 2, "country", json!("  "), true),
+    ];
+    let u = user("earlier");
+    let file = D::answers_file(&u);
+    let mut wrong = vec![];
+    for (state, start) in &states {
+        for (fault, list, row, field, value, counted) in &faults {
+            let mut broken = start.clone();
+            at(&mut broken, list)[*row][*field] = value.clone();
+            for way in ["put", "restore", "saved"] {
+                let name = format!("{state}, {fault}, by {way}");
+                D::write_answers(&file, start).unwrap();
+                match way {
+                    "put" => {
+                        put_text(&u, "earlier", &toml_of(list, &broken[*list]));
+                    }
+                    "restore" => {
+                        D::write_answers(&file, &broken).unwrap();
+                        put_text(&u, "earlier", "representative = false\n");
+                        let versions = run(&u, &["versions"]).unwrap().0;
+                        let last = versions
+                            .split_whitespace()
+                            .rfind(|w| w.ends_with(".sqv"))
+                            .unwrap();
+                        D::write_answers(&file, start).unwrap();
+                        let said = run(&u, &["restore", last]).unwrap().0;
+                        for s in stale(&[("restore", said)], *counted, *state == "owner") {
+                            wrong.push(format!("{name}: {s}"));
+                        }
+                    }
+                    _ => D::write_answers(&file, &broken).unwrap(),
+                }
+                for s in stale(&every_command(&u), *counted, *state == "owner") {
+                    wrong.push(format!("{name}: {s}"));
+                }
+                // A visit is not a stay abroad: beside the owner's sign day the police
+                // check still reads every row it needs, so "none needed" is fresh.
+                if *state == "owner" && *fault == "visit" {
+                    let fresh = ["no police certificate needed", "None needed"];
+                    wrong
+                        .retain(|w| !(w.starts_with(&name) && fresh.iter().any(|f| w.contains(f))));
+                }
+                // The repair, and the same `put` on a draft that never had the fault.
+                let good = toml_of(list, &start[*list]);
+                put_text(&u, "earlier", &good);
+                let repaired = shown(&u);
+                D::write_answers(&file, start).unwrap();
+                put_text(&u, "earlier", &good);
+                let never = shown(&u);
+                for (a, b) in repaired.iter().zip(&never) {
+                    if a.1 != b.1 {
+                        wrong.push(format!(
+                            "{name}: after the repair {} differs\n{}\n--- never broken\n{}",
+                            a.0, a.1, b.1
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// After the repair, the whole draft and every command are as before the fault: with a
+/// derived or an owner's sign day beside a derived empty police list, and with a collect
+/// of another kind before or after the fault.
+#[test]
+fn after_the_repair_the_draft_is_as_before_the_fault() {
+    let mut clean = ready_draft();
+    clean.remove("police_certificates");
+    at(&mut clean, "addresses")[2]["from"] = json!("2023-06-01");
+    let u = user("as-before");
+    let file = D::answers_file(&u);
+    let others = [
+        (
+            "linkedin",
+            "Email Addresses.csv",
+            "Email Address,Primary\nanna@example.com,Yes\n",
+        ),
+        (
+            "leases",
+            "leases.csv",
+            "from,to,address,city,country,postal_code\n2023-09-01,2027-04-30,9 Sample Avenue,Toronto,Canada,A1A 1B1\n",
+        ),
+        (
+            "cra",
+            "cra-tax-returns.txt",
+            "CRA My Account - Tax returns (synthetic)\n2024 Assessed\n2025 Assessed\n",
+        ),
+    ];
+    let collect = |kind: &str, name: &str, text: &str| {
+        let f = env().join(format!("as-before-{name}"));
+        std::fs::write(&f, text).unwrap();
+        run(
+            &u,
+            &["collect", kind, f.to_str().unwrap(), "--today", TODAY],
+        )
+        .unwrap();
+    };
+    let trips = toml_of("trips", &clean["trips"]);
+    let mut broken = clean["trips"].clone();
+    broken[0]["returned"] = json!("2025-13-01");
+    let (left, back) = (&clean["trips"][0]["left"], &clean["trips"][0]["returned"]);
+    let (left, back) = (left.as_str().unwrap(), back.as_str().unwrap());
+    let reversed = format!(
+        "start,end,city,country\n{left},{back},City,Freedonia\n{back},{left},City,Freedonia\n"
+    );
+    let mut wrong = vec![];
+    for state in ["derived", "owner day"] {
+        for (kind, name, text) in others {
+            for order in ["no collect", "fault first", "collect first", "nomads fault"] {
+                let tag = format!("{state}, {kind}, {order}");
+                let mut start = clean.clone();
+                start.remove("sign_date");
+                D::write_answers(&file, &start).unwrap();
+                if state == "owner day" {
+                    let day = format!("sign_date = {}\n", clean["sign_date"]);
+                    put_text(&u, "as-before", &day);
+                }
+                collect(kind, name, text);
+                put_text(&u, "as-before", &trips);
+                let draft = D::read_answers(&file).unwrap();
+                assert_eq!(
+                    draft.get("police_certificates"),
+                    Some(&json!([])),
+                    "{tag}: {draft:?}"
+                );
+                let before = every_command(&u);
+                match order {
+                    "nomads fault" => collect("nomads", "nomads.csv", &reversed),
+                    _ => {
+                        if order == "collect first" {
+                            collect(kind, name, text);
+                        }
+                        put_text(&u, "as-before", &toml_of("trips", &broken));
+                    }
+                }
+                let gone = D::read_answers(&file).unwrap();
+                assert!(!gone.contains_key("police_certificates"), "{tag}: {gone:?}");
+                if order == "fault first" || order == "nomads fault" {
+                    collect(kind, name, text);
+                }
+                put_text(&u, "as-before", &trips);
+                let (mut draft, mut after) = (draft.clone(), D::read_answers(&file).unwrap());
+                for d in [&mut draft, &mut after] {
+                    // A mark is salted, so only the fields that have one are compared.
+                    let marked = d["_marks"].as_object().unwrap().keys().cloned();
+                    let marked = json!(marked.collect::<Vec<_>>());
+                    d.insert("_marks".into(), marked);
+                    // The record of the nomads file that was read stays.
+                    if order == "nomads fault" {
+                        for k in ["_seen", "_settled", "_settled_rows"] {
+                            d.remove(k);
+                        }
+                    }
+                }
+                for k in draft
+                    .keys()
+                    .chain(after.keys().filter(|k| !draft.contains_key(*k)))
+                {
+                    if draft.get(k) != after.get(k) {
+                        let (was, is) = (draft.get(k), after.get(k));
+                        wrong.push(format!("{tag}: draft {k}: {was:?} -> {is:?}"));
+                    }
+                }
+                for (a, b) in every_command(&u).iter().zip(&before) {
+                    if a.1 != b.1 {
+                        wrong.push(format!("{tag}: {} differs", a.0));
+                    }
+                }
+            }
+        }
+    }
+    // A home broken before the list was ever worked out, with a day count that still
+    // works: the repair still gives the list.
+    let mut start = clean.clone();
+    at(&mut start, "addresses")[2]["country"] = json!("  ");
+    D::write_answers(&file, &start).unwrap();
+    let (kind, name, text) = others[0];
+    collect(kind, name, text);
+    let none = D::read_answers(&file).unwrap();
+    assert!(!none.contains_key("police_certificates"), "{none:?}");
+    put_text(&u, "as-before", &toml_of("addresses", &clean["addresses"]));
+    let got = D::read_answers(&file).unwrap();
+    assert_eq!(got.get("police_certificates"), Some(&json!([])), "{got:?}");
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// The review's second example: a derived sign day after a row breaks.
+#[test]
+fn a_derived_sign_day_goes_when_a_row_breaks_and_comes_back_when_it_is_right() {
+    let u = user("derived-goes");
+    put_pr(&u, "derived-goes", "2024-02-01");
+    put_as(&u, "derived-goes", &SHARED);
+    let day = sign_day_of(&u);
+    let with_return = |ret: &str| {
+        put_text(
+            &u,
+            "derived-goes",
+            &format!(
+                "[[trips]]\nleft = \"2025-03-01\"\nreturned = \"2025-03-10\"\ncountry = \"France\"\n[[trips]]\nleft = \"2025-03-10\"\nreturned = \"{ret}\"\ncountry = \"France\"\n"
+            ),
+        )
+    };
+    let said = with_return("2025-13-01");
+    assert_eq!(
+        lines(&said, "the worked-out sign day was taken away:").len(),
+        1,
+        "{said}"
+    );
+    for (command, out) in every_command(&u) {
+        assert!(!out.contains(&day), "{command}: {out}");
+        assert!(!out.contains("done sign_date"), "{command}: {out}");
+    }
+    with_return("2025-03-20");
+    assert_eq!(sign_day_of(&u), day);
+}
+
+/// The review's third example: a stay that was not read never gives an OK count.
+#[test]
+fn a_nomads_row_that_was_dropped_gives_no_ok_and_no_sign_day() {
+    let head = "Arrival date,Departure date,City,Country\n";
+    let good = "2023-01-05,2023-06-01,Toronto,Canada\n";
+    let last = "2023-09-01,present,Toronto,Canada\n";
+    let bad = "2023-07-10,2023-07-01,Paris,France\n2023-08-01,2023-08-20,Rome,\n";
+    for way in ["put", "collect"] {
+        let tag = format!("dropped-{way}");
+        let u = user(&tag);
+        put_pr(&u, &tag, "2023-01-05");
+        collect_on(
+            &u,
+            &tag,
+            &format!("{good}{bad}{last}").replace(head, ""),
+            TODAY,
+        );
+        let out = answers_of(&u);
+        assert!(!out.contains("OK   presence"), "{out}");
+        assert!(out.contains("ready: no"), "{out}");
+        assert!(out.contains("cannot tell if you have enough days"), "{out}");
+        let a = D::read_answers(&D::answers_file(&u)).unwrap();
+        assert!(!a.contains_key("sign_date"), "{a:?}");
+        assert_eq!(
+            stale(&every_command(&u), false, false),
+            Vec::<String>::new()
+        );
+        // Both ways out that the message names.
+        if way == "put" {
+            put_text(
+                &u,
+                &tag,
+                "[[trips]]\nleft = \"2023-07-01\"\nreturned = \"2023-07-10\"\ncountry = \"France\"\n",
+            );
+        } else {
+            let fixed = "2023-07-01,2023-07-10,Paris,France\n2023-08-01,2023-08-20,Rome,Italy\n";
+            collect_on(&u, &tag, &format!("{good}{fixed}{last}"), TODAY);
+        }
+        let out = answers_of(&u);
+        assert!(out.contains("OK   presence"), "{way}: {out}");
+        assert!(sign_day_of(&u).starts_with("20"));
+    }
+}
+
+/// A day a clean collect worked out goes when a later collect drops a row, and a restore of
+/// the older draft does not bring it back while that row is still not read.
+#[test]
+fn a_derived_sign_day_goes_with_a_dropped_row_and_a_restore_keeps_it_gone() {
+    let good = "2023-01-05,2023-06-01,Toronto,Canada\n2023-09-01,present,Toronto,Canada\n";
+    let fixed = "2023-07-01,2023-07-10,Paris,France\n";
+    let bad = "2023-07-10,2023-07-01,Paris,France\n";
+    let u = user("derived-dropped");
+    put_pr(&u, "derived-dropped", "2023-01-05");
+    collect_on(&u, "derived-dropped", &format!("{good}{fixed}"), TODAY);
+    let day = sign_day_of(&u);
+    collect_on(&u, "derived-dropped", &format!("{good}{bad}"), TODAY);
+    assert_eq!(
+        stale(&every_command(&u), false, false),
+        Vec::<String>::new()
+    );
+    let versions = run(&u, &["versions"]).unwrap().0;
+    let last = versions
+        .split_whitespace()
+        .rfind(|w| w.ends_with(".sqv"))
+        .unwrap();
+    let said = run(&u, &["restore", last]).unwrap().0;
+    assert_eq!(
+        stale(&[("restore", said)], false, false),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        stale(&every_command(&u), false, false),
+        Vec::<String>::new()
+    );
+    // The corrected row was read before, so only a `put` clears the dropped one.
+    put_trips(
+        &u,
+        "derived-dropped",
+        &[("2023-07-01", "2023-07-10")],
+        TODAY,
+    );
+    assert_eq!(sign_day_of(&u), day);
+}
+
+/// A home a lease file gave and nobody answered can be the one abroad. A job row is not
+/// a place the police check or the day count reads.
+#[test]
+fn a_home_not_read_blocks_the_police_check_and_a_job_blocks_neither() {
+    let mut a = ready_draft();
+    let police = |a: &A::Answers| A::police_countries(a).unknown;
+    assert!(police(&a).is_none());
+    a.insert(
+        "_files".into(),
+        json!({"put": {}, "older": {}, "read": [{"kind": "linkedin", "path": "Positions.csv", "rows": [],
+            "unread": [{"note": "Positions.csv row 2", "id": "a"}]}]}),
+    );
+    assert!(police(&a).is_none());
+    assert!(A::presence_unknown(&a).is_none());
+    a.insert(
+        "_files".into(),
+        json!({"put": {}, "older": {}, "read": [{"kind": "leases", "path": "lease.pdf", "rows": [],
+            "unread": [{"note": "lease.pdf (no address)", "id": "b"}]}]}),
+    );
+    assert!(police(&a).is_some_and(|w| w.contains("lease.pdf")));
+    assert!(A::presence_unknown(&a).is_none());
+
+    // A travel row a collect dropped stops the police check, the gate and the sign day.
+    a.remove("_files");
+    a.insert("_unread".into(), json!([{"note": "nomads.csv row 4"}]));
+    a.remove("sign_date");
+    assert!(police(&a).is_some_and(|w| w.contains("nomads rows not read")));
+    assert!(A::presence_unknown(&a).is_some_and(|w| w.contains("nomads rows not read")));
+    assert!(C::derive(&a, &[], TODAY, &[0xab; 32])["sign_date"].is_null());
 }

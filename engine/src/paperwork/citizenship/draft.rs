@@ -5,7 +5,10 @@
 //! `status` says, per question, what is filled, from which source, and what
 //! is still open. File parts take paths and never print a value.
 
-use super::answers::{Answers, Finding, get, judge_answers, questions, shared_day_warning};
+use super::answers::{
+    Answers, Finding, country_warning, get, judge_answers, police_countries, presence_unknown,
+    questions, shared_day_warning, window_unknown,
+};
 use super::judge::KINDS;
 use crate::paperwork::vault;
 use serde::Serialize;
@@ -294,6 +297,29 @@ pub fn status(a: &Answers, today: &str) -> Vec<Row> {
                 _ if k == "trips" => shared_day_warning(a, today).unwrap_or_default(),
                 _ => String::new(),
             };
+            // A count that could not be made is said, whatever the state of the answer.
+            let unknown = match k {
+                "trips" => presence_unknown(a),
+                "police_certificates" => police_countries(a).unknown,
+                _ => window_unknown(a)
+                    .into_iter()
+                    .find(|(id, _)| *id == k || owner(id) == k)
+                    .map(|(_, w)| w),
+            };
+            let note = match unknown {
+                Some(w) if note.is_empty() => w,
+                Some(w) => format!("{note}; {w}"),
+                None => note,
+            };
+            // Certificates follow the trips, so a country the files named otherwise shows here.
+            let note = match (k == "police_certificates")
+                .then(|| country_warning(a, today))
+                .flatten()
+            {
+                Some(w) if note.is_empty() => w,
+                Some(w) => format!("{note}; {w}"),
+                None => note,
+            };
             Row {
                 id: k.into(),
                 kind: p.1,
@@ -341,10 +367,10 @@ pub fn sealed(file: &Path) -> bool {
     file.extension().is_some_and(|e| e == "sqv")
 }
 pub fn versions_dir(file: &Path) -> PathBuf {
-    file.parent().unwrap_or(Path::new(".")).join("versions")
+    vault::folder_of(file).join("versions")
 }
 pub fn proofs_dir(file: &Path) -> PathBuf {
-    file.parent().unwrap_or(Path::new(".")).join("proofs")
+    vault::folder_of(file).join("proofs")
 }
 fn stamp() -> String {
     chrono::Utc::now().format("%Y%m%dT%H%M%S").to_string()
@@ -365,7 +391,7 @@ pub fn keep_version(file: &Path, max: usize) -> Result<Option<PathBuf>, String> 
     if !file.exists() {
         return Ok(None);
     }
-    let dir = vault::private_dir(&versions_dir(file))?;
+    let dir = vault::private_dir(&crate::paths::private_root(), &versions_dir(file))?;
     let t = stamp();
     let mut i = 1;
     let to = loop {
@@ -463,7 +489,49 @@ pub fn read_answers(file: &Path) -> Result<Answers, String> {
         }
         std::fs::read_to_string(file).map_err(|e| format!("cannot read {}: {e}", file.display()))?
     };
-    parse_toml(&text)
+    let mut a = parse_toml(&text)?;
+    // An older version, or a row saved by hand, can leave a day that no longer holds.
+    if a.contains_key("_marks") {
+        drop_stale(&mut a, &vault::ensure_key()?);
+    }
+    Ok(a)
+}
+
+/// The one owner of `_taken`: a worked-out value is held back, so `put` works it out again.
+/// It stays while either rule cannot tell. `held` sets it.
+pub fn flag_taken(a: &mut Answers, held: bool) {
+    if presence_unknown(a).is_none() && police_countries(a).unknown.is_none() {
+        a.remove("_taken");
+    } else if held {
+        a.insert("_taken".into(), json!(true));
+    }
+}
+
+/// Takes away what the tool worked out from a count or a police check that now cannot tell:
+/// the sign day and an empty certificate list. `merge` keeps the owner's. `_taken` asks `put`
+/// to work them out again. Returns why, when the sign day goes.
+pub fn drop_stale(a: &mut Answers, key: &[u8; 32]) -> Option<String> {
+    let mut said = None;
+    for k in ["sign_date", "police_certificates"] {
+        let day = k == "sign_date";
+        let why = if day {
+            presence_unknown(a)
+        } else {
+            police_countries(a).unknown
+        };
+        let ours = |v: &Value| day || v.as_array().is_some_and(Vec::is_empty);
+        if why.is_none() || !get(a, k).is_some_and(ours) {
+            continue;
+        }
+        let part = Map::from_iter([(k.to_string(), Value::Null)]);
+        let (next, gone, _) = merge(a, &part, "derived", None, key);
+        if !gone.is_empty() {
+            *a = next;
+            flag_taken(a, true);
+            said = said.or(why.filter(|_| day));
+        }
+    }
+    said
 }
 
 /// Writes the answers sealed (the vault writes a new file, then renames it). Never plain.
@@ -557,7 +625,7 @@ pub fn add_proof(
     if !image.exists() {
         return Err(format!("no image at {}", image.display()));
     }
-    let dir = vault::private_dir(&proofs_dir(file))?;
+    let dir = vault::private_dir(&crate::paths::private_root(), &proofs_dir(file))?;
     let t = stamp();
     let mut i = 1;
     let name = loop {

@@ -6,8 +6,7 @@
 //! `Value::Null` removes a derived answer that no longer holds.
 
 use super::answers::{
-    Answers, get, is_day, iso, list, plus_days, police_countries, presence, sfield, temp_spans,
-    trip_spans, truthy, vday,
+    Answers, count, get, is_day, iso, list, plus_days, police_countries, sfield, truthy, vday,
 };
 use super::draft::marked;
 use chrono::{DateTime, Duration, Months, NaiveDate};
@@ -1761,12 +1760,9 @@ pub fn derive(a: &Answers, stays: &[Stay], today: &str, vault_key: &[u8; 32]) ->
     }
     // The sign day: the first day with enough days in Canada. Merge keeps one the owner wrote.
     let pr = vday(get(a, "pr_date"));
-    if let (Some(pr), Some(_)) = (pr, get(a, "trips"))
-        && let Some(p) = presence(pr, today, &trip_spans(a), &temp_spans(a), today)
-        && let Some(e) = p.earliest
-    {
-        out.insert("sign_date".into(), json!(e));
-    }
+    // With no day to give, `Null` takes away the one worked out before; the owner's stays.
+    let day = get(a, "trips").and_then(|_| count(a, today, today)?.earliest);
+    out.insert("sign_date".into(), json!(day));
     // The owner's sign day: one they wrote, or a derived one they edited (its mark differs).
     let src = |m: &str| {
         a.get(m)
@@ -1789,7 +1785,9 @@ pub fn derive(a: &Answers, stays: &[Stay], today: &str, vault_key: &[u8; 32]) ->
         let mut b = a.clone();
         b.insert("sign_date".into(), sign);
         // None needed: the list is []; needed: a derived [] goes, and the owner lists theirs.
-        let need = !police_countries(&b).is_empty();
+        // It cannot tell: no list is written, so nothing reads as none needed.
+        let police = police_countries(&b);
+        let need = !police.need.is_empty() || police.unknown.is_some();
         out.insert(
             "police_certificates".into(),
             if need { Value::Null } else { json!([]) },

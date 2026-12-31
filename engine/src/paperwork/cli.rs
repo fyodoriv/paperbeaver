@@ -343,7 +343,13 @@ pub fn run_as(
                     if it.applies == store::MAYBE && it.status == "todo" {
                         line.push_str(" (if it applies)");
                     }
-                    if reveal && let Some(w) = &it.why {
+                    // The reason has dates and counts, except when a shared day is why.
+                    let shared = it.item.auto == Some("presence")
+                        && v.presence.as_ref().is_some_and(|p| p.needs_shared_day);
+                    // "cannot tell" names a field, never a date: it always shows.
+                    if let Some(w) = &it.why
+                        && (reveal || shared || w.starts_with("cannot tell"))
+                    {
                         line.push_str(&format!(" · {w}"));
                     }
                     if reveal && let Some(n) = &it.note {
@@ -508,12 +514,12 @@ pub fn run_as(
             let Some(r) =
                 store::presence(&p, &ps, (!sign.is_empty()).then_some(sign.as_str()), today)?
             else {
-                return Ok((
+                let why = store::cannot_count(&ps).unwrap_or_else(|| {
                     format!(
                         "enter the day you became a PR first: run bin/paperbeaver set {pid} pr_date in a terminal"
-                    ),
-                    1,
-                ));
+                    )
+                });
+                return Ok((why, 1));
             };
             let code = if r.met { 0 } else { 1 };
             // Met or not, never how many: with today's date, a count gives away the PR date (T4).
@@ -521,8 +527,9 @@ pub fn run_as(
                 let text = if r.met {
                     format!("presence: enough days ({} needed)", r.needed)
                 } else if r.needs_shared_day {
+                    let (trips, that) = r.shared_words();
                     format!(
-                        "presence: not certain ({} needed): two trips share a day, and you have enough days only if you came home that day and left again. If you did not, make the two trips one trip for the whole absence (`untrip` both, then `trip`, in a terminal)",
+                        "presence: not certain ({} needed): {trips}, and you have enough days only if you came home {that} and left again. If you did not, make the trips that touch one trip for the whole absence (`untrip` each, then `trip`, in a terminal)",
                         r.needed
                     )
                 } else {
@@ -562,9 +569,10 @@ pub fn run_as(
             ]
             .join("\n");
             let text = if r.shared_counted > 0 || r.earliest != r.earliest_with_shared {
+                let (trips, that) = r.shared_words();
                 format!(
-                    "{text}\ntwo trips share a day: {} of the days counted are shared days, in Canada only if you came home that day; the earliest sign day does not count them",
-                    r.shared_counted
+                    "{text}\n{trips}: {}, in Canada only if you came home {that}; the earliest sign day does not count them",
+                    store::counted_shared(r.shared_counted, "")
                 )
             } else {
                 text

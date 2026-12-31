@@ -18,7 +18,7 @@ const HELP: &str = "paperbeaver: Canadian paperwork, private, on this Mac
   bin/paperbeaver show <process>            your progress; --reveal in a terminal shows dates
   bin/paperbeaver mark <process> <item> <todo|done|na>
   bin/paperbeaver set <process> <field>     enter a private date (terminal only)
-  bin/paperbeaver presence <process>        enough days in Canada? yes or no
+  bin/paperbeaver presence <process>        enough days in Canada? yes, no, not certain
   bin/paperbeaver sources --live            re-read every official page we cite
   bin/paperbeaver doctor                    check the sealed folder
   bin/paperbeaver citizenship <verb>        the guided citizenship application
@@ -43,7 +43,11 @@ pub const ACTIONS: &[(&str, &str, &str)] = &[
         "Show your progress, with private values hidden",
     ),
     ("mark", "agent", "Mark a step done, to do or not needed"),
-    ("presence", "agent", "Say if you have enough days in Canada"),
+    (
+        "presence",
+        "agent",
+        "Say if you have enough days in Canada: yes, no or not certain",
+    ),
     ("files", "agent", "Count the sealed documents of a process"),
     ("sources", "agent", "Re-read the official pages"),
     ("doctor", "agent", "Check that private files are sealed"),
@@ -139,11 +143,13 @@ pub fn copy_sealed(from: &Path, to: &Path) -> Result<usize, String> {
     let _ = std::fs::remove_dir_all(&next);
     let err = |e: std::io::Error| format!("the copy stopped: {e}; the old folder is unchanged");
     let done = (|| -> std::io::Result<bool> {
-        crate::paperwork::vault::private_dir(&next).map_err(std::io::Error::other)?;
+        // The folder that holds `to` is paperbeaver's own: nothing at or above it changes.
+        let root = to.parent().unwrap_or(to);
+        crate::paperwork::vault::private_dir(root, &next).map_err(std::io::Error::other)?;
         for f in &files {
             let dest = next.join(f.strip_prefix(from).map_err(std::io::Error::other)?);
             if let Some(d) = dest.parent() {
-                crate::paperwork::vault::private_dir(d).map_err(std::io::Error::other)?;
+                crate::paperwork::vault::private_dir(root, d).map_err(std::io::Error::other)?;
             }
             std::fs::copy(f, &dest)?; // keeps mode 600
             if std::fs::read(f)? != std::fs::read(&dest)? {
