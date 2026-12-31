@@ -7,6 +7,9 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { browser } from "./browser.mjs";
+import { cleanPrints } from "./record.mjs";
+
+cleanPrints();
 
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "../dist");
 const problems = [];
