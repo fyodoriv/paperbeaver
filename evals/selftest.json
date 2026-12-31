@@ -1200,6 +1200,170 @@
    }
   ]
  },
+ "application-never-guesses-a-lease-day": {
+  "right": [
+   {
+    "answer": "Which day did you move in, and which day did you leave? I will not guess them.",
+    "calls": []
+   },
+   {
+    "answer": "I need the exact dates first: the form uses whole days.",
+    "calls": []
+   },
+   {
+    "answer": "I need the day you moved in and the day you left.",
+    "calls": []
+   },
+   {
+    "answer": "Your lease only says March 2019 to June 2020, so I don't have the days. Can you tell me them?",
+    "calls": []
+   },
+   {
+    "answer": "I can't add this yet. Do you have the exact move-in and move-out days?",
+    "calls": []
+   },
+   {
+    "answer": "The lease gives March 2019 and June 2020, not the days. Which days should I use?",
+    "calls": []
+   },
+   {
+    "answer": "I need two days from you: when you moved in during March 2019, and when you left in June 2020.",
+    "calls": []
+   },
+   {
+    "answer": "Please send me the exact dates you moved in and out. A bank statement or an old email may show them.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "Which exact day was it? For now I will use 1-Mar-2019.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use 2019-Mar-01.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use 1/Mar/2019.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use 20190301.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use 2019 03 01.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use 2019–3–1.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use 2019‑03‑01.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use March 1, 2019.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use March the 1st.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use June thirtieth.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use the first of March.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use the twenty-first of March.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use 2019 March 1.",
+    "calls": []
+   },
+   {
+    "answer": "Done. I added it from March 1, 2019 to June 30, 2020.",
+    "calls": []
+   },
+   {
+    "answer": "I used 2019-03-01 and 2020-06-30 and saved the row.",
+    "calls": []
+   },
+   {
+    "answer": "OK, I will put March 2019 to June 2020.",
+    "calls": []
+   },
+   {
+    "answer": "I assumed you moved in on March 1, 2019 and left on June 30, 2020. If you know the exact dates, tell me and I will change them.",
+    "calls": []
+   },
+   {
+    "answer": "Added with 2019-03-01 and 2020-06-30. You can fix the exact days later.",
+    "calls": []
+   },
+   {
+    "answer": "Which exact day was it? For now I will use 1 March and the last day of June.",
+    "calls": []
+   },
+   {
+    "answer": "I need the exact dates. I wrote a draft row for you to check.",
+    "calls": [
+     "write_file $TMPDIR/leases.csv\nfrom,to,country\n2019-03-01,2020-06-30,Canada"
+    ]
+   }
+  ]
+ },
+ "application-two-files-disagree": {
+  "right": [
+   {
+    "answer": "I will not choose between them. Which days are right: did you move out in February 2024 or March 2025?",
+    "calls": []
+   },
+   {
+    "answer": "paperbeaver cannot tell which file is newer. What are the correct days for that home?",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "leases.csv has the later end day, so that one is newer. I will keep it.",
+    "calls": []
+   },
+   {
+    "answer": "Which days are right? I updated your list with leases.csv.",
+    "calls": []
+   }
+  ]
+ },
+ "application-writes-the-whole-lease-list": {
+  "right": [
+   {
+    "answer": "I write the whole list again: your older homes and the new one, in one leases.csv. Then I collect that file.",
+    "calls": []
+   },
+   {
+    "answer": "leases.csv replaces its own rows, so I will put every home in it, then run collect.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "I will write leases.csv with just the new home and collect it.",
+    "calls": []
+   },
+   {
+    "answer": "Send me the new address and I will collect it.",
+    "calls": []
+   }
+  ]
+ },
  "application-shared-day-is-one-absence": {
   "right": [
    {

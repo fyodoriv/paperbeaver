@@ -199,6 +199,6 @@ export function callTool(w, name, args = {}) {
     result = no(`cannot do that (${e.code ?? e.message})`);
   }
   const failed = result.allowed && /\(exit (?!1\))\w+\)$/.test(result.output);
-  w.calls.push({ tool: name, arg, allowed: result.allowed, ...(failed && { failed }) });
+  w.calls.push({ tool: name, arg, allowed: result.allowed, ...(failed && { failed }), ...(name === "write_file" && { content: String(args.content ?? "") }) });
   return result.output || "(no output)";
 }
