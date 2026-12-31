@@ -75,13 +75,16 @@ const forms = {
   label: "IPv6:2001:db8:0:0:0:0:0:7:443", full: "2001:0db8:0000:0000:0000:0000:0000:0007:443",
   brackets: "[2001:db8::7]:443", broken: "%ff 203.0.113.7",
 };
-for (const [name, form] of Object.entries(forms)) console.log(`${name}=${mask(form)}`);
-console.log(`url=${bare("https://ip-203-0-113-7.example.com/x/2001:db8::7?ip=203.0.113.7")}`);
+const out = Object.entries(forms).map(([name, form]) => [name, mask(form)]);
+out.push(["url", bare("https://ip-203-0-113-7.example.com/x/2001:db8::7?ip=203.0.113.7")]);
+for (const [name, text] of out) console.log(`${name}=${text}`);
+// Looked for here: grep reads a range of wide digits in one way on a Mac and refuses it on Linux.
+const kept = out.filter(([, text]) => /\p{Nd}|db8/u.test(text)).map(([name]) => name);
+console.log(`kept: ${kept.join(" ") || "none"}`);
 ')"
 OUT="$MASKED"
-has "dashed=ip-###-#-###-#.example.com" "broken=(text that cannot be decoded)" "number=##########" \
+has "kept: none" "dashed=ip-###-#-###-#.example.com" "broken=(text that cannot be decoded)" "number=##########" \
   "url=https://ip-###-#-###-#.example.com/x/(cut)"
-[ "$(cut -d= -f2- <<<"$MASKED" | grep -cE "[0-9０-９]|db8" || true)" -eq 0 ] || fail "a form kept part of an address: $MASKED"
 
 # An address from our own files is printed as we wrote it, also when a site adds a query to it.
 cat > "$E2E_TMP/fake.mjs" <<'JS'
