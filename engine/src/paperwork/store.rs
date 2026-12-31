@@ -200,7 +200,7 @@ pub fn find(id: &str) -> Result<Process, String> {
 // ── sealed state ─────────────────────────────────────────────────────────────
 /// The paperwork folder, made with mode 700.
 pub fn dir(user_dir: &Path) -> Result<PathBuf, String> {
-    vault::private_dir(&user_dir.join("paperwork"))
+    vault::private_dir(user_dir, &user_dir.join("paperwork"))
 }
 
 fn state_file(user_dir: &Path) -> PathBuf {
@@ -208,7 +208,7 @@ fn state_file(user_dir: &Path) -> PathBuf {
 }
 
 fn files_dir(user_dir: &Path) -> Result<PathBuf, String> {
-    vault::private_dir(&dir(user_dir)?.join("files"))
+    vault::private_dir(user_dir, &dir(user_dir)?.join("files"))
 }
 
 pub fn load(user_dir: &Path) -> Result<State, String> {
@@ -677,6 +677,36 @@ fn sign_day(ps: &ProcessState, today: NaiveDate) -> NaiveDate {
         .unwrap_or(today)
 }
 
+/// A saved value that is no date from 1900 to 2100.
+fn unusable_field(ps: &ProcessState, key: &str) -> bool {
+    ps.fields
+        .get(key)
+        .is_some_and(|s| !s.is_empty() && !parse_day(s).is_some_and(real_year))
+}
+
+/// Why no day count can be made from the saved values, when one of them cannot be used.
+pub fn cannot_count(ps: &ProcessState) -> Option<String> {
+    let why: Vec<&str> = [("pr_date", "PR day"), ("sign_date", "sign day")]
+        .iter()
+        .filter(|(key, _)| unusable_field(ps, key))
+        .map(|(_, name)| *name)
+        .collect();
+    (!why.is_empty()).then(|| {
+        format!(
+            "cannot tell: the saved {} is not a date from 1900 to 2100; set it again",
+            why.join(" and the ")
+        )
+    })
+}
+
+/// "1 of the days counted is a shared day", with `whose` after "counted".
+pub fn counted_shared(n: i64, whose: &str) -> String {
+    match n {
+        1 => format!("1 of the days counted{whose} is a shared day"),
+        n => format!("{n} of the days counted{whose} are shared days"),
+    }
+}
+
 struct Count {
     start: NaiveDate,
     end: NaiveDate,
@@ -815,6 +845,10 @@ pub fn presence(
         return Ok(None);
     };
     let r = &p.rules;
+    // A saved sign day that cannot be read is not today.
+    if on.is_none() && unusable_field(ps, "sign_date") {
+        return Ok(None);
+    }
     let sign = on.unwrap_or_else(|| sign_day(ps, today));
     // A date like 9999-12-31 would give a sign day that cannot be. A saved one gives no count,
     // so that the rest of `status` still works; a typed one is refused.
@@ -837,6 +871,8 @@ pub fn presence(
         (0..=horizon)
             .map(|n| from + chrono::Days::new(n as u64))
             .find(|x| counter.at(*x).total >= r.presence_days)
+            // A day after 2100 is one the tool refuses: it is never named.
+            .filter(|x| real_year(*x))
             .map(iso)
     };
     let earliest = first(&careful);
@@ -1006,10 +1042,17 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
     let r = &p.rules;
     let sign = sign_day(ps, today);
     let pres = presence(p, ps, None, today)?;
-    let police = police_trips(p, ps, sign);
+    // An age or a long trip before a sign day that cannot be rules nothing out.
+    let no_sign = unusable_field(ps, "sign_date");
+    let police = if no_sign {
+        Vec::new()
+    } else {
+        police_trips(p, ps, sign)
+    };
     let age = ps
         .fields
         .get("birth_date")
+        .filter(|_| !no_sign)
         .and_then(|b| parse_day(b))
         .map(|b| age_on(b, sign));
     let applies = |it: &Item| -> Applies {
@@ -1088,7 +1131,9 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                             "todo"
                         };
                         why = Some(match &pres {
-                            None => "enter the day you became a permanent resident".into(),
+                            None => cannot_count(ps).unwrap_or_else(|| {
+                                "enter the day you became a permanent resident".into()
+                            }),
                             Some(x) if x.met => {
                                 format!("{} days · {} needed", count(x.total), count(x.needed))
                             }
@@ -1111,6 +1156,9 @@ pub fn view(p: &Process, ps: &ProcessState, today: NaiveDate) -> Result<View, St
                             r.police_days,
                             r.police_years
                         ));
+                    }
+                    if it.auto == Some("police") && no_sign {
+                        why = cannot_count(ps);
                     }
                     let files = ps.files.iter().filter(|f| f.item == it.id).count();
                     // Only a rule can make a step not needed, and never the day count.

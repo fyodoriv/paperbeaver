@@ -2153,7 +2153,7 @@ fn page(u: &Path) -> String {
         answers: &answers,
         rows: &rows,
         coverage: &coverage,
-        police: None,
+        police: Err("cannot tell".into()),
         images: &[],
         today: TODAY,
     })

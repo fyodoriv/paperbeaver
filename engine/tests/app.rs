@@ -402,3 +402,28 @@ fn adopt_is_refused_when_other_people_have_files_there() {
     std::fs::create_dir_all(d.join("users/sam/paperwork")).unwrap();
     assert!(paperbeaver::app::other_people(&d));
 }
+
+/// `adopt` copies into paperbeaver's own private folder. The owner's folders around it
+/// keep their mode, whatever their names are.
+#[cfg(unix)]
+#[test]
+fn adopt_copy_changes_no_folder_of_the_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = temp("modes");
+    let around = [
+        d.join("paperwork"),
+        d.join("paperwork/repo"),
+        d.join("paperwork/repo/private"),
+    ];
+    let (from, to) = (d.join("from"), around[2].join("paperwork"));
+    std::fs::create_dir_all(from.join("files")).unwrap();
+    std::fs::write(from.join("files/a.sqv"), b"CANARY-A").unwrap();
+    std::fs::create_dir_all(&around[2]).unwrap();
+    for f in &around {
+        std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    assert_eq!(paperbeaver::app::copy_sealed(&from, &to), Ok(1));
+    let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(around.clone().map(|f| mode(&f)), [0o755; 3]);
+    assert_eq!([mode(&to), mode(&to.join("files"))], [0o700; 2]);
+}

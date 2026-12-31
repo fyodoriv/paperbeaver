@@ -1035,7 +1035,7 @@ fn enough_days_only_with_a_shared_day_is_not_certain() {
     unsure(&json(&owner(&u, &["show", P, "--reveal", "--json"], &[]).said)["presence"]);
     let shown = owner(&u, &["presence", P, "--reveal"], &[]).said;
     assert!(shown.contains("needed · not certain"), "{shown}");
-    let line = "two trips share a day: 1 of the days counted are shared days";
+    let line = "two trips share a day: 1 of the days counted is a shared day";
     assert!(shown.contains(line), "{shown}");
     let day_count = item(&ps_of(&u).unwrap(), "presence");
     assert_eq!(day_count.status, "todo");
@@ -1166,9 +1166,10 @@ fn doctor_finds_folders_that_lost_their_mode() {
 
 #[test]
 fn every_folder_made_or_passed_on_the_way_is_private() {
-    let u = home().join("users/sam"); // nothing here yet
+    let data = home();
+    let u = data.join("users/sam"); // nothing here yet
     let deep = u.join("paperwork/citizenship/versions");
-    paperbeaver::paperwork::vault::private_dir(&deep).unwrap();
+    paperbeaver::paperwork::vault::private_dir(&data, &deep).unwrap();
     assert_eq!(fails(&u), "", "a first save");
     assert_eq!(mode(&u), 0o700, "a folder made above paperwork");
     assert_eq!(mode(u.parent().unwrap()), 0o700);
@@ -1176,7 +1177,7 @@ fn every_folder_made_or_passed_on_the_way_is_private() {
     // An older version left these open: the next save closes them.
     chmod(&u.join("paperwork"), 0o755);
     chmod(&u.join("paperwork/citizenship"), 0o755);
-    paperbeaver::paperwork::vault::private_dir(&deep).unwrap();
+    paperbeaver::paperwork::vault::private_dir(&data, &deep).unwrap();
     assert_eq!(fails(&u), "", "a later save");
 }
 
@@ -1189,7 +1190,8 @@ fn a_folder_of_the_owner_named_paperwork_keeps_its_mode() {
     chmod(&mine, 0o755);
     chmod(&data, 0o755);
     for tail in ["paperwork", "paperwork/citizenship/versions"] {
-        paperbeaver::paperwork::vault::private_dir(&data.join("users/sam").join(tail)).unwrap();
+        paperbeaver::paperwork::vault::private_dir(&data, &data.join("users/sam").join(tail))
+            .unwrap();
         assert_eq!((mode(&mine), mode(&data)), (0o755, 0o755), "{tail}");
     }
 }
@@ -1383,4 +1385,56 @@ fn a_saved_sign_day_that_needs_a_shared_day_stays_not_certain() {
     // It clears when the day is moved to the safe day.
     ps.fields.insert("sign_date".into(), safe);
     assert!(at(&ps).met && !at(&ps).needs_shared_day);
+}
+
+/// The person's folder may sit under folders of the owner named `paperwork`.
+#[cfg(unix)]
+#[test]
+fn a_saved_state_and_document_change_no_folder_of_the_owner() {
+    home(); // sets the test key and the data folder
+    // Outside the data folder: every folder here is the owner's.
+    let outside = std::env::temp_dir().join(format!("paperbeaver-own-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&outside);
+    let around = outside.join("theirs/paperwork/repo");
+    let u = around.join("private");
+    std::fs::create_dir_all(&u).unwrap();
+    let kept = [
+        around.parent().unwrap().to_path_buf(),
+        around.clone(),
+        u.clone(),
+    ];
+    for f in &kept {
+        chmod(f, 0o755);
+    }
+    fill(&u);
+    assert_eq!(kept.map(|f| mode(&f)), [0o755; 3]);
+    assert_eq!(mode(&u.join("paperwork/files")), 0o700);
+}
+
+/// A saved sign day that cannot be is never read as "not needed" or "no PR date".
+#[test]
+fn a_saved_sign_day_that_cannot_be_is_said_not_to_be_known() {
+    for sign in ["9999-12-31", "soon"] {
+        let u = home();
+        let mut st = store::State::default();
+        let ps = st.processes.entry(P.to_string()).or_default();
+        ps.fields.insert("pr_date".into(), "2024-02-01".into());
+        ps.fields.insert("birth_date".into(), "1990-04-02".into());
+        ps.fields.insert("sign_date".into(), sign.into());
+        ps.trips.push(store::Trip {
+            left: "2025-01-01".into(),
+            returned: "2025-08-01".into(),
+            where_: None,
+        });
+        store::save(&u, &st).unwrap();
+        for args in [vec!["show", P], vec!["presence", P]] {
+            let out = run(&u, &args, false, &[]).said;
+            assert!(
+                out.contains("cannot tell") && out.contains("sign day"),
+                "{sign} {args:?}: {out}"
+            );
+            assert!(!out.contains("only ages"), "{sign}: {out}");
+            assert!(!out.contains("became a PR first"), "{sign}: {out}");
+        }
+    }
 }

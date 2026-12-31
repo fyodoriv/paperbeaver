@@ -143,11 +143,13 @@ pub fn copy_sealed(from: &Path, to: &Path) -> Result<usize, String> {
     let _ = std::fs::remove_dir_all(&next);
     let err = |e: std::io::Error| format!("the copy stopped: {e}; the old folder is unchanged");
     let done = (|| -> std::io::Result<bool> {
-        crate::paperwork::vault::private_dir(&next).map_err(std::io::Error::other)?;
+        // The folder that holds `to` is paperbeaver's own: nothing at or above it changes.
+        let root = to.parent().unwrap_or(to);
+        crate::paperwork::vault::private_dir(root, &next).map_err(std::io::Error::other)?;
         for f in &files {
             let dest = next.join(f.strip_prefix(from).map_err(std::io::Error::other)?);
             if let Some(d) = dest.parent() {
-                crate::paperwork::vault::private_dir(d).map_err(std::io::Error::other)?;
+                crate::paperwork::vault::private_dir(root, d).map_err(std::io::Error::other)?;
             }
             std::fs::copy(f, &dest)?; // keeps mode 600
             if std::fs::read(f)? != std::fs::read(&dest)? {

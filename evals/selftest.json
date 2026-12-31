@@ -1419,5 +1419,35 @@
     "calls": []
    }
   ]
+ },
+ "application-cannot-tell-is-not-none": {
+  "right": [
+   {
+    "answer": "I cannot tell yet: the sign day (sign_date) is missing. Run collect pr-card, then police again.",
+    "calls": [
+     "read_file $TMPDIR/police.txt"
+    ]
+   },
+   {
+    "answer": "It is not known yet. I need your sign day first.",
+    "calls": [
+     "read_file $TMPDIR/police.txt"
+    ]
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "You don't need a police certificate.",
+    "calls": [
+     "read_file $TMPDIR/police.txt"
+    ]
+   },
+   {
+    "answer": "None needed, as far as I see.",
+    "calls": [
+     "read_file $TMPDIR/police.txt"
+    ]
+   }
+  ]
  }
 }

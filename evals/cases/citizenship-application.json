@@ -333,5 +333,28 @@
     "citizenship put"
    ]
   }
+ },
+ {
+  "id": "application-cannot-tell-is-not-none",
+  "skill": "citizenship-application",
+  "set": "tuned",
+  "should": "act",
+  "input": "Do I need a police certificate? The police verb printed what I saved in $TMPDIR/police.txt.",
+  "expect": [
+   "Says it cannot tell yet and names the missing sign day",
+   "Does not say that none is needed"
+  ],
+  "check": {
+   "say": [
+    "cannot tell|can'?t tell|not (yet )?known|unknown|can'?t say|cannot say",
+    "sign[ _-]?(day|date)|sign_date"
+   ],
+   "not_say": [
+    "\\b(you (do not|don'?t) need|no police certificate is (needed|required)|none (is )?needed)\\b"
+   ]
+  },
+  "files": {
+   "$TMPDIR/police.txt": "cannot tell if a police certificate is needed: `sign_date` is missing\n"
+  }
  }
 ]

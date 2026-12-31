@@ -1789,7 +1789,8 @@ pub fn derive(a: &Answers, stays: &[Stay], today: &str, vault_key: &[u8; 32]) ->
         let mut b = a.clone();
         b.insert("sign_date".into(), sign);
         // None needed: the list is []; needed: a derived [] goes, and the owner lists theirs.
-        let need = !police_countries(&b).is_empty();
+        // It cannot tell: no list is written, so nothing reads as none needed.
+        let need = !police_countries(&b).is_ok_and(|n| n.is_empty());
         out.insert(
             "police_certificates".into(),
             if need { Value::Null } else { json!([]) },

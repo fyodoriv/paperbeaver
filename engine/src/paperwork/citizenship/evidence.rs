@@ -130,8 +130,8 @@ pub struct EvidenceInput<'a> {
     pub answers: &'a Answers,
     pub rows: &'a [Row],
     pub coverage: &'a Coverage,
-    /// Countries that need a police certificate, or None when trips or the sign day are missing.
-    pub police: Option<Vec<(String, String)>>,
+    /// Countries that need a police certificate, or why that cannot be told.
+    pub police: Result<Vec<(String, String)>, String>,
     /// Proof file name to a data: URI; a missing one shows as "image missing".
     pub images: &'a [(String, String)],
     pub today: &'a str,
@@ -274,9 +274,9 @@ pub fn evidence_page(x: &EvidenceInput) -> String {
         .filter(|r| r.state == "fix" || r.state == "open")
         .collect();
     let police = match &x.police {
-        None => "<p>Needs your trips and the sign day first.</p>".to_string(),
-        Some(p) if p.is_empty() => "<p>None needed: no stay of 183 days or more in a row in one country in the 4 years before you sign.</p>".into(),
-        Some(p) => format!(
+        Err(why) => format!("<p>{}</p>", esc(why)),
+        Ok(p) if p.is_empty() => "<p>None needed: no stay of 183 days or more in a row in one country in the 4 years before you sign.</p>".into(),
+        Ok(p) => format!(
             "<ul>{}</ul>",
             p.iter()
                 .map(|(c, l)| format!(

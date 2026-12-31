@@ -400,10 +400,109 @@ struct Stay {
 
 /// Countries that need a police certificate: 183+ days in a row there in the 4 years before
 /// signing, since age 18, before or after PR; not the country lived in right before PR.
-pub fn police_countries(a: &Answers) -> Vec<(String, String)> {
-    let Some(sign) = sign_of(a) else {
+/// `Err` says that it cannot tell, and which values are missing: that is never "none needed".
+pub fn police_countries(a: &Answers) -> Result<Vec<(String, String)>, String> {
+    let mut why: Vec<String> = vec![];
+    let sign = sign_of(a);
+    let need = sign.map(|s| countries_before(a, s)).unwrap_or_default();
+    if !need.is_empty() {
+        return Ok(need);
+    }
+    why.extend(unusable_day(a, "sign_date"));
+    if get(a, "trips").is_none() {
+        why.push("`trips` is missing".into());
+    }
+    if list(a, "addresses").is_empty() {
+        why.push("`addresses` is missing".into());
+    }
+    fn real(v: Option<&Value>) -> Option<&str> {
+        vday(v).filter(|s| parse_day(s).is_some_and(real_year))
+    }
+    let bad_trip = list(a, "trips").iter().any(|t| {
+        let (l, r) = (real(t.get("left")), real(t.get("returned")));
+        !matches!((l, r), (Some(l), Some(r)) if r >= l) || !truthy(t.get("country"))
+    });
+    if bad_trip {
+        why.push("a trip in `trips` has no usable dates or country".into());
+    }
+    let bad_home = list(a, "addresses").iter().any(|x| {
+        let c = sfield(x, "country").unwrap_or("");
+        !c.eq_ignore_ascii_case("canada") && (c.is_empty() || real(x.get("from")).is_none())
+    });
+    if bad_home {
+        why.push("an address in `addresses` has no usable start day or country".into());
+    }
+    if why.is_empty() {
+        Ok(need)
+    } else {
+        Err(format!(
+            "cannot tell if a police certificate is needed: {}",
+            why.join("; ")
+        ))
+    }
+}
+
+/// What is wrong with a day a count needs, or None when it can be used.
+fn unusable_day(a: &Answers, key: &str) -> Option<String> {
+    let Some(v) = get(a, key) else {
+        return Some(format!("`{key}` is missing"));
+    };
+    match v.as_str().and_then(parse_day) {
+        None => Some(format!("`{key}` is not a date")),
+        Some(d) if !real_year(d) => Some(format!("`{key}` is not a year from 1900 to 2100")),
+        Some(_) => None,
+    }
+}
+
+/// Says that the days in Canada cannot be counted, and which value is missing.
+pub fn presence_unknown(a: &Answers) -> Option<String> {
+    let mut why: Vec<String> = ["pr_date", "sign_date"]
+        .iter()
+        .filter_map(|k| unusable_day(a, k))
+        .collect();
+    if get(a, "trips").is_none() {
+        why.push("`trips` is missing".into());
+    }
+    (!why.is_empty()).then(|| {
+        format!(
+            "cannot tell if you have enough days in Canada: {}",
+            why.join("; ")
+        )
+    })
+}
+
+/// The checks of answered questions that start from the sign day, said when there is none
+/// to start from. Each entry is a finding id and what to say.
+pub fn window_unknown(a: &Answers) -> Vec<(&'static str, String)> {
+    let Some(why) = unusable_day(a, "sign_date") else {
         return vec![];
     };
+    [
+        ("birth_date", "age", "cannot tell your age on the sign day"),
+        (
+            "addresses",
+            "addresses",
+            "cannot tell if addresses cover the 5 years",
+        ),
+        (
+            "activities",
+            "activities",
+            "cannot tell if activities cover the 5 years",
+        ),
+        ("taxes", "taxes", "cannot tell which tax years are needed"),
+        (
+            "passports",
+            "passports",
+            "cannot tell if passports cover the 5 years",
+        ),
+    ]
+    .into_iter()
+    .filter(|(key, ..)| get(a, key).is_some())
+    .map(|(_, id, text)| (id, format!("{text}: {why}")))
+    .collect()
+}
+
+fn countries_before(a: &Answers, sign: &str) -> Vec<(String, String)> {
     let back = minus_months(sign, 12 * POLICE_YEARS as u32);
     let adult = vday(get(a, "birth_date"))
         .map(|b| {
@@ -924,34 +1023,42 @@ pub fn shared_day_warning(a: &Answers, today: &str) -> Option<String> {
         && let Some(p) = presence(pr, sign, &trip_spans(a), &temp_spans(a), today)
     {
         let derived = a.get("_sources").and_then(|s| sfield(s, "sign_date")) == Some("derived");
-        // Short even with the shared days is said once, by the presence check.
-        let needs_shared =
-            p.shared_counted > 0 && p.total >= p.needed && p.total - p.shared_counted < p.needed;
+        let needs_shared = p.shared_counted > 0 && p.total - p.shared_counted < p.needed;
+        let short = p.total < p.needed;
         if !derived {
             write!(
                 msg,
-                "; {} of the days counted for your sign day are shared days",
-                p.shared_counted
+                "; {}",
+                store::counted_shared(p.shared_counted, " for your sign day")
             )
             .ok();
             // The owner's day stays. `earliest` is counted without the shared days.
             if needs_shared {
-                // Searched from the typed day, also a past one: never a day before it.
-                let from_sign = presence(pr, sign, &trip_spans(a), &temp_spans(a), sign);
+                // Searched from the typed day, or from today when it has passed: never a
+                // day before it, and never one the tool would refuse.
+                let from = sign.max(today);
+                let from_sign = presence(pr, sign, &trip_spans(a), &temp_spans(a), from);
+                let when = if sign < today { "from today, " } else { "" };
                 let safe = match from_sign.and_then(|p| p.earliest).as_deref() {
-                    Some(day) => format!(": the first day with enough days is {day}"),
+                    Some(day) => format!(": {when}the first day with enough days is {day}"),
                     None => String::new(),
                 };
-                write!(
-                    msg,
-                    "; without them, your sign day {sign} is too early{safe}"
-                )
-                .ok();
+                let even = if short {
+                    "even with the shared days"
+                } else {
+                    "without them"
+                };
+                write!(msg, "; {even}, your sign day {sign} is too early{safe}").ok();
             }
         } else if needs_shared {
+            let needs = if short {
+                "is too early, even with the shared days"
+            } else {
+                "needs shared days"
+            };
             write!(
                 msg,
-                "; the saved sign day {sign} needs shared days: `collect` again, or `put` your own sign_date"
+                "; the saved sign day {sign} {needs}: `collect` again, or `put` your own sign_date"
             )
             .ok();
         } else if p.earliest != p.earliest_with_shared {
@@ -998,10 +1105,7 @@ fn unchecked_border_days(a: &Answers, today: &str, f: &mut F) {
             },
         );
     }
-    for w in answered_warnings(a, today)
-        .into_iter()
-        .chain(shared_day_warning(a, today))
-    {
+    for w in answered_warnings(a, today) {
         f.warn("trips", w);
     }
     // An older reader skipped rows without a word, and kept no record of them.
@@ -1272,7 +1376,22 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         );
     }
 
+    if let Some(w) = presence_unknown(&a) {
+        f.warn("presence", w);
+    }
+    let police = police_countries(&a);
+    if let Err(w) = &police {
+        f.warn("police", w.clone());
+    }
+    // Said once: by the presence check when that fails, else on its own.
+    let mut shared = shared_day_warning(&a, today);
     let Some(sign) = sign_of(&a).map(str::to_string) else {
+        for (id, w) in window_unknown(&a) {
+            f.warn(id, w);
+        }
+        if let Some(w) = shared {
+            f.warn("trips", w);
+        }
         return f.0;
     };
     let sign = sign.as_str();
@@ -1352,7 +1471,18 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
     if let (Some(pr), true) = (vday(get(&a, "pr_date")), has("trips"))
         && let Some(p) = presence(pr, sign, &st, &temp_spans(&a), today)
     {
-        if !p.met {
+        if !p.met
+            && p.shared_counted > 0
+            && let Some(w) = shared.take()
+        {
+            f.fail(
+                "presence",
+                format!(
+                    "{} days in Canada in the 5 years before {sign}, {} needed: {w}",
+                    p.total, p.needed
+                ),
+            );
+        } else if !p.met {
             let e = p
                 .earliest
                 .as_ref()
@@ -1533,10 +1663,13 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
         }
     }
 
+    if let Some(w) = shared {
+        f.warn("trips", w);
+    }
+
     // Police certificates: each country with 183+ days in a row in the last 4 years.
     // Missing addresses can only add countries, so what the trips show is said without them.
-    if has("trips") {
-        let need = police_countries(&a);
+    if let Ok(need) = police {
         let have = list(&a, "police_certificates");
         let six = minus_months(sign, 6);
         for (country, last) in &need {
@@ -1559,7 +1692,7 @@ pub fn judge_answers(raw: &Answers, today: &str) -> Vec<Finding> {
                 Some(_) => f.ok("police", format!("police certificate from {country} is in time")),
             }
         }
-        if need.is_empty() && !list(&a, "addresses").is_empty() {
+        if need.is_empty() {
             f.ok("police", "no police certificate needed from the answers");
         }
     }

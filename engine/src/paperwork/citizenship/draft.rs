@@ -6,7 +6,8 @@
 //! is still open. File parts take paths and never print a value.
 
 use super::answers::{
-    Answers, Finding, country_warning, get, judge_answers, questions, shared_day_warning,
+    Answers, Finding, country_warning, get, judge_answers, police_countries, presence_unknown,
+    questions, shared_day_warning, window_unknown,
 };
 use super::judge::KINDS;
 use crate::paperwork::vault;
@@ -296,6 +297,20 @@ pub fn status(a: &Answers, today: &str) -> Vec<Row> {
                 _ if k == "trips" => shared_day_warning(a, today).unwrap_or_default(),
                 _ => String::new(),
             };
+            // A count that could not be made is said, whatever the state of the answer.
+            let unknown = match k {
+                "trips" => presence_unknown(a),
+                "police_certificates" => police_countries(a).err(),
+                _ => window_unknown(a)
+                    .into_iter()
+                    .find(|(id, _)| *id == k || owner(id) == k)
+                    .map(|(_, w)| w),
+            };
+            let note = match unknown {
+                Some(w) if note.is_empty() => w,
+                Some(w) => format!("{note}; {w}"),
+                None => note,
+            };
             // Certificates follow the trips, so a country the files named otherwise shows here.
             let note = match (k == "police_certificates")
                 .then(|| country_warning(a, today))
@@ -376,7 +391,7 @@ pub fn keep_version(file: &Path, max: usize) -> Result<Option<PathBuf>, String> 
     if !file.exists() {
         return Ok(None);
     }
-    let dir = vault::private_dir(&versions_dir(file))?;
+    let dir = vault::private_dir(&crate::paths::private_root(), &versions_dir(file))?;
     let t = stamp();
     let mut i = 1;
     let to = loop {
@@ -568,7 +583,7 @@ pub fn add_proof(
     if !image.exists() {
         return Err(format!("no image at {}", image.display()));
     }
-    let dir = vault::private_dir(&proofs_dir(file))?;
+    let dir = vault::private_dir(&crate::paths::private_root(), &proofs_dir(file))?;
     let t = stamp();
     let mut i = 1;
     let name = loop {

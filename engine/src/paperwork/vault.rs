@@ -373,8 +373,9 @@ pub fn where_() -> String {
 }
 
 /// Makes `path` private. Every folder this makes is mode 700, from its first moment. A folder
-/// inside `paperwork` that an older version left open is closed too, up to `paperwork` itself.
-pub fn private_dir(path: &Path) -> Result<PathBuf, String> {
+/// below `root` that an older version left open is closed too. `root` is the private folder
+/// the caller works under: it and every folder above it are the owner's and never change.
+pub fn private_dir(root: &Path, path: &Path) -> Result<PathBuf, String> {
     let mut maker = std::fs::DirBuilder::new();
     maker.recursive(true);
     #[cfg(unix)]
@@ -388,12 +389,18 @@ pub fn private_dir(path: &Path) -> Result<PathBuf, String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        // The nearest `paperwork`, `path` itself included: one further up is the owner's.
-        let above = path
-            .ancestors()
-            .position(|a| a.ends_with("paperwork"))
-            .unwrap_or(0);
-        for folder in path.ancestors().take(above + 1) {
+        let keep = crate::paths::resolve_path(root);
+        // Below the root by its real place, or by its name: a link inside the root still
+        // closes what it points to, but never the root or a folder above it.
+        let below = |folder: &&Path| {
+            let real = crate::paths::resolve_path(folder);
+            let named = folder.starts_with(root)
+                && !folder
+                    .components()
+                    .any(|c| c == std::path::Component::ParentDir);
+            !keep.starts_with(&real) && (named || real.starts_with(&keep))
+        };
+        for folder in path.ancestors().take_while(below) {
             std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
                 .map_err(|e| format!("cannot protect {}: {e}", folder.display()))?;
         }
@@ -404,7 +411,10 @@ pub fn private_dir(path: &Path) -> Result<PathBuf, String> {
 /// The new file is on disk (fsync) before it replaces the old one, and the
 /// folder after: a power cut leaves the old file or the new one.
 pub fn write_sealed(path: &Path, plain: &[u8], purpose: &str) -> Result<(), String> {
-    let folder = private_dir(path.parent().unwrap_or(Path::new(".")))?;
+    let folder = private_dir(
+        &crate::paths::private_root(),
+        path.parent().unwrap_or(Path::new(".")),
+    )?;
     let blob = seal(&ensure_key()?, plain, purpose);
     let tmp = PathBuf::from(format!("{}.{}.tmp", path.display(), to_hex(&random(4))));
     let err = |e: std::io::Error| format!("cannot write {}: {e}", path.display());

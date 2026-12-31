@@ -19,7 +19,8 @@
 
 use super::answers::{
     Answers, OLDER_ROW, READER, answered_warnings, country_name, country_warning, judge_answers,
-    judge_screen, police_countries, questions, shared_day_warning, uncovered_text,
+    judge_screen, parse_day, police_countries, presence_unknown, questions, shared_day_warning,
+    uncovered_text,
 };
 use super::collect::{self as c, Partial};
 use super::draft::{
@@ -30,6 +31,7 @@ use super::draft::{
 use super::evidence::{EvidenceInput, evidence_page};
 use super::safe::{check_part, masked};
 use crate::paperwork::cli::{self, Owner};
+use crate::paperwork::store::real_year;
 use crate::paperwork::{presence, vault};
 use chrono::NaiveDate;
 use serde_json::Value;
@@ -418,7 +420,11 @@ pub fn run_as(
                     .any(put)
                     .then(|| shared_day_warning(&next, today))
                     .flatten();
-                for w in stays.into_iter().chain(shared) {
+                let years = keys
+                    .iter()
+                    .filter(|k| odd_year(&part[k.as_str()]))
+                    .map(|k| format!("{k}: a date here is not a year from 1900 to 2100: check it"));
+                for w in years.chain(stays).chain(shared) {
                     write!(said, "\nwarning: {w}").unwrap();
                 }
                 Ok(said)
@@ -465,7 +471,19 @@ pub fn run_as(
                 reveal = line.is_some_and(|l| l.trim() == "reveal");
             }
             let (shown, hidden) = if reveal { (ans, 0) } else { masked(&ans) };
+            let said = load(&file)?.0;
             out = draft::to_toml(&shown);
+            // The same lines as `answers`, so that `show` is never silent about them.
+            for w in [
+                shared_day_warning(&said, today),
+                presence_unknown(&said),
+                police_countries(&said).err(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                writeln!(out, "# {w}").unwrap();
+            }
             if hidden > 0 {
                 writeln!(out, "# {} not shown: paperbeaver does not know the field or its form", plural(hidden, "value is", "values are")).unwrap();
             }
@@ -522,14 +540,15 @@ pub fn run_as(
         }
         "police" => {
             let ans = read_answers(&file_of())?;
-            let need = police_countries(&ans);
-            if ans.get("sign_date").is_none() || ans.get("trips").is_none() {
-                out = "needs sign_date and trips first (collect nomads, pr-card)".into();
-            } else if need.is_empty() {
-                out = "no police certificate needed (no 183+ days in a row abroad in the last 4 years, from 18)".into();
-            } else {
-                for (c, l) in need {
-                    writeln!(out, "{c}: needed (last stay ends {l}); issue after that day or within 6 months of signing").unwrap();
+            match police_countries(&ans) {
+                Err(why) => out = why,
+                Ok(need) if need.is_empty() => {
+                    out = "no police certificate needed (no 183+ days in a row abroad in the last 4 years, from 18)".into();
+                }
+                Ok(need) => {
+                    for (c, l) in need {
+                        writeln!(out, "{c}: needed (last stay ends {l}); issue after that day or within 6 months of signing").unwrap();
+                    }
                 }
             }
             if let Some(w) = country_warning(&ans, today) {
@@ -648,7 +667,7 @@ pub fn run_as(
                     None => missing += 1,
                 }
             }
-            let police = (ans.get("sign_date").is_some() && ans.get("trips").is_some()).then(|| police_countries(&ans));
+            let police = police_countries(&ans);
             let html = evidence_page(&EvidenceInput {
                 answers: &ans,
                 rows: &rows,
@@ -657,7 +676,10 @@ pub fn run_as(
                 images: &images,
                 today,
             });
-            let folder = crate::paperwork::vault::private_dir(file.parent().unwrap_or(&dir))?;
+            let folder = crate::paperwork::vault::private_dir(
+                &crate::paths::private_root(),
+                file.parent().unwrap_or(&dir),
+            )?;
             remove_old_temps(&folder);
             let page = folder.join("evidence.html");
             write_private(&page, html.as_bytes())?;
@@ -962,6 +984,16 @@ fn collect_part(
             }
             one(p)
         }
+    }
+}
+
+/// A date in a typed value with a year that cannot be.
+fn odd_year(v: &Value) -> bool {
+    match v {
+        Value::String(s) => parse_day(s).is_some_and(|d| !real_year(d)),
+        Value::Array(a) => a.iter().any(odd_year),
+        Value::Object(o) => o.values().any(odd_year),
+        _ => false,
     }
 }
 

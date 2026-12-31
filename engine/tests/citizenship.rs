@@ -250,7 +250,7 @@ fn a_home_elsewhere_between_two_touching_trips_does_not_split_them() {
     }))
     .unwrap();
     assert_eq!(
-        A::police_countries(&a),
+        A::police_countries(&a).unwrap(),
         [("Mexico".to_string(), "2025-07-20".to_string())]
     );
 }
@@ -279,7 +279,10 @@ fn a_needed_police_certificate_fails_with_an_empty_list_and_no_addresses() {
     a.remove("addresses");
     a.insert("trips".into(), json!([]));
     let found = A::judge_answers(&a, "2026-12-01");
-    assert!(!found.iter().any(|f| f.id == "police"));
+    let police: Vec<_> = found.iter().filter(|f| f.id == "police").collect();
+    assert!(
+        police.len() == 1 && police[0].level == "WARN" && police[0].msg.contains("cannot tell")
+    );
 }
 
 #[test]
@@ -304,7 +307,8 @@ fn a_date_far_in_the_future_fails_and_gives_no_sign_day() {
     assert!(A::presence("9999-12-31", "2026-12-01", &[], &[], "2026-12-01").is_none());
     assert!(A::presence("2023-01-01", "9999-12-31", &[], &[], "2026-12-01").is_none());
     let p = A::presence("2100-12-31", "2100-12-31", &[], &[], "2026-12-01").unwrap();
-    assert!(p.earliest.is_some_and(|e| e.len() == 10));
+    // A day after 2100 is one the tool refuses, so none is named.
+    assert!(p.earliest.is_none());
 }
 
 #[test]
@@ -315,14 +319,14 @@ fn police_skips_origin_before_pr_but_not_after() {
         json!({"from": "2020-01-01", "to": "2023-08-31", "address": "x", "city": "y", "country": "Freedonia"}),
     );
     a.insert("pr_date".into(), json!("2023-09-01"));
-    assert!(A::police_countries(&a).is_empty());
+    assert!(A::police_countries(&a).unwrap().is_empty());
     // Another country with 183+ days in a row is needed.
     at(&mut a, "trips")
         .as_array_mut()
         .unwrap()
         .push(json!({"left": "2027-01-01", "returned": "2027-07-02", "country": "Sylvania"}));
     assert_eq!(
-        A::police_countries(&a),
+        A::police_countries(&a).unwrap(),
         vec![("Sylvania".into(), "2027-07-02".into())]
     );
 }
@@ -1173,7 +1177,7 @@ fn a_short_gap_does_not_break_a_police_stay() {
     let mut a = base();
     a.insert("trips".into(), Value::Array(trips));
     a.insert("sign_date".into(), json!("2026-11-08"));
-    let need = A::police_countries(&a);
+    let need = A::police_countries(&a).unwrap();
     assert!(need.iter().any(|(c, _)| c == "Mexico"), "{need:?}");
 }
 
@@ -3507,7 +3511,11 @@ fn a_past_sign_day_that_is_too_early_names_the_true_first_day() {
     // 1,113 days after PR, the first day with enough days, and it is before today.
     let said = put_sign(&u, "past-sign", "2026-02-17");
     assert!(said.contains("2026-02-17 is too early"), "{said}");
-    assert!(said.contains("enough days is 2026-02-18"), "{said}");
+    // A day that has passed is refused as a sign day, so the day named is from today on.
+    assert!(
+        said.contains("from today, the first day with enough days is 2026-11-07"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -3518,10 +3526,12 @@ fn a_sign_day_short_even_with_the_shared_days_is_said_once() {
     put_sign(&u, "short-sign", "2027-02-10");
     let out = answers_of(&u);
     assert!(
-        lines(&out, "FAIL presence").join("").contains("short of"),
+        lines(&out, "FAIL presence")
+            .join("")
+            .contains("even with the shared days, your sign day 2027-02-10 is too early"),
         "{out}"
     );
-    assert!(!out.contains("too early"), "{out}");
+    assert_eq!(out.matches("too early").count(), 1, "{out}");
 }
 
 #[test]
@@ -3594,4 +3604,296 @@ fn a_safe_day_before_the_typed_day_is_not_named() {
     if let Some((_, rest)) = said.split_once("the first day with enough days is ") {
         assert!(rest[..10] > *"2026-08-01", "{said}");
     }
+}
+
+fn put_text(u: &Path, tag: &str, text: &str) -> String {
+    let toml = env().join(format!("{tag}-text.toml"));
+    std::fs::write(&toml, text).unwrap();
+    run(u, &["put", toml.to_str().unwrap()]).unwrap().0
+}
+
+/// `--answers` may name a draft anywhere. No folder of the owner around it changes.
+#[cfg(unix)]
+#[test]
+fn a_draft_outside_the_private_folder_changes_no_folder_of_the_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let u = user("own-folders");
+    let top = env().parent().unwrap().join("owner");
+    let around = [
+        top.clone(),
+        top.join("paperwork"),
+        top.join("paperwork/repo"),
+    ];
+    std::fs::create_dir_all(&around[2]).unwrap();
+    for f in &around {
+        std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let kept = |step: &str| {
+        let modes = around
+            .clone()
+            .map(|f| std::fs::metadata(f).unwrap().permissions().mode() & 0o777);
+        assert_eq!(modes, [0o755; 3], "{step}");
+    };
+    let file = around[2].join("draft.sqv");
+    let answers = file.to_str().unwrap();
+    let toml = env().join("own-folders.toml");
+    for step in ["first put (write_sealed)", "second put (keep_version)"] {
+        std::fs::write(&toml, "uci = \"0000000042\"\n").unwrap();
+        run(&u, &["put", toml.to_str().unwrap(), "--answers", answers]).unwrap();
+        kept(step);
+    }
+    let image = env().join("own-folders.png");
+    std::fs::write(&image, b"SYNTH").unwrap();
+    D::add_proof(&file, "uci", &image, "SYNTH", None, None, TODAY).unwrap();
+    kept("proof");
+    run(&u, &["report", "--answers", answers]).unwrap();
+    kept("report");
+}
+
+/// The lines of `out` that say the sign day does not have enough days.
+fn too_early_said(out: &str) -> usize {
+    out.matches("too early").count()
+}
+
+/// Two stays in France share 2024-06-01. PR 2024-02-01: 2027-03-31 is enough only with the
+/// shared day, 2027-04-01 is the first day with enough days.
+const PAIR: &str = "pr_date = \"2024-02-01\"\ntemp_periods = []\n[[trips]]\nleft = \"2024-05-01\"\nreturned = \"2024-06-01\"\ncountry = \"France\"\n[[trips]]\nleft = \"2024-06-01\"\nreturned = \"2024-07-01\"\ncountry = \"France\"\n";
+
+#[test]
+fn each_command_says_a_too_early_sign_day_exactly_once() {
+    for (tag, sign, times) in [
+        ("once-short", "2027-02-10", 1),
+        ("once-shared", "2027-03-31", 1),
+        ("once-enough", "2027-04-01", 0),
+    ] {
+        let u = user(tag);
+        put_text(&u, tag, PAIR);
+        let put = put_text(&u, tag, &format!("sign_date = \"{sign}\"\n"));
+        put_text(&u, tag, "city = \"Toronto\"\n");
+        let newest = D::list_versions(&D::answers_file(&u)).pop().unwrap();
+        let restore = run(&u, &["restore", &newest]).unwrap().0;
+        for (command, out) in [
+            ("put", put),
+            ("restore", restore),
+            ("answers", answers_of(&u)),
+            ("status", run(&u, &["status"]).unwrap().0),
+            ("show", run(&u, &["show"]).unwrap().0),
+        ] {
+            assert_eq!(too_early_said(&out), times, "{tag} {command}: {out}");
+            if times == 1 {
+                assert!(out.contains("2027-04-01"), "{tag} {command}: {out}");
+                assert!(
+                    out.contains("1 of the days counted for your sign day is a shared day"),
+                    "{tag} {command}: {out}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_first_day_the_tool_would_refuse_is_never_named() {
+    // A typed day in the past: the day named is not in the past too.
+    let u = user("named-past");
+    put_text(&u, "named-past", &PAIR.replace("2024-", "2022-"));
+    let out = put_text(&u, "named-past", "sign_date = \"2025-01-01\"\n");
+    assert_eq!(too_early_said(&out), 1, "{out}");
+    let named = out.split_once("enough days is ").map(|(_, r)| &r[..10]);
+    assert!(named.is_none_or(|d| d >= TODAY), "{out}");
+    // Near 2100: no day after it is named.
+    let u = user("named-2100");
+    let late = PAIR
+        .replace("2024-02-01", "2099-02-01")
+        .replace("2024-", "2099-");
+    put_text(&u, "named-2100", &late);
+    let out = put_text(&u, "named-2100", "sign_date = \"2100-12-01\"\n");
+    for text in [out, answers_of(&u)] {
+        assert!(!text.contains("2101-") && !text.contains("2102-"), "{text}");
+    }
+}
+
+/// A long stay in Mexico, and every part a police answer needs but the one left out.
+fn abroad(u: &Path, tag: &str, without: &str) {
+    let mut a = base();
+    a.insert(
+        "trips".into(),
+        json!([{"left": "2025-01-01", "returned": "2025-08-01", "country": "Mexico"}]),
+    );
+    a.insert("sign_date".into(), json!("2028-06-01"));
+    a.remove(without);
+    if without.is_empty() {
+        a.insert("sign_date".into(), json!("9999-12-31"));
+    }
+    D::write_answers(&D::answers_file(u), &a).unwrap();
+    let _ = tag;
+}
+
+#[test]
+fn a_police_answer_that_cannot_be_worked_out_is_never_none_needed() {
+    let u = user("cannot-sign");
+    abroad(&u, "cannot-sign", "");
+    let police = run(&u, &["police"]).unwrap().0;
+    let answers = answers_of(&u);
+    let status = run(&u, &["status"]).unwrap().0;
+    let show = run(&u, &["show"]).unwrap().0;
+    let (report, _) = run(&u, &["report"]).unwrap();
+    let page = report
+        .split_whitespace()
+        .find(|w| w.ends_with("evidence.html"))
+        .unwrap()
+        .to_string();
+    let page = std::fs::read_to_string(page).unwrap();
+    for (command, out) in [
+        ("police", police),
+        ("answers", answers),
+        ("status", status),
+        ("show", show),
+        ("report", page),
+    ] {
+        assert!(
+            out.contains("cannot tell if a police certificate is needed")
+                && out.contains("sign_date"),
+            "{command}: {out}"
+        );
+        assert!(
+            !out.contains("no police certificate needed") && !out.contains("None needed"),
+            "{command}: {out}"
+        );
+    }
+    for missing in ["sign_date", "trips", "addresses"] {
+        let tag = format!("cannot-{missing}");
+        let u = user(&tag);
+        abroad(&u, &tag, missing);
+        // Nothing long is left to name once the trips are gone.
+        if missing != "trips" {
+            let mut a = D::read_answers(&D::answers_file(&u)).unwrap();
+            a.insert("trips".into(), json!([]));
+            D::write_answers(&D::answers_file(&u), &a).unwrap();
+        }
+        let out = run(&u, &["police"]).unwrap().0;
+        assert!(
+            out.contains("cannot tell") && out.contains(missing),
+            "{missing}: {out}"
+        );
+        assert!(
+            !out.contains("no police certificate needed"),
+            "{missing}: {out}"
+        );
+    }
+}
+
+#[test]
+fn a_presence_answer_that_cannot_be_worked_out_is_said() {
+    for (tag, key, value) in [
+        ("presence-nosign", "sign_date", None),
+        ("presence-badsign", "sign_date", Some("9999-12-31")),
+        ("presence-nopr", "pr_date", None),
+        ("presence-badpr", "pr_date", Some("0001-01-01")),
+        ("presence-notrips", "trips", None),
+    ] {
+        let u = user(tag);
+        let mut a = base();
+        match value {
+            Some(v) => a.insert(key.into(), json!(v)),
+            None => a.remove(key),
+        };
+        D::write_answers(&D::answers_file(&u), &a).unwrap();
+        for command in ["status", "show"] {
+            let out = run(&u, &[command]).unwrap().0;
+            assert!(
+                out.contains("cannot tell if you have enough days") && out.contains(key),
+                "{tag} {command}: {out}"
+            );
+        }
+        let out = answers_of(&u);
+        let line = lines(&out, "WARN presence").join("");
+        assert!(line.contains(key), "{tag}: {out}");
+    }
+}
+
+#[test]
+fn every_check_that_needs_the_sign_day_says_when_it_cannot_tell() {
+    for (tag, value) in [
+        ("window-nosign", None),
+        ("window-badsign", Some("9999-12-31")),
+    ] {
+        let u = user(tag);
+        let mut a = base();
+        match value {
+            Some(v) => a.insert("sign_date".into(), json!(v)),
+            None => a.remove("sign_date"),
+        };
+        D::write_answers(&D::answers_file(&u), &a).unwrap();
+        let status = run(&u, &["status"]).unwrap().0;
+        let answers = answers_of(&u);
+        for key in [
+            "birth_date",
+            "addresses",
+            "activities",
+            "taxes",
+            "passports",
+        ] {
+            assert!(a.contains_key(key), "the draft has no {key}");
+            let row = status
+                .lines()
+                .find(|l| l.split_whitespace().nth(1) == Some(key))
+                .unwrap_or_default();
+            assert!(
+                row.contains("cannot tell") && row.contains("sign_date"),
+                "{tag} status {key}: {status}"
+            );
+            let id = if key == "birth_date" { "age" } else { key };
+            let line = lines(&answers, &format!("WARN {id}")).join("");
+            assert!(
+                line.contains("cannot tell") && line.contains("sign_date"),
+                "{tag} answers {key}: {answers}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_put_of_a_year_that_cannot_be_says_so_at_once() {
+    let u = user("put-year");
+    let said = put_text(&u, "put-year", "sign_date = \"9999-12-31\"\n");
+    assert!(
+        said.contains("warning: sign_date") && said.contains("1900 to 2100"),
+        "{said}"
+    );
+    let said = put_text(
+        &u,
+        "put-year",
+        "[[trips]]\nleft = \"2025-01-01\"\nreturned = \"2205-01-09\"\ncountry = \"Mexico\"\n",
+    );
+    assert!(said.contains("warning: trips"), "{said}");
+    let said = put_text(&u, "put-year", "sign_date = \"2028-01-01\"\n");
+    assert!(!said.contains("1900 to 2100"), "{said}");
+}
+
+#[test]
+fn a_collected_sign_day_that_cannot_be_never_writes_none_needed() {
+    let mut a = base();
+    a.insert("sign_date".into(), json!("9999-12-31"));
+    a.remove("police_certificates");
+    let out = C::derive(&a, &[], TODAY, &[0xab; 32]);
+    assert_ne!(out.get("police_certificates"), Some(&json!([])));
+}
+
+#[test]
+fn two_earlier_separate_stays_in_one_country_do_not_hide_a_later_long_one() {
+    let mut a = base();
+    a.insert(
+        "trips".into(),
+        json!([
+            {"left": "2027-01-01", "returned": "2027-02-01", "country": "Mexico"},
+            {"left": "2028-01-01", "returned": "2028-04-15", "country": "Mexico"},
+            {"left": "2028-04-16", "returned": "2028-08-01", "country": "Mexico"}]),
+    );
+    let findings = bad(&a);
+    assert!(
+        findings
+            .iter()
+            .any(|f| f.starts_with("FAIL police") && f.contains("Mexico")),
+        "{findings:?}"
+    );
 }

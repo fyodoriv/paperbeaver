@@ -346,8 +346,9 @@ pub fn run_as(
                     // The reason has dates and counts, except when a shared day is why.
                     let shared = it.item.auto == Some("presence")
                         && v.presence.as_ref().is_some_and(|p| p.needs_shared_day);
-                    if (reveal || shared)
-                        && let Some(w) = &it.why
+                    // "cannot tell" names a field, never a date: it always shows.
+                    if let Some(w) = &it.why
+                        && (reveal || shared || w.starts_with("cannot tell"))
                     {
                         line.push_str(&format!(" · {w}"));
                     }
@@ -513,12 +514,12 @@ pub fn run_as(
             let Some(r) =
                 store::presence(&p, &ps, (!sign.is_empty()).then_some(sign.as_str()), today)?
             else {
-                return Ok((
+                let why = store::cannot_count(&ps).unwrap_or_else(|| {
                     format!(
                         "enter the day you became a PR first: run bin/paperbeaver set {pid} pr_date in a terminal"
-                    ),
-                    1,
-                ));
+                    )
+                });
+                return Ok((why, 1));
             };
             let code = if r.met { 0 } else { 1 };
             // Met or not, never how many: with today's date, a count gives away the PR date (T4).
@@ -570,8 +571,8 @@ pub fn run_as(
             let text = if r.shared_counted > 0 || r.earliest != r.earliest_with_shared {
                 let (trips, that) = r.shared_words();
                 format!(
-                    "{text}\n{trips}: {} of the days counted are shared days, in Canada only if you came home {that}; the earliest sign day does not count them",
-                    r.shared_counted
+                    "{text}\n{trips}: {}, in Canada only if you came home {that}; the earliest sign day does not count them",
+                    store::counted_shared(r.shared_counted, "")
                 )
             } else {
                 text
