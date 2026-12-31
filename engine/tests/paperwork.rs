@@ -1180,6 +1180,20 @@ fn every_folder_made_or_passed_on_the_way_is_private() {
     assert_eq!(fails(&u), "", "a later save");
 }
 
+/// The owner may keep the data folder under a folder of their own that is named `paperwork`.
+#[test]
+fn a_folder_of_the_owner_named_paperwork_keeps_its_mode() {
+    let mine = home().join("own/paperwork");
+    let data = mine.join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    chmod(&mine, 0o755);
+    chmod(&data, 0o755);
+    for tail in ["paperwork", "paperwork/citizenship/versions"] {
+        paperbeaver::paperwork::vault::private_dir(&data.join("users/sam").join(tail)).unwrap();
+        assert_eq!((mode(&mine), mode(&data)), (0o755, 0o755), "{tail}");
+    }
+}
+
 #[test]
 fn doctor_warns_on_a_sealed_leftover_and_fails_on_a_plain_file() {
     let u = home();

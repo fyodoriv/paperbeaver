@@ -388,11 +388,11 @@ pub fn private_dir(path: &Path) -> Result<PathBuf, String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
+        // The nearest `paperwork`, `path` itself included: one further up is the owner's.
         let above = path
             .ancestors()
-            .skip(1)
             .position(|a| a.ends_with("paperwork"))
-            .map_or(0, |i| i + 1);
+            .unwrap_or(0);
         for folder in path.ancestors().take(above + 1) {
             std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
                 .map_err(|e| format!("cannot protect {}: {e}", folder.display()))?;
