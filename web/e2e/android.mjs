@@ -8,6 +8,9 @@ import fs from "node:fs";
 import { chromium } from "playwright";
 import { site } from "./browser.mjs";
 import { checkNavigation } from "./navigation-steps.mjs";
+import { cleanPrints } from "./record.mjs";
+
+cleanPrints();
 
 const PORT = 8137;
 const DEBUG = 9333;
