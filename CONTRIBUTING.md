@@ -28,24 +28,53 @@ A new host goes into `HOSTS` in `scripts/check-guide.mjs`. Then run `node script
 
 The proof must say the holder's whole name (or the whole party name), the office, and the place. A
 page on a legislature's own site need not say the place: add its host to `OWN_SITES` in
-`scripts/check-guide.mjs`. A question that uses the Governor General's list also needs a second page (`also`, with its own
-`source` and `proof`). Confirm each new name on a second page.
+`scripts/check-guide.mjs`. Confirm each new name on a second page.
+
+Two lists can be months late: the Governor General's list and the Saskatchewan legislative library's
+list (`LATE_LISTS` in the check). A question that uses one also needs a second page (`also`, with its
+own `source` and `proof`) that is not one of them.
+
+A page can keep the old proof line and also say the holder has left. The check knows a listed set of
+wordings. **A wording outside it can pass while the old proof line stays on the page.**
+
+- **A problem (the check fails)** only on one form, for the office asked and this holder's name:
+  "former" or "ex-" directly before them. A possessive does not count ("former ... Ada Someone's father").
+  A capital word right after the name means a longer name, and does not fail.
+  Limits: "..., Jr." and "... de Brown" after the name still fail. So does "former" for a holder who came back.
+- **NOT CHECKED, with a warning** for a listed sign close to the name: the words in `SIGNS` in
+  `scripts/check-guide.mjs` (such as "resigned", "retired", "replaced", "succeeded", "died", "the
+  late", "acting", "former", "ex-"), "past" with an office, or a past date range. A stated end of a term is such a sign, not a
+  problem. The line quotes the words.
+  Open the page and look. The row is not counted as checked. It does not turn main red, but a new or
+  changed row does not pass a pull request.
+
+Close to the name means at most 80 characters before or after the full name, or the surname with the
+office. Lines are read together there, so a heading and the line below it, or the cells of a table
+row, count. A menu entry next to the name can cause a warning too. Signs farther away are not seen.
+
+Every digit in text from a website shows as `#`, and control characters show as spaces. Two known
+limits: hex letters of an address can stay, and named entities such as `&colon;` are not decoded.
 
 The check cannot tell that a page is out of date. These answers rest on one page:
 
-- The Lieutenant Governors of Quebec, Prince Edward Island, and Newfoundland and Labrador, on the
-  Governor General's list. The check says NOT CHECKED for them.
-- The Commissioner of the Northwest Territories, on the Commissioner's own site.
+- The Lieutenant Governors of Quebec and Prince Edward Island, on the Governor General's list, and the
+  opposition leaders of Nova Scotia and Yukon, on the library's list. The check says NOT CHECKED for
+  them, and the app warns the learner.
 - Every other question with no `also`.
 
+No second page was readable for those four on 2026-12-31. `lieutenante-gouverneure.quebec` answered
+502. `lgpei.ca`, `princeedwardisland.ca` and `assembly.pe.ca` showed a bot check. `yukonassembly.ca`
+and `yukon.ca` answered 403. The `nslegislature.ca` pages we read named no current leader. We do not
+go around a bot check.
+
 The app lists every main office with no question (`gaps` in `web/src/exam/core.ts`). Add a question and
-its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29:
+its line goes away. `WHY` in that file holds the reason. As read on 2026-12-29 and 2026-12-31:
 
 | Missing | Why |
 |---|---|
 | Opposition leader of British Columbia, New Brunswick and Prince Edward Island | Only one official page we could read names the holder. |
-| Opposition leader of Manitoba | The official pages we read did not agree. On 2026-12-30 the legislature's member list and the Saskatchewan library's list gave different parties. |
-| Commissioner of Nunavut | We could not confirm the holder. The federal list may still show a former one. |
+| Opposition leader of Manitoba | The official pages we read did not agree. On 2026-12-30 the legislature's member list and the Saskatchewan library's list gave different parties. The app links the member list, which gives each post with its dates. |
+| Commissioner of Nunavut | We could not confirm the holder. The federal list may still show a former one. On 2026-12-31 no official page we could read named the current one, so the app still links that list. |
 | Premier of Prince Edward Island and of Yukon | Our check could not read an official page that names the holder as Premier. `canadaspremiers.ca` does, but answered the hosted check with 403. |
 
 To bring a Premier question back, find an official page that names the person as Premier and that the

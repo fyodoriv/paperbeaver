@@ -10,9 +10,9 @@ COPY="$E2E_TMP/copy"
 mkdir -p "$COPY/web/src/exam"
 cp -R "$ROOT/scripts" "$COPY/"
 cp -R "$ROOT/web/src/exam/questions" "$COPY/web/src/exam/"
-# Every question from the Governor General's list gets a made-up second page in the copy, so the
+# Every question from a list that can be late gets a made-up second page in the copy, so the
 # counts below do not move with the data. "A second page is missing" is made on purpose.
-jq 'map(if .source == "https://www.gg.ca/en/node/94" and (.also | not)
+jq 'map(if (.source == "https://www.gg.ca/en/node/94" or (.source | contains("premiers-of-canada"))) and (.also | not)
   then .also = { source: "https://www.gg.ca/en/governor-general", proof: .proof } else . end)' \
   "$COPY/web/src/exam/questions/office.json" > "$E2E_TMP/seeded.json"
 cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
@@ -29,7 +29,7 @@ const all = fs.readdirSync(dir).flatMap((f) => JSON.parse(fs.readFileSync(`${dir
 const facts = [...all, ...all.map((q) => q.now), ...all.map((q) => q.also)].filter(Boolean);
 const words = (url) => facts.flatMap((q) =>
   q.source === url ? (q.proof ?? []) : q.chapter && url.endsWith(`/${q.chapter}.html`) ? [q.quote] : [],
-).join("\n");
+).join("<p>"); // One entry each: a sign in one must not be read as another's.
 let [part, answer, tries] = (process.env.FAULT ?? "").split(" ");
 const seen = new Map(); // how often each address was asked
 const page = (title, text) => `<title>${title}</title><main>${text}</main>`;
@@ -126,11 +126,20 @@ jq 'map(if .id == "lieutenant-governor-manitoba" then del(.also) else . end)' "$
 run pull_request; exits 3
 has "NOT CHECKED: office/lieutenant-governor-manitoba: no second official page" "$((ALL - 1)) of $ALL questions" \
   "1 not checked" "office/lieutenant-governor-manitoba is new or changed"
+lacks "::warning"
+ACTIONS=true run pull_request; exits 3
+has "::warning title=check-guide::NOT CHECKED: office/lieutenant-governor-manitoba: no second official page"
 g commit -qam one-source
 g update-ref refs/remotes/origin/main HEAD
 run pull_request; exits 0; has "NOT CHECKED: office/lieutenant-governor-manitoba" "1 not checked"
 g reset -q --hard "$BASE_SHA"
 g update-ref refs/remotes/origin/main "$BASE_SHA"
+cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
+# The Saskatchewan legislative library's list can be late too.
+jq 'map(if .id == "leader-opposition-nova-scotia" then del(.also) else . end)' "$E2E_TMP/seeded.json" \
+  > "$COPY/web/src/exam/questions/office.json"
+run pull_request; exits 3
+has "NOT CHECKED: office/leader-opposition-nova-scotia: no second official page" "1 not checked"
 cp "$E2E_TMP/seeded.json" "$COPY/web/src/exam/questions/office.json"
 
 # 3 tries: 2 refusals are enough to pass, 3 are not.
@@ -391,4 +400,21 @@ MANY_SHA="$(commit_of)"
 regions
 PROVEN="$MANY_SHA" run push "canadas-regions.html 403"; exits 3
 has "$NOW " "more than the limit of 20"; lacks "is new or changed"
+# A page that may say the holder has left: NOT CHECKED with a warning, never counted, and no red main.
+g reset -q --hard "$BASE_SHA"
+jq 'map(if .id == "mayor-toronto" then .proof += [.answers[0] + " resigned"] else . end)' "$E2E_TMP/seeded.json" > "$OFFICE"
+g commit -qam soft
+SOFT_SHA="$(g rev-parse HEAD)"
+g update-ref refs/remotes/origin/main HEAD
+DOUBT="NOT CHECKED: office/mayor-toronto: the page may say"
+for event in pull_request push ""; do
+  run "$event"; exits 0; has "$DOUBT" "$((ALL - 1)) of $ALL questions" "1 not checked" " 0 problem(s)"; lacks "::warning"
+done
+ACTIONS=true run pull_request; exits 0; has "::warning title=check-guide::$DOUBT"
+# A pull request that brings such a row in stops. The push of a merged one passes when it was read.
+g update-ref refs/remotes/origin/main "$BASE_SHA"
+run pull_request; exits 3; has "office/mayor-toronto is new or changed"
+PROVEN="$SOFT_SHA" run push; exits 0; has "$NOW office/mayor-toronto"
+g reset -q --hard "$BASE_SHA"
+g update-ref refs/remotes/origin/main "$BASE_SHA"
 echo "ok US-04 unreachable"

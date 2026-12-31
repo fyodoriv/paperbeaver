@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pageText, norm } from "./check-guide.mjs";
-import { bare } from "./download.mjs";
+import { bare, errorText } from "./download.mjs";
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "engine/processes");
 const HOSTS = ["canada.ca", "ircc.canada.ca", "cic.gc.ca", "elections.ca", "ontario.ca"];
@@ -84,7 +84,7 @@ async function live() {
         if (missing.length) status = "CHANGED";
       }
     } catch (e) {
-      [status, detail] = ["UNREACHABLE", ` (${e.cause?.code ?? e.message})`];
+      [status, detail] = ["UNREACHABLE", ` (${errorText(e)})`];
     }
     count[status] += 1;
     console.log(`${status} ${url}${detail}`);

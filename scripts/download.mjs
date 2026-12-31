@@ -18,6 +18,43 @@ const WAIT_MS = Number(process.env.CHECK_GUIDE_WAIT_MS ?? 5000);
 const AGAIN_MS = Number(process.env.CHECK_GUIDE_AGAIN_MS ?? 60_000);
 let added = 0;
 
+/**
+ * Words that a website or the network sent, masked. They can hold the IP address of this computer,
+ * in any form, so no form is looked for: every digit is "#", and every run of hex digits and colons
+ * with two or more colons is cut. Percent forms (and numeric HTML ones) are decoded first. Text that
+ * cannot be decoded is not printed at all.
+ * A decoded line break could start a new log line, so control characters and line separators become
+ * spaces. GitHub runs "::name::" at the start of a line, which the colon cut removes, and "##[name]"
+ * anywhere, which is split here.
+ * Known limits: hex letters of an address can stay ("0xCB007107", a dashed IPv6 host name).
+ * Known limits: named entities such as "&colon;" are not decoded.
+ */
+export function mask(words) {
+  let s = String(words);
+  const encoded = /%[0-9a-f]{2}|&#x?[0-9a-f]+;/i;
+  for (let i = 0; i < 5 && encoded.test(s); i++) {
+    try {
+      s = s.replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)));
+      if (/%[0-9a-f]{2}/i.test(s)) s = decodeURIComponent(s);
+    } catch {
+      return "(text that cannot be decoded)";
+    }
+  }
+  if (encoded.test(s)) return "(text that cannot be decoded)";
+  return s.normalize("NFKC").replace(/[\p{Cc}\u2028\u2029]/gu, " ").replace(/[0-9a-f]*(?::[0-9a-f]*){2,}/gi, "(cut)")
+    .replace(/\p{Nd}/gu, "#").replace(/##\[/g, "## [");
+}
+
+/** An error's code, such as ENOTFOUND, as it is. Any other error words are masked. */
+export function errorText(e) {
+  const code = e.cause?.code;
+  return /^[A-Z][A-Z0-9_]*$/.test(code ?? "") ? code : mask(code ?? e.message);
+}
+
+/** The addresses from our own files that were asked: they print as we wrote them. */
+const own = new Map();
+const hostAndPath = (u) => `${u.protocol}//${u.host}${u.pathname}`;
+
 /** Sites that did not answer in this run: they are not asked again. */
 const silent = new Set();
 /** Whether any request was made, and whether any got an answer: none at all means no network. */
@@ -31,6 +68,7 @@ export const net = { asked: false, answered: false };
  */
 export async function download(url, options, take, odd) {
   const { host } = new URL(url);
+  own.set(hostAndPath(new URL(url)), url);
   if (silent.has(host)) return { down: `not asked again: ${host} did not answer` };
   let why;
   let last;
@@ -61,7 +99,7 @@ export async function download(url, options, take, odd) {
         if (![403, 429].includes(r.status) && r.status < 500) return { dead: why };
       }
     } catch (e) {
-      why = e.cause?.code ?? e.message;
+      why = errorText(e);
     } finally {
       if (again) added += Date.now() - start;
     }
@@ -89,12 +127,13 @@ export async function askOthers(urls) {
 
 /**
  * An address that a website sent, as host and path only. A bot check can put the IP address of
- * this computer in the query, so the query and the fragment are never printed.
+ * this computer in the query, so the query and the fragment are never printed. The host and the
+ * path are masked, except for an address that we asked for ourselves.
  */
 export function bare(address) {
   try {
     const u = new URL(address);
-    return `${u.protocol}//${u.host}${u.pathname}`;
+    return own.get(hostAndPath(u)) ?? `${u.protocol}//${mask(u.host)}${mask(u.pathname)}`;
   } catch {
     return "an address that cannot be read";
   }
