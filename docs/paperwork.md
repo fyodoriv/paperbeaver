@@ -93,7 +93,7 @@ Ask your agent: "help me with my citizenship application"
 | `collect-all <folder>` | the same for a folder |
 | `template --out <file>`, `put <file>` | fill answers by hand; `put` seals them and deletes the file. It refuses a field it does not know. If it fails, the file stays, mode 600 |
 | `answers` | ready or not (exit 0 = ready); warns when the document checklist is past its review date |
-| `police` | which countries need a police certificate |
+| `police` | which countries need a police certificate. Trips or stays in one country that touch count as one time away |
 | `screen <screen.json>` | checks one form screen against your answers; one value per ID number field |
 | `show` | the answers, ID numbers and unknown fields hidden. `--reveal` (your own terminal) asks for Touch ID or your login password, then shows them |
 | `versions`, `restore <name>` | older drafts. `restore` takes back the answers and keeps the travel record of both drafts, so it names what the older trips miss. It keeps the current record of lease and LinkedIn files ([below](#lease-and-linkedin-rows)). A damaged current draft is kept aside. When the current draft is damaged or gone, the record comes from the newest kept version: collect nomads, leases and linkedin again |

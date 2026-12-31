@@ -266,6 +266,34 @@ fn the_police_rule_counts_the_day_you_left_and_came_back() {
 }
 
 #[test]
+fn police_joins_touching_trips() {
+    let sign = NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+    let count = |trips: &[(&str, &str)]| {
+        let mut ps = fresh();
+        store::set_field(&mut ps, "pr_date", "2024-01-01").unwrap();
+        for (l, r) in trips {
+            store::add_trip(&mut ps, l, r, "").unwrap();
+        }
+        store::police_trips(&proc_(), &ps, sign).len()
+    };
+    let (a, b) = (("2025-01-01", "2025-04-11"), ("2025-04-11", "2025-07-20"));
+    assert_eq!(count(&[a, b]), 1);
+    assert_eq!(count(&[b, a]), 1, "in any order");
+    assert_eq!(count(&[a, ("2025-04-12", "2025-07-20")]), 0, "a day at home between");
+    // A trip inside a long one does not cut it short.
+    assert_eq!(count(&[("2025-01-01", "2025-07-20"), ("2025-02-01", "2025-02-03")]), 1);
+
+    // "Not needed" comes back when two touching trips add up to a long one.
+    let mut ps = fresh();
+    store::set_field(&mut ps, "pr_date", "2024-01-01").unwrap();
+    store::mark(&mut ps, &proc_(), "police-certificate", "na", None, today()).unwrap();
+    store::add_trip(&mut ps, "2028-01-01", "2028-05-01", "").unwrap();
+    assert_eq!(item(&ps, "police-certificate").status, "na");
+    store::add_trip(&mut ps, "2028-05-01", "2028-08-29", "").unwrap();
+    assert_eq!(item(&ps, "police-certificate").status, "todo");
+}
+
+#[test]
 fn the_police_rule_counts_only_the_4_years_since_age_18() {
     let police = |l: &str, r: &str, birth: Option<&str>| {
         let mut ps = fresh();

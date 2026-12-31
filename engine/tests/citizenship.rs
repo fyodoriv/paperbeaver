@@ -239,6 +239,23 @@ fn older_than_55_needs_no_language_and_yes_text_counts() {
 }
 
 #[test]
+fn a_home_elsewhere_between_two_touching_trips_does_not_split_them() {
+    let a: A::Answers = serde_json::from_value(serde_json::json!({
+        "sign_date": "2027-01-01",
+        "trips": [
+            {"left": "2025-01-01", "returned": "2025-04-11", "country": "Mexico"},
+            {"left": "2025-04-11", "returned": "2025-07-20", "country": "Mexico"},
+        ],
+        "addresses": [{"from": "2025-03-01", "to": "2025-03-05", "country": "Peru"}],
+    }))
+    .unwrap();
+    assert_eq!(
+        A::police_countries(&a),
+        [("Mexico".to_string(), "2025-07-20".to_string())]
+    );
+}
+
+#[test]
 fn police_skips_origin_before_pr_but_not_after() {
     let mut a = base();
     // Lived in Freedonia right before PR: no certificate for that time.

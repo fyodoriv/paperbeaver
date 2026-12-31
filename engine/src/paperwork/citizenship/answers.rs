@@ -474,8 +474,11 @@ pub fn police_countries(a: &Answers) -> Vec<(String, String)> {
     stays.sort_by(|p, q| p.from.cmp(&q.from));
     let mut merged: Vec<Stay> = vec![];
     for s in stays {
-        if let Some(last) = merged.last_mut()
-            && last.country.eq_ignore_ascii_case(&s.country)
+        // The latest stay in the same country: a stay elsewhere may sort between the two.
+        if let Some(last) = merged
+            .iter_mut()
+            .rev()
+            .find(|m| m.country.eq_ignore_ascii_case(&s.country))
             && s.from <= plus_days(&last.to, 1)
         {
             if s.to > last.to {

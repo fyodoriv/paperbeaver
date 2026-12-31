@@ -840,9 +840,10 @@ pub fn presence(
     }))
 }
 
-/// Trips with 183+ days in a row abroad in the 4 years before signing, since
-/// age 18: each may need a police certificate. Counts the day you left and the
-/// day you came back, so a trip right at the line asks for one.
+/// Times away of 183+ days in a row in the 4 years before signing, since age 18:
+/// each may need a police certificate. Counts the day you left and the day you
+/// came back, so a trip right at the line asks for one. Trips that touch count as
+/// one: nothing says you came home on the day one ended and the next began.
 pub fn police_trips(p: &Process, ps: &ProcessState, sign: NaiveDate) -> Vec<Trip> {
     let back = years_before(sign, p.rules.police_years);
     let adult = ps
@@ -851,17 +852,31 @@ pub fn police_trips(p: &Process, ps: &ProcessState, sign: NaiveDate) -> Vec<Trip
         .and_then(|b| parse_day(b))
         .map(|b| years_after(b, p.rules.age_min));
     let from = adult.map_or(back, |a| a.max(back));
-    ps.trips
+    let mut spans: Vec<(NaiveDate, NaiveDate)> = ps
+        .trips
         .iter()
-        .filter(|t| {
-            let (Some(l), Some(r)) = (parse_day(&t.left), parse_day(&t.returned)) else {
-                return false;
-            };
+        .filter_map(|t| Some((parse_day(&t.left)?, parse_day(&t.returned)?)))
+        .collect();
+    spans.sort();
+    let mut joined: Vec<(NaiveDate, NaiveDate)> = vec![];
+    for (left, returned) in spans {
+        match joined.last_mut() {
+            Some(last) if left <= last.1 => last.1 = last.1.max(returned),
+            _ => joined.push((left, returned)),
+        }
+    }
+    joined
+        .into_iter()
+        .filter(|&(l, r)| {
             let (a, b) = (l.max(from), r.min(sign));
             let days = if b < a { 0 } else { (b - a).num_days() + 1 };
             days >= p.rules.police_days
         })
-        .cloned()
+        .map(|(l, r)| Trip {
+            left: iso(l),
+            returned: iso(r),
+            where_: None,
+        })
         .collect()
 }
 
