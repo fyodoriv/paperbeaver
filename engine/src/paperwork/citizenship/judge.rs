@@ -1497,7 +1497,7 @@ fn apply(
     if !gone.is_empty() {
         writeln!(
             out,
-            "{kind}: days not in your list any more, as no file read gives them for that place: {}",
+            "{kind}: these rows are not in your list any more: {}",
             gone.join("; ")
         )
         .unwrap();

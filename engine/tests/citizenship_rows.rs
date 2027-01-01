@@ -946,8 +946,8 @@ struct Model {
     covered: BTreeSet<String>,
     /// Lists of a draft that was lost: not ready until a `put`.
     lost: BTreeSet<String>,
-    /// Every stay the owner gave that a list held: (list, place, from, to). Each of its days
-    /// stays in the list, or is named, until a `put` answers it.
+    /// Every stay that a list held: (list, place, from, to). When its place leaves the list,
+    /// it is named until a `put`. What else is a removal: see the histories of single actions.
     given: BTreeSet<(String, String, String, String)>,
 }
 
@@ -1035,28 +1035,10 @@ impl Model {
         self.given.retain(|g| g.0 != list);
     }
 
-    /// The stays of a list with a day that no saved row of the same place has, nor `named`.
-    /// The jobs and schools here name no organization, so only the very same days count.
-    fn uncovered(
-        &self,
-        list: &str,
-        saved: &[Value],
-        named: &[(NaiveDate, NaiveDate)],
-    ) -> Vec<(String, String)> {
+    /// The stays whose place no saved row has now.
+    fn gone(&self, list: &str, saved: &[Value]) -> Vec<(String, String)> {
         let mine = self.given.iter().filter(|g| g.0 == list);
-        let open = mine.filter(|(_, place, from, to)| {
-            let there = saved.iter().filter(|v| place_of(v) == *place);
-            let has: Vec<_> = there
-                .map(|v| (day(&v["from"]), day(&v["to"])))
-                .chain(named.iter().copied())
-                .collect();
-            let (from, to) = (from.parse::<NaiveDate>().unwrap(), to.parse().unwrap());
-            if list == "activities" {
-                return !has.contains(&(from, to));
-            }
-            let mut days = from.iter_days().take_while(|d| *d <= to);
-            days.any(|d| !has.iter().any(|(a, b)| *a <= d && d <= *b))
-        });
+        let open = mine.filter(|g| !saved.iter().any(|v| place_of(v) == g.1));
         open.map(|g| (g.2.clone(), g.3.clone())).collect()
     }
 
@@ -1072,7 +1054,7 @@ impl Model {
     fn keep_only_gone(&mut self, u: &Path) {
         for list in ["addresses", "activities"] {
             let saved = saved_list(u, list);
-            let gone = self.uncovered(list, &saved, &[]);
+            let gone = self.gone(list, &saved);
             self.given
                 .retain(|g| g.0 != list || gone.contains(&(g.2.clone(), g.3.clone())));
         }
@@ -1136,29 +1118,20 @@ fn place_of(v: &Value) -> String {
     field.unwrap_or("").to_string()
 }
 
-fn day(v: &Value) -> NaiveDate {
-    v.as_str().unwrap().parse().unwrap_or(NaiveDate::MAX)
+/// The days that the line about removed rows gives for a list.
+fn named_gone(out: &str, list: &str) -> BTreeSet<String> {
+    let head = format!("FAIL {list}: these rows are not in your list any more: ");
+    let lines = out.lines().filter_map(|l| l.strip_prefix(head.as_str()));
+    let days = lines.filter_map(|l| l.split("; add them back").next());
+    days.flat_map(|l| l.split("; ").map(str::to_string))
+        .collect()
 }
 
-/// The days that the blocking lines of a list give.
-fn named_days(out: &str, list: &str) -> Vec<(NaiveDate, NaiveDate)> {
-    let mut all = vec![];
-    for line in out
-        .lines()
-        .filter(|l| l.starts_with("FAIL") && l.contains(list))
-    {
-        let words: Vec<&str> = line
-            .split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
-            .collect();
-        for w in words.windows(3).filter(|w| w[1] == "to") {
-            let read = |x: &str| match x {
-                "present" => Some(NaiveDate::MAX),
-                x => x.parse::<NaiveDate>().ok(),
-            };
-            all.extend(read(w[0]).zip(read(w[2])));
-        }
-    }
-    all
+/// `held`, without the line about removed rows.
+fn held_for_files(out: &str, list: &str) -> bool {
+    let gone = format!("FAIL {list}: these rows are not");
+    let rest: Vec<&str> = out.lines().filter(|l| !l.starts_with(&gone)).collect();
+    held(&rest.join("\n"), list)
 }
 
 fn saved_list(u: &Path, list: &str) -> Vec<Value> {
@@ -1224,12 +1197,19 @@ fn judge_state(u: &Path, m: &mut Model, clean: bool, rebuilt: &[&str]) -> Vec<St
                 wrong.push(format!("{list}: a lost draft does not block"));
             }
         }
-        must |= !m.uncovered(list, &saved, &[]).is_empty();
-        for (from, to) in m.uncovered(list, &saved, &named_days(&out, list)) {
-            wrong.push(format!(
-                "{list}: days of {from} to {to} are gone without a word"
-            ));
+        // Any blocking line of the list may give the days: after a `restore` the line about
+        // file rows does.
+        let fails = out
+            .lines()
+            .filter(|l| l.starts_with("FAIL") && l.contains(list));
+        let fails = fails.collect::<Vec<_>>().join("\n");
+        for (from, to) in m.gone(list, &saved) {
+            if !fails.contains(&format!("{from} to {to}")) {
+                wrong.push(format!("{list}: {from} to {to} is gone without a word"));
+            }
         }
+        let there: BTreeSet<String> = saved.iter().map(place_of).collect();
+        m.given.retain(|g| g.0 != list || !there.contains(&g.1));
         m.note_given(list, &saved);
         // A list built from the files, with no `put` in it, holds only what a file gives now.
         let good: Vec<(usize, &Home)> = (0..PATHS.len())
@@ -1323,7 +1303,7 @@ fn judge_state(u: &Path, m: &mut Model, clean: bool, rebuilt: &[&str]) -> Vec<St
                 }
             }
         }
-        if clean && !must && blocked {
+        if clean && !must && held_for_files(&out, list) {
             wrong.push(format!("{list}: blocked with nothing to do"));
         }
     }
@@ -1741,10 +1721,8 @@ impl History<'_> {
                 let open = self.m.older_open(list)
                     || self.m.lost.contains(list)
                     || !self.m.disagreements(list).is_empty()
-                    || !(self.m)
-                        .uncovered(list, &saved_list(self.u, list), &[])
-                        .is_empty();
-                if never_put && !gone && !open && held(&out, list) {
+                    || !(self.m).gone(list, &saved_list(self.u, list)).is_empty();
+                if never_put && !gone && !open && held_for_files(&out, list) {
                     return vec![
                         format!("{list}: still blocks after the files are fixed"),
                         out,
@@ -1892,6 +1870,313 @@ fn no_row_is_lost_and_no_block_stays_in_any_history() {
     // The shortest history first.
     bad.sort_by_key(String::len);
     none_fail(&bad, seeds.len() as u64, "histories");
+}
+
+// ---- histories of single actions ----
+// Each step is one thing the owner does to one list. The model knows what it did, so the
+// action alone says what must be named: a removed or a shortened row, until it is back or a
+// `put`. It copies no rule of the engine.
+
+/// A row as the owner means it. Months count from 2000; `to` of None is the present.
+#[derive(Clone)]
+struct Stay {
+    place: u64,
+    /// 0: nothing left out. 1: no street, or no company. 2: no city (homes only).
+    blank: u64,
+    from: u64,
+    to: Option<u64>,
+}
+
+impl Stay {
+    fn ymd(month: u64, last: bool) -> String {
+        let (y, m) = (2000 + (month / 12) as i32, (month % 12) as u32 + 1);
+        let first = NaiveDate::from_ymd_opt(y, m, 1).unwrap();
+        match last {
+            true => (first + chrono::Months::new(1)).pred_opt().unwrap(),
+            false => first,
+        }
+        .to_string()
+    }
+    /// The days as `answers` names them.
+    fn days(&self, open: &str) -> String {
+        let to = self.to.map_or(open.to_string(), |m| Stay::ymd(m, true));
+        format!("{} to {to}", Stay::ymd(self.from, false))
+    }
+    fn csv(&self, job: bool) -> String {
+        let p = self.place;
+        if job {
+            let month = |m: u64| format!("{} {}", &EN[(m % 12) as usize][..3], 2000 + m / 12);
+            let company = match self.blank {
+                0 => format!("Corp {p}"),
+                _ => String::new(),
+            };
+            let to = self.to.map_or(String::new(), month);
+            return format!("{company},Role {p},,{},{to}\n", month(self.from));
+        }
+        let street = match self.blank {
+            1 => String::new(),
+            _ => format!("{p} Test Street"),
+        };
+        let city = match self.blank {
+            2 => String::new(),
+            _ => format!("Town{p}"),
+        };
+        let to = self
+            .to
+            .map_or("present".to_string(), |m| Stay::ymd(m, true));
+        format!(
+            "{},{to},{street},{city},Canada\n",
+            Stay::ymd(self.from, false)
+        )
+    }
+}
+
+#[derive(Default)]
+struct Owner {
+    rows: Vec<Stay>,
+    /// Rows that must be named.
+    named: Vec<Stay>,
+    /// Rows that a step replaced with a similar one: nothing is checked about them.
+    unknown: Vec<Stay>,
+    /// The list is the owner's own, from a `put`: no file changes it.
+    by_put: bool,
+}
+
+impl Owner {
+    /// A row at `place` was written: it may or may not stand for one named there before.
+    fn wrote(&mut self, place: u64) {
+        let (same, rest) = std::mem::take(&mut self.named)
+            .into_iter()
+            .partition(|x| x.place == place);
+        self.named = rest;
+        let same: Vec<Stay> = same;
+        self.unknown.extend(same);
+    }
+
+    /// One action. Returns its name, or None when it does not fit the rows.
+    fn act(&mut self, r: &mut Rng, places: &mut u64, used: &mut BTreeSet<String>) -> Option<&str> {
+        // The first row stays as it is: a file with no row changes nothing.
+        let only = self.rows.len() < 2;
+        let i = if only {
+            0
+        } else {
+            1 + r.n(self.rows.len() as u64 - 1) as usize
+        };
+        let old = self.rows[i].clone();
+        let mut new = old.clone();
+        let fresh = |s: &Stay, used: &mut BTreeSet<String>| used.insert(s.days("present"));
+        // With only that row left, the one action is to add a row.
+        match if only { 5 } else { r.n(9) } {
+            0 => {
+                self.rows.remove(i);
+                self.named.push(old);
+                Some("remove")
+            }
+            1 => {
+                new.to = Some(old.to.filter(|to| *to > old.from)? - 1);
+                fresh(&new, used).then_some(())?;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                self.named.push(old);
+                Some("cut shorter")
+            }
+            2 => {
+                new.from = old.from.checked_sub(1 + r.n(3))?;
+                new.to = old.to.map(|to| to + r.n(3));
+                fresh(&new, used).then_some(())?;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                Some("make longer")
+            }
+            3 => {
+                old.to.is_none().then_some(())?;
+                new.to = Some(old.from + r.n(40));
+                fresh(&new, used).then_some(())?;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                Some("give an end")
+            }
+            4 => {
+                (old.blank != 0).then_some(())?;
+                new.blank = 0;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                Some("fill a blank")
+            }
+            5 => {
+                // A new place, a neighbour that shares days, or the same start at one place.
+                let mut add = self.stay(r, places);
+                match r.n(3) {
+                    0 => (add.place, add.from, add.to) = (old.place, old.to?, Some(old.to? + 7)),
+                    1 => {
+                        (add.place, add.from) = (old.place, old.from);
+                        add.to = Some(old.from + 1 + r.n(30));
+                    }
+                    _ => {}
+                }
+                fresh(&add, used).then_some(())?;
+                self.wrote(add.place);
+                self.rows.push(add);
+                Some("add a row")
+            }
+            6 => Some("save again"),
+            7 => {
+                new.from = old.from + 1;
+                new.to = old.to.map(|to| to + 1);
+                fresh(&new, used).then_some(())?;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                self.unknown.push(old);
+                Some("remove and add a similar row")
+            }
+            _ => {
+                let back = self.named.pop()?;
+                self.wrote(back.place);
+                self.rows.push(back);
+                Some("put a row back")
+            }
+        }
+    }
+
+    fn stay(&self, r: &mut Rng, places: &mut u64) -> Stay {
+        *places += 1;
+        let from = 24 + r.n(240);
+        Stay {
+            place: *places,
+            blank: r.n(5).saturating_sub(2),
+            from,
+            to: (!r.chance(3)).then(|| from + r.n(36)),
+        }
+    }
+}
+
+fn write_list(u: &Path, list: usize, o: &Owner) -> String {
+    let job = list == 1;
+    let head = match job {
+        true => "Company Name,Title,Location,Started On,Finished On\n",
+        false => "from,to,address,city,country\n",
+    };
+    let rows: String = o.rows.iter().map(|x| x.csv(job)).collect();
+    let (kind, name) = [("leases", "leases.csv"), ("linkedin", "Positions.csv")][list];
+    collect(u, kind, &[(name, &format!("{head}{rows}"))])
+}
+
+/// `put` of a whole list: the only way to a row with no `to` at all.
+fn put_list(u: &Path, list: usize, o: &Owner) {
+    let rows: Vec<Value> = o
+        .rows
+        .iter()
+        .map(|x| {
+            let p = x.place;
+            let mut row = json!({"from": Stay::ymd(x.from, false)});
+            if let Some(to) = x.to {
+                row["to"] = json!(Stay::ymd(to, true));
+            }
+            if list == 1 {
+                row["what"] = json!(format!("work: Role {p}"));
+                if x.blank == 0 {
+                    row["organization"] = json!(format!("Corp {p}"));
+                }
+            } else {
+                row["country"] = json!("Canada");
+                if x.blank != 1 {
+                    row["address"] = json!(format!("{p} Test Street"));
+                }
+                if x.blank != 2 {
+                    row["city"] = json!(format!("Town{p}"));
+                }
+            }
+            row
+        })
+        .collect();
+    let name = ["addresses", "activities"][list];
+    let toml = D::to_toml(&A::Answers::from_iter([(name.to_string(), json!(rows))]));
+    put(u, &toml);
+}
+
+fn actions(seed: u64, u: &Path) -> Option<String> {
+    let mut r = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
+    let (mut places, mut used) = (0, BTreeSet::new());
+    let mut owners = [Owner::default(), Owner::default()];
+    let mut log = vec![];
+    for (list, o) in owners.iter_mut().enumerate() {
+        while o.rows.len() < 2 + r.n(3) as usize {
+            let mut add = o.stay(&mut r, &mut places);
+            if list == 0 {
+                add.blank = add.blank.min(2);
+            } else {
+                add.blank = add.blank.min(1);
+            }
+            if used.insert(add.days("present")) {
+                o.rows.push(add);
+            }
+        }
+        o.by_put = r.chance(4);
+        match o.by_put {
+            true => put_list(u, list, o),
+            false => _ = write_list(u, list, o),
+        }
+    }
+    let loss = !owners.iter().any(|o| o.by_put);
+    for step in 0..8 {
+        let list = r.n(2) as usize;
+        let o = &mut owners[list];
+        if loss && step > 1 && r.chance(6) {
+            lose(u);
+            log.push("the draft is lost; collect both".to_string());
+            for (list, o) in owners.iter_mut().enumerate() {
+                // Every row is new after a loss, so a sibling may stand for a named one.
+                let places: Vec<u64> = o.rows.iter().map(|x| x.place).collect();
+                places.into_iter().for_each(|p| o.wrote(p));
+                write_list(u, list, o);
+            }
+        } else if o.by_put {
+            // A file read changes nothing in an owner's list.
+            write_list(u, list, o);
+            log.push(format!("{list}: collect after a put"));
+        } else {
+            let Some(done) = o.act(&mut r, &mut places, &mut used) else {
+                continue;
+            };
+            let done = done.to_string();
+            write_list(u, list, o);
+            let rows: String = o.rows.iter().map(|x| x.csv(list == 1)).collect();
+            log.push(format!("{list}: {done}\n{rows}"));
+        }
+        let out = answers(u).0;
+        for (list, o) in owners.iter().enumerate() {
+            let name = ["addresses", "activities"][list];
+            let got = named_gone(&out, name);
+            let must: BTreeSet<String> = o.named.iter().map(|x| x.days("present")).collect();
+            let may: BTreeSet<String> = o.unknown.iter().map(|x| x.days("present")).collect();
+            let missed: Vec<&String> = must.difference(&got).collect();
+            let wrong: Vec<&String> = got
+                .difference(&must)
+                .filter(|x| !may.contains(*x))
+                .collect();
+            if !missed.is_empty() || !wrong.is_empty() {
+                return Some(format!(
+                    "seed {seed}: {name}: not named {missed:?}, wrongly named {wrong:?}\n{}\n{out}",
+                    log.join("\n")
+                ));
+            }
+        }
+    }
+    put_lists(u);
+    let out = answers(u).0;
+    let left = out.contains("not in your list any more");
+    left.then(|| {
+        format!(
+            "seed {seed}: a `put` leaves a removed row\n{}\n{out}",
+            log.join("\n")
+        )
+    })
+}
+
+#[test]
+fn each_removed_row_is_named_until_a_put_and_nothing_else_is() {
+    let bad = many(300, actions);
+    none_fail(&bad, 300, "histories of single actions");
 }
 
 /// The saved lists and the named rows of a draft.
@@ -2158,8 +2443,16 @@ fn two_files_that_give_one_job_with_other_days_are_both_named() {
     ] {
         assert!(out.contains(words), "{words}: {out}");
     }
-    // One file is read again and they agree.
+    // One file is read again and they agree. The row that only it had leaves the list, and the
+    // row of the other file was there before: it does not stand in.
     collect_bytes(&u, "linkedin", "e1/Positions.csv", new.as_bytes());
+    let (out, _) = answers(&u);
+    let gone = "activities: these rows are not in your list any more: 2019-01-01 to present";
+    assert!(
+        out.contains(gone) && !out.contains("Positions.csv row 2"),
+        "{out}"
+    );
+    put_lists(&u);
     let (out, _) = answers(&u);
     assert!(!held(&out, "activities"), "{out}");
 }
@@ -2796,8 +3089,9 @@ fn restore_says_which_rows_only_the_list_has_and_what_keeps_them() {
 
 /// The one line of `collect` output about removed rows. Days only.
 fn removed_line(said: &str) -> Option<&str> {
-    said.lines()
-        .find(|l| l.contains("days not in your list any more"))
+    said.lines().find(|l| {
+        l.contains(": these rows are not in your list any more: ") && !l.starts_with("FAIL")
+    })
 }
 
 #[test]
@@ -2811,7 +3105,7 @@ fn a_collect_names_the_days_of_each_row_it_removes() {
     assert_eq!(
         removed_line(&said),
         Some(
-            "leases: days not in your list any more, as no file read gives them for that place: 2024-01-10 to 2024-02-10; 2015-01-01 to 2015-06-30"
+            "leases: these rows are not in your list any more: 2024-01-10 to 2024-02-10; 2015-01-01 to 2015-06-30"
         ),
         "{said}"
     );
@@ -3237,17 +3531,24 @@ fn a_dropped_home_that_shares_a_day_with_its_neighbour_is_named() {
 }
 
 #[test]
-fn a_row_with_no_street_covers_only_the_same_days() {
+fn a_new_row_keeps_every_part_that_the_old_row_had() {
     let a = span("2016-01-01", "2017-01-01", HERE);
-    let wide = "2015-01-01,2018-01-01,,Town,Canada,";
-    let out = saved_again("no-street", &[&a], &[wide]);
-    assert!(
-        held(&out, "addresses") && out.contains("2016-01-01"),
-        "{out}"
-    );
-    let same = "2016-01-01,2017-01-01,,Town,Canada,";
-    let out = saved_again("no-street-same", &[&a], &[same]);
+    let bare = "2016-01-01,2017-01-01,,Town,Canada,";
+    let out = saved_again("street-lost", &[&a], &[bare]);
+    assert!(held(&out, "addresses"), "{out}");
+    let out = saved_again("street-given", &[bare], &[&a]);
     assert!(!held(&out, "addresses"), "{out}");
+    // One row with no street cannot stand for two homes.
+    let b = span("2016-01-01", "2017-01-01", "9 Oak Street,Town,Canada,");
+    let wide = "2015-01-01,2018-01-01,,Town,Canada,";
+    let out = saved_again("two-homes", &[&a, &b], &[wide]);
+    assert!(held(&out, "addresses"), "{out}");
+    // A job with no company name is the same job only under the same title.
+    let u = user("other-title");
+    ready_but_for_the_lists(&u);
+    jobs(&u, ",Developer,,Jan 2016,Dec 2017\n");
+    jobs(&u, ",Tester,,Jan 2016,Dec 2017\n");
+    assert!(names_a_job(&u, "2016-01-01"), "{}", answers(&u).0);
 }
 
 #[test]
@@ -3281,15 +3582,127 @@ fn a_normal_update_gives_no_new_block() {
 }
 
 #[test]
-fn two_rows_may_cover_one_row_together() {
+fn two_rows_do_not_cover_one_row_together() {
     let one = span("2015-01-01", "2019-01-01", HERE);
     let a = span("2015-01-01", "2016-12-31", HERE);
     let b = span("2017-01-01", "2019-01-01", HERE);
     let out = saved_again("split", &[&one], &[&a, &b]);
-    assert!(!held(&out, "addresses"), "{out}");
-    let late = span("2017-01-02", "2019-01-01", HERE);
-    let out = saved_again("split-gap", &[&one], &[&a, &late]);
     assert!(held(&out, "addresses"), "{out}");
+}
+
+/// Reads `Positions.csv` as the usual job and `rows`.
+fn jobs(u: &Path, rows: &str) {
+    let text = format!("{JOBS}{rows}");
+    collect(u, "linkedin", &[("Positions.csv", &text)]);
+}
+fn names_a_job(u: &Path, from: &str) -> bool {
+    let out = answers(u).0;
+    let gone = |l: &str| l.starts_with("FAIL activities: these rows are not") && l.contains(from);
+    out.lines().any(gone)
+}
+fn says_removed(u: &Path) -> bool {
+    answers(u).0.contains("not in your list any more")
+}
+/// `put` of one list with rows that have no `to` at all, or an empty one.
+fn put_open(u: &Path, list: &str, fields: &str, to: &str) {
+    put(
+        u,
+        &format!("[[{list}]]\nfrom = \"2016-01-01\"\n{to}{fields}\n"),
+    );
+}
+const HOME_ROW: &str = "address = \"7 Elm Street\"\ncity = \"Town\"\ncountry = \"Canada\"";
+const JOB_ROW: &str = "what = \"work: Developer\"\norganization = \"Sample Inc\"";
+
+#[test]
+fn a_row_with_no_end_day_that_did_not_change_is_never_named() {
+    for (tag, to) in [("no-to", ""), ("empty-to", "to = \"\"\n")] {
+        let u = user(tag);
+        put_open(&u, "addresses", HOME_ROW, to);
+        jobs(&u, "");
+        assert!(!says_removed(&u), "{}", answers(&u).0);
+        put_open(&u, "activities", JOB_ROW, to);
+        collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+        assert!(!says_removed(&u), "{}", answers(&u).0);
+    }
+}
+
+#[test]
+fn a_row_that_was_there_does_not_stand_for_a_dropped_current_one() {
+    let u = user("current-dropped");
+    ready_but_for_the_lists(&u);
+    let short = "Sample Inc,Tester,,Jan 2016,Mar 2016\nOther Corp,Developer,,Jan 2017,\n";
+    jobs(&u, &format!("Sample Inc,Sample,,Jan 2016,\n{short}"));
+    jobs(&u, short);
+    assert!(
+        names_a_job(&u, "2016-01-01 to present"),
+        "{}",
+        answers(&u).0
+    );
+    let open = span("2016-01-01", "present", HERE);
+    let done = span("2016-01-01", "2016-03-31", HERE);
+    let out = saved_again("current-home", &[&open, &done], &[&done]);
+    assert!(held(&out, "addresses"), "{out}");
+}
+
+#[test]
+fn a_row_with_a_blank_part_blocks_only_when_it_is_gone() {
+    let u = user("no-company");
+    ready_but_for_the_lists(&u);
+    jobs(&u, ",Developer,\"Toronto, Canada\",Jan 2020,\n");
+    jobs(
+        &u,
+        ",Developer,\"Toronto, Canada\",Jan 2020,Mar 2024\nOther Corp,Tester,\"Toronto, Canada\",Apr 2024,\n",
+    );
+    assert!(!says_removed(&u), "{}", answers(&u).0);
+    let u = user("no-company-longer");
+    ready_but_for_the_lists(&u);
+    jobs(&u, ",Developer,\"Toronto, Canada\",Mar 2020,Jun 2020\n");
+    jobs(&u, ",Developer,\"Toronto, Canada\",Jan 2020,Aug 2020\n");
+    assert!(!says_removed(&u), "{}", answers(&u).0);
+    let short = "2016-01-01,2016-06-30,7 Elm Street,,Canada,";
+    let long = "2016-01-01,2016-12-31,7 Elm Street,,Canada,";
+    let out = saved_again("no-city", &[short], &[long]);
+    assert!(!out.contains("not in your list any more"), "{out}");
+}
+
+#[test]
+fn a_blank_part_does_not_let_an_older_row_hide_a_removed_one() {
+    let u = user("bare-job");
+    ready_but_for_the_lists(&u);
+    let other = "Other Corp,Developer,,Jan 2015,Dec 2018\n";
+    jobs(&u, &format!(",Developer,,Jan 2016,Dec 2017\n{other}"));
+    jobs(&u, other);
+    assert!(names_a_job(&u, "2016-01-01"), "{}", answers(&u).0);
+    let bare = "2019-06-01,2020-01-01,,Toronto,Canada,";
+    let out = saved_again("bare-home", &[bare, CANADA], &[CANADA]);
+    assert!(held(&out, "addresses"), "{out}");
+}
+
+#[test]
+fn a_named_row_clears_when_it_is_back_or_a_new_row_stands_for_it() {
+    let wide = "2015-01-01,2015-07-31,3 Old Road,Town,Canada,";
+    for (tag, later) in [("back", OLD_HOME), ("longer", wide)] {
+        let u = one_of_two_dropped(tag);
+        assert!(names_the_old_home(&u), "{}", answers(&u).0);
+        collect(&u, "leases", &[("leases.csv", &leases(&[CANADA, later]))]);
+        assert!(!says_removed(&u), "{}", answers(&u).0);
+    }
+    // After a loss the first list starts empty, so each of its rows is new.
+    let u = one_of_two_dropped("longer-after-loss");
+    lose(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA, wide]))]);
+    assert!(!says_removed(&u), "{}", answers(&u).0);
+}
+
+#[test]
+fn an_end_given_to_a_row_with_no_end_day_at_all_is_not_a_removal() {
+    let u = user("end-given");
+    put_open(&u, "addresses", HOME_ROW, "");
+    put_open(&u, "activities", JOB_ROW, "");
+    let home = span("2016-01-01", "2020-01-01", HERE);
+    collect(&u, "leases", &[("leases.csv", &leases(&[&home]))]);
+    jobs(&u, "Sample Inc,Developer,,Jan 2016,Dec 2019\n");
+    assert!(!says_removed(&u), "{}", answers(&u).0);
 }
 
 #[test]
@@ -3399,7 +3812,8 @@ fn a_home_that_a_kept_put_removed_does_not_come_back_after_a_loss() {
     lose(&u);
     put_job(&u);
     let (out, _) = answers(&u);
-    let gone = |l: &str| l.starts_with("FAIL addresses: days of") && l.contains("2015-01-01");
+    let gone =
+        |l: &str| l.starts_with("FAIL addresses: these rows are not") && l.contains("2015-01-01");
     assert!(!out.lines().any(gone), "{out}");
 }
 
