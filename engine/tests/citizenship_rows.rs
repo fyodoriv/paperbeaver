@@ -837,6 +837,17 @@ impl Home {
         };
         (from, to)
     }
+
+    /// What the app reads of this row: two rows that read the same are one row, however the
+    /// model made them. A row with no end date has no last day.
+    fn read_as(&self) -> (&str, String, String) {
+        let (from, to) = self.days();
+        (
+            &self.marker,
+            from,
+            if self.bad { String::new() } else { to },
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -943,9 +954,9 @@ struct Model {
 /// A row as a `put` covers it: a readable one by what it says, an unread one by its place.
 fn key(path: usize, line: usize, h: &Home) -> String {
     if h.bad {
-        format!("{path} {line} {h:?}")
+        format!("{path} {line} {:?}", h.read_as())
     } else {
-        format!("{} {} {} {}", h.marker, h.year, h.tail, h.part)
+        format!("{:?}", h.read_as())
     }
 }
 
@@ -1073,9 +1084,10 @@ impl Model {
 
     /// Two files give one row's home with other days, and neither has the other's row.
     fn disagreements(&self, list: &str) -> Vec<((usize, usize), (usize, usize))> {
-        // Two rows with the same days are one row, however the model made them.
-        let row = |h: &Home| (h.marker.clone(), h.days(), h.bad);
-        let has = |p: usize, h: &Home| self.known[p].iter().any(|(_, x)| row(x) == row(h));
+        let has = |p: usize, h: &Home| {
+            let mut rows = self.known[p].iter();
+            rows.any(|(_, x)| x.read_as() == h.read_as())
+        };
         let mut out = vec![];
         for p in (0..PATHS.len()).filter(|p| LISTS[PATHS[*p].0].0 == list) {
             for q in (p + 1..PATHS.len()).filter(|q| PATHS[*q].0 == PATHS[p].0) {
