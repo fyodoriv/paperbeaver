@@ -20,6 +20,7 @@ fn env() -> PathBuf {
         unsafe {
             std::env::set_var("TMPDIR", &tmp);
             std::env::set_var("PAPERBEAVER_PRIVATE", &home);
+            std::env::set_var("PAPERBEAVER_SETTINGS", tmp.join("settings.toml"));
             std::env::set_var("PAPERBEAVER_TEST_VAULT_KEY", "ab".repeat(32));
         }
         home
@@ -3600,8 +3601,28 @@ fn names_a_job(u: &Path, from: &str) -> bool {
     let gone = |l: &str| l.starts_with("FAIL activities: these rows are not") && l.contains(from);
     out.lines().any(gone)
 }
+fn names_a_home(u: &Path, from: &str) -> bool {
+    let out = answers(u).0;
+    let gone = |l: &str| l.starts_with("FAIL addresses: these rows are not") && l.contains(from);
+    out.lines().any(gone)
+}
+/// `put` of one list, one more step so that a version keeps it, then the draft is lost.
+fn lost_after_put(u: &Path, list: &str) {
+    put(u, list);
+    put(u, "representative = false\n");
+    lose(u);
+}
 fn says_removed(u: &Path) -> bool {
     answers(u).0.contains("not in your list any more")
+}
+/// `Positions.csv` with `rows` only: no other job can cover their days.
+fn alone(u: &Path, rows: &str) {
+    let header = JOBS.lines().next().unwrap();
+    collect(
+        u,
+        "linkedin",
+        &[("Positions.csv", &format!("{header}\n{rows}"))],
+    );
 }
 /// `put` of one list with rows that have no `to` at all, or an empty one.
 fn put_open(u: &Path, list: &str, fields: &str, to: &str) {
@@ -3648,8 +3669,8 @@ fn a_row_that_was_there_does_not_stand_for_a_dropped_current_one() {
 fn a_row_with_a_blank_part_blocks_only_when_it_is_gone() {
     let u = user("no-company");
     ready_but_for_the_lists(&u);
-    jobs(&u, ",Developer,\"Toronto, Canada\",Jan 2020,\n");
-    jobs(
+    alone(&u, ",Developer,\"Toronto, Canada\",Jan 2020,\n");
+    alone(
         &u,
         ",Developer,\"Toronto, Canada\",Jan 2020,Mar 2024\nOther Corp,Tester,\"Toronto, Canada\",Apr 2024,\n",
     );
@@ -3697,12 +3718,12 @@ fn a_named_row_clears_when_it_is_back_or_a_new_row_stands_for_it() {
 #[test]
 fn an_end_given_to_a_row_with_no_end_day_at_all_is_not_a_removal() {
     let u = user("end-given");
-    put_open(&u, "addresses", HOME_ROW, "");
-    put_open(&u, "activities", JOB_ROW, "");
+    ready_but_for_the_lists(&u);
+    let home = format!("[[addresses]]\nfrom = \"2016-01-01\"\n{HOME_ROW}\n");
+    lost_after_put(&u, &home);
     let home = span("2016-01-01", "2020-01-01", HERE);
     collect(&u, "leases", &[("leases.csv", &leases(&[&home]))]);
-    jobs(&u, "Sample Inc,Developer,,Jan 2016,Dec 2019\n");
-    assert!(!says_removed(&u), "{}", answers(&u).0);
+    assert!(!names_a_home(&u, "2016-01-01"), "{}", answers(&u).0);
 }
 
 #[test]
@@ -3898,4 +3919,125 @@ fn restore_to_before_a_kept_put_names_the_home_it_removed_after_a_loss() {
     assert!(!names_the_old_home(&u), "{}", answers(&u).0);
     run(&u, &["restore", &before_put]);
     assert!(names_the_old_home(&u), "{}", answers(&u).0);
+}
+
+// ---- the third review: one test for each part of the rule ----
+
+const SCHOOLS: &str = "School Name,Start Date,End Date,Notes,Degree Name,Activities\nExample University,2010,2012,,BSc,\n";
+
+#[test]
+fn a_job_does_not_stand_for_study_at_the_same_place() {
+    let u = user("study-stays-study");
+    ready_but_for_the_lists(&u);
+    let both = format!("{SCHOOLS}Sample Inc,2016,2017,,BSc,\n");
+    collect(&u, "linkedin", &[("Education.csv", &both)]);
+    let job = format!("{JOBS}Sample Inc,Developer,,Jan 2015,\n");
+    let files = [("Education.csv", SCHOOLS), ("Positions.csv", job.as_str())];
+    collect(&u, "linkedin", &files);
+    assert!(names_a_job(&u, "2016-"), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_job_at_another_company_does_not_stand_in() {
+    let u = user("other-company");
+    ready_but_for_the_lists(&u);
+    jobs(&u, "Sample Inc,Developer,,Jan 2016,Dec 2017\n");
+    jobs(&u, "Other Corp,Developer,,Jan 2016,Dec 2017\n");
+    assert!(names_a_job(&u, "2016-01-01"), "{}", answers(&u).0);
+}
+
+#[test]
+fn the_same_street_in_another_city_or_country_does_not_stand_in() {
+    let home = span("2016-01-01", "2017-01-01", HERE);
+    for (tag, place) in [
+        ("other-city", "7 Elm Street,Village,Canada,"),
+        ("other-country", "7 Elm Street,Town,France,"),
+    ] {
+        let out = saved_again(tag, &[&home], &[&span("2016-01-01", "2017-01-01", place)]);
+        let gone = "these rows are not in your list any more: 2016-01-01 to 2017-01-01";
+        assert!(out.contains(gone), "{out}");
+    }
+}
+
+#[test]
+fn a_day_that_cannot_be_read_needs_the_same_first_or_last_day() {
+    let cases = [
+        ("same-first", "2016-01-01", "summer", false),
+        ("same-last", "spring", "2017-12-31", false),
+        ("neither", "spring", "summer", true),
+    ];
+    for (tag, from, to, named) in cases {
+        let u = user(tag);
+        ready_but_for_the_lists(&u);
+        let row = format!("[[activities]]\nfrom = \"{from}\"\nto = \"{to}\"\n{JOB_ROW}\n");
+        lost_after_put(&u, &row);
+        jobs(&u, "Sample Inc,Developer,,Jan 2016,Dec 2017\n");
+        assert_eq!(names_a_job(&u, from), named, "{tag}: {}", answers(&u).0);
+    }
+}
+
+#[test]
+fn a_blank_end_counts_as_no_end() {
+    for (tag, to) in [("blank-gone", ""), ("blank-empty", "to = \"\"\n")] {
+        let u = user(tag);
+        ready_but_for_the_lists(&u);
+        let row = format!("[[addresses]]\nfrom = \"2016-01-01\"\n{to}{HOME_ROW}\n");
+        lost_after_put(&u, &row);
+        // The same home from an earlier day, still with no end.
+        let earlier = span("2015-01-01", "present", HERE);
+        collect(&u, "leases", &[("leases.csv", &leases(&[&earlier]))]);
+        assert!(!names_a_home(&u, "2016-01-01"), "{tag}: {}", answers(&u).0);
+    }
+}
+
+#[test]
+fn a_kept_note_of_a_removed_row_is_named_when_no_version_holds_the_row() {
+    let u = one_of_two_dropped("note-only");
+    put_job(&u);
+    put_job(&u);
+    let file = D::answers_file(&u);
+    for name in versions(&u) {
+        let path = D::versions_dir(&file).join(name);
+        let holds = D::read_answers(&path).is_ok_and(|a| {
+            let rows = a.get("addresses").and_then(Value::as_array);
+            rows.is_some_and(|r| r.iter().any(|x| x["from"] == json!("2015-01-01")))
+        });
+        if holds {
+            std::fs::write(path, "damaged").unwrap();
+        }
+    }
+    lose(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    assert!(names_the_old_home(&u), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_list_that_a_kept_version_of_main_saved_is_named_after_a_loss() {
+    let u = user("main-then-lose");
+    ready_but_for_the_lists(&u);
+    let two = leases(&[CANADA, OLD_HOME]);
+    collect(&u, "leases", &[("leases.csv", &two)]);
+    as_main_writes_it(&u);
+    put_job(&u);
+    lose(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    let (out, _) = answers(&u);
+    let older = |l: &str| {
+        l.starts_with("FAIL addresses") && l.contains("older version") && l.contains("2015-01-01")
+    };
+    assert!(out.lines().any(older), "{out}");
+}
+
+#[test]
+fn a_row_that_restore_brought_back_is_not_called_removed() {
+    let u = user("back-by-restore");
+    ready_but_for_the_lists(&u);
+    let two = leases(&[CANADA, OLD_HOME]);
+    collect(&u, "leases", &[("leases.csv", &two)]);
+    let both = kept_before(&u, || {
+        collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    });
+    assert!(says_removed(&u), "{}", answers(&u).0);
+    run(&u, &["restore", &both]);
+    assert!(!says_removed(&u), "{}", answers(&u).0);
 }

@@ -161,8 +161,12 @@ row is open.
     that file again.
   - Two files can give one job with other days. When you then fix the older file, its old row
     is named and blocks, as the row of the other file was there before.
-  - A move-out is fine. A row that you cut short, or an address that you spell another way,
-    blocks.
+  - A move-out on a row with no end is fine. An end date that you move earlier blocks, also
+    when the new end is in the future.
+  - An address or a company that you spell another way blocks. "Example Corp." is not
+    "Example Corp".
+  - Removing a row blocks. One exception: a row for the same place that you edit in the same
+    write, and that covers all its days, stands for it.
   - Known limit: a removed current row is not named when the same write adds a new row for the
     same place with the same first day and an end.
   - This also happens when you write a file again under the same name with fewer rows, so write
