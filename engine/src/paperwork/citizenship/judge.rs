@@ -895,6 +895,17 @@ fn read_lists(
     }
     let unread: Vec<c::Unread> = shown.files.iter().flat_map(|f| f.unread.clone()).collect();
     say_unread(kind, &unread, out);
+    for f in &shown.files {
+        let cells = f.rows.iter().flat_map(|r| r.other.values());
+        let all = Vec::from_iter(std::collections::BTreeSet::from_iter(
+            cells.map(|c| c.0.as_str()),
+        ))
+        .join(", ");
+        if !all.is_empty() {
+            let name = file_name(&f.path);
+            writeln!(out, "note: not read in {name}: {all}. If one holds a part of the home, put it in address, province or postal_code.").unwrap();
+        }
+    }
     for f in shown.files.iter().filter(|f| f.rows.is_empty()) {
         let name = file_name(&f.path);
         if holds_rows(kind, &name) {
@@ -1475,14 +1486,6 @@ fn apply(
     } {
         c::forget(&mut base, kind, &shown.fine);
         let rows = c::record(&mut base, kind, &shown.files);
-        let unsaid = Vec::from_iter(c::unsaid(&base, kind)).join(", ");
-        if !unsaid.is_empty() {
-            writeln!(
-                out,
-                "note: rows merged into one home differ in a column that is not read: {unsaid}"
-            )
-            .unwrap();
-        }
         if !rows.is_empty() {
             part.insert(answer.into(), serde_json::Value::Array(rows));
         }

@@ -512,9 +512,16 @@ const LEASES: Spec = Spec {
     months: false,
     blank_end_is_present: false,
     also: &[
-        (&["address", "Address"], ""),
+        (
+            &["address", "Address"],
+            "street streetaddress streetname streetnumber street2 address1 address2 addressline1 \
+             addressline2 unit unitnumber apt aptnumber apartment apartmentnumber suite",
+        ),
         (&["city", "City"], "town"),
-        (&["postal_code", "Postal"], ""),
+        (
+            &["postal_code", "Postal"],
+            "postalcode postalcode2 postcode zip zipcode",
+        ),
         (&["province", "Province", "state", "State"], ""),
     ],
 };
@@ -590,61 +597,20 @@ fn not_read(note: String, cells: &Row) -> Unread {
     }
 }
 
-/// Words of a heading for another person or thing, for a part of a place, and for details
-/// that can differ between two exports of one home.
-const OTHERS: &str = "landlord owner manager agent tenant mailing rent email phone";
-const PLACE: &str = "unit apt apartment suite floor room building province prov region state \
-    territory county postal postcode zip box unitnumber aptnumber apartmentnumber suitenumber \
-    postalcode zipcode";
-const DETAILS: &str = "from to start end date file id status note notes deposit amount";
-
-/// The words of a column heading, without a digit at the end of each.
-fn words(heading: &str) -> Vec<String> {
-    let parts = heading.split(|c: char| !c.is_alphanumeric());
-    let bare = parts.map(|w| {
-        w.trim_end_matches(|c: char| c.is_ascii_digit())
-            .to_lowercase()
-    });
-    bare.filter(|w| !w.is_empty()).collect()
-}
-
-fn any_of(words: &[String], list: &str) -> bool {
-    words
-        .iter()
-        .any(|w| list.split_whitespace().any(|l| l == w))
-}
-
-/// Does the heading name a part of a home?
-fn of_place(words: &[String]) -> bool {
-    let line = |w: &String| w.starts_with("address") || w.starts_with("street");
-    !any_of(words, OTHERS) && (any_of(words, PLACE) || words.iter().any(line))
-}
-
-/// A "state" column that says how the lease stands.
-fn is_status(heading: &str, v: &str) -> bool {
-    words(heading) == ["state"] && ["active", "ended", "expired", "signed"].contains(&&*norm(v))
-}
-
-/// A column the reader knows: it reads it, or compares it with one it reads.
-fn known(heading: &str, spec: &Spec) -> bool {
-    // With its digits: "Address 3" is not "address".
-    let flat = |s: &str| s.replace(|c: char| !c.is_alphanumeric(), "").to_lowercase();
-    let h = flat(heading);
-    let others = || spec.also.iter().flat_map(|(_, o)| o.split(' '));
-    let read = spec.also.iter().map(|(n, _)| *n);
-    let read = read
-        .chain([spec.start, spec.end])
-        .chain(spec.more.iter().copied());
-    others().any(|o| o == h) || read.flatten().any(|n| flat(n) == h)
+/// A heading as two columns are compared: without case, spaces and signs.
+fn flat(heading: &str) -> String {
+    let letters = heading.chars().filter(|c| c.is_alphanumeric());
+    let flat: String = letters.flat_map(char::to_lowercase).collect();
+    if flat.is_empty() {
+        heading.to_string()
+    } else {
+        flat
+    }
 }
 
 /// Why the cells of a row with good days cannot be trusted. A value under another spelling
 /// of a column would be dropped without a word, and a comma without quotes moves the cells.
 fn row_cells(row: &Row, spec: &Spec) -> Option<String> {
-    let plain = |s: &str| -> String {
-        let letters = s.chars().filter(|c| c.is_alphanumeric());
-        letters.flat_map(char::to_lowercase).collect()
-    };
     let needed = [spec.start, spec.end];
     let needed = needed.iter().chain(spec.more).map(|names| (*names, ""));
     for (names, other) in spec.also.iter().copied().chain(needed) {
@@ -652,29 +618,15 @@ fn row_cells(row: &Row, spec: &Spec) -> Option<String> {
         let same = |v: &str| plain_value(names[0], v).replace(' ', "");
         let read = same(any_cell(row, names));
         let like = |h: &str| {
-            other.split_whitespace().any(|o| o == h) || names.iter().any(|n| plain(n) == h)
+            other.split_whitespace().any(|o| o == h) || names.iter().any(|n| flat(n) == h)
         };
-        let extra = |(h, v): &&(String, String)| {
-            !v.is_empty() && like(&plain(h)) && same(v) != read && !is_status(h, v)
-        };
+        let extra = |(h, v): &&(String, String)| !v.is_empty() && like(&flat(h)) && same(v) != read;
         if let Some((h, _)) = row.iter().find(extra) {
             return Some(format!(
                 "the column {h:?} is not read: put its value in the one column {}",
                 names[0]
             ));
         }
-    }
-    let said = |v: &str| {
-        let mut read = spec.also.iter().map(|(n, _)| (n[0], any_cell(row, n)));
-        read.any(|(k, r)| plain_value(k, v) == plain_value(k, r))
-    };
-    let unread = |(h, v): &&(String, String)| {
-        !v.is_empty() && !known(h, spec) && of_place(&words(h)) && !said(v) && !is_status(h, v)
-    };
-    if let Some((h, _)) = row.iter().find(unread) {
-        return Some(format!(
-            "the column {h:?} is not read: put a unit in address, the rest in province or postal_code"
-        ));
     }
     let digit = |name: &str| any_cell(row, &[name]).chars().any(|c| c.is_ascii_digit());
     let postal = any_cell(row, &["postal_code", "Postal"]);
@@ -766,9 +718,10 @@ pub struct FileRead {
 pub struct Saved {
     pub row: usize,
     pub entry: Value,
-    /// Filled columns that are not read: each heading and a fingerprint of its cell.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub other: Vec<(String, String)>,
+    /// Each filled column of a lease row that was not read, by its compared name: the heading
+    /// and a fingerprint of the cell, never the cell.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub other: BTreeMap<String, (String, String)>,
 }
 
 /// The `_files` ledger.
@@ -1063,6 +1016,44 @@ fn disagreements(l: &Ledger, saved: &[Value], answer: &str, kind: &str) -> Vec<S
     out
 }
 
+/// What a `put` answers for one cell: the home and its days, the column and the value.
+fn cell_key(row: &Saved, column: &str, print: &str) -> String {
+    format!("cell {} {column} {print}", home_key(&row.entry))
+}
+
+/// Pairs of rows, in one file or two, that are one home with the same days but fill a column
+/// that is not read with other values, which no `put` has seen.
+fn cell_disagreements(l: &Ledger, answer: &str, kind: &str) -> Vec<String> {
+    let done = |k: String| l.put.get(answer).is_some_and(|s| s.contains(&k));
+    let files = l.read.iter().filter(|f| f.kind == kind);
+    let rows: Vec<(&str, &Saved)> = files
+        .flat_map(|f| f.rows.iter().map(|r| (base_name(&f.path), r)))
+        .collect();
+    let mut out = vec![];
+    for (i, (first, a)) in rows.iter().enumerate() {
+        for (second, b) in &rows[i + 1..] {
+            let mut headings = vec![];
+            for (column, (heading, x)) in &a.other {
+                let seen = |v| done(cell_key(a, column, v));
+                if let Some((_, y)) = b.other.get(column)
+                    && x != y
+                    && !(seen(x) && seen(y))
+                {
+                    headings.push(heading.as_str());
+                }
+            }
+            if !headings.is_empty() && twins(&a.entry, &b.entry) {
+                let (days, headings) = (days(&a.entry), headings.join(", "));
+                let (x, y) = (a.row, b.row);
+                out.push(format!(
+                    "{first} row {x} and {second} row {y} ({days}, {headings})"
+                ));
+            }
+        }
+    }
+    out
+}
+
 fn open_key(path: &str, id: &str) -> String {
     format!("{path} {id}")
 }
@@ -1147,22 +1138,6 @@ pub fn record(next: &mut Answers, kind: &str, files: &[FileRead]) -> Vec<Value> 
     once
 }
 
-/// The headings of unread columns that differ between two rows that are one home.
-pub fn unsaid(next: &Answers, kind: &str) -> BTreeSet<String> {
-    let l = ledger(next);
-    let files = l.read.iter().filter(|f| f.kind == kind);
-    let rows: Vec<&Saved> = files.flat_map(|f| &f.rows).collect();
-    let mut out = BTreeSet::new();
-    for (i, a) in rows.iter().enumerate() {
-        for b in rows[i + 1..].iter().filter(|b| twins(&a.entry, &b.entry)) {
-            let a_only = a.other.iter().filter(|c| !b.other.contains(c));
-            let b_only = b.other.iter().filter(|c| !a.other.contains(c));
-            out.extend(a_only.chain(b_only).map(|c| c.0.clone()));
-        }
-    }
-    out
-}
-
 /// A contact file that reads fine holds no rows: it empties the record of its earlier
 /// failure. The empty record stays, so that no older version brings the failure back.
 pub fn forget(next: &mut Answers, kind: &str, paths: &[String]) {
@@ -1198,6 +1173,9 @@ pub fn settle_rows(next: &mut Answers, put: &[String]) {
         let mut answered = BTreeSet::new();
         for f in l.read.iter().filter(|f| f.kind == kind) {
             answered.extend(f.rows.iter().map(|r| row_key(&r.entry)));
+            for r in &f.rows {
+                answered.extend(r.other.iter().map(|(c, (_, v))| cell_key(r, c, v)));
+            }
             answered.extend(f.unread.iter().map(|u| open_key(&f.path, &u.id)));
         }
         if l.lost.contains(answer) {
@@ -1465,7 +1443,8 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
         // Two bad files at one path can give one note.
         let mut seen = BTreeSet::new();
         open.retain(|x| seen.insert(x.clone()));
-        let apart = disagreements(&l, saved, answer, kind);
+        let mut apart = disagreements(&l, saved, answer, kind);
+        apart.extend(cell_disagreements(&l, answer, kind));
         if !apart.is_empty() {
             out.push((
                 answer,
@@ -1615,7 +1594,7 @@ pub fn linkedin_rows(file: &str, text: &str) -> Option<(Vec<Saved>, Vec<Unread>)
                 }
             }
             let entry = Value::Object(o);
-            let other = vec![];
+            let other = BTreeMap::new();
             out.push(Saved { row, entry, other });
         }
     }
@@ -2075,24 +2054,29 @@ pub fn lease_rows(file: &str, text: &str) -> (Vec<Saved>, Vec<Unread>) {
         let province = f("province", "Province").filter(|p| !p.is_empty());
         for (k, v) in [
             ("postal_code", f("postal_code", "Postal")),
-            (
-                "province",
-                province.or_else(|| f("state", "State").filter(|v| !is_status("state", v))),
-            ),
+            ("province", province.or_else(|| f("state", "State"))),
         ] {
             if let Some(v) = v.filter(|v| !v.is_empty()) {
                 o.insert(k.into(), json!(v));
             }
         }
         let entry = Value::Object(o);
-        let other = r.iter().filter(|(h, v)| {
-            let w = words(h);
-            let plain = known(h, &LEASES) || of_place(&w) || any_of(&w, OTHERS);
-            !(v.is_empty() || plain || any_of(&w, DETAILS))
-        });
-        let other = other
-            .map(|(h, v)| (h.clone(), fingerprint(norm(v).as_bytes())))
+        // A second column with a read name says the same, or the row was named above.
+        let needed = [LEASES.start, LEASES.end]
+            .into_iter()
+            .chain(LEASES.more.to_vec());
+        let read: Vec<&str> = needed
+            .chain(LEASES.also.iter().map(|a| a.0))
+            .flatten()
+            .copied()
             .collect();
+        let mut other: BTreeMap<String, (String, String)> = BTreeMap::new();
+        for (h, v) in &r {
+            if !read.contains(&h.as_str()) && !norm(v).is_empty() {
+                let cell = other.entry(flat(h)).or_insert((h.clone(), String::new()));
+                cell.1 += &fingerprint(norm(v).as_bytes());
+            }
+        }
         out.push(Saved { row, entry, other });
     }
     (out, unread)

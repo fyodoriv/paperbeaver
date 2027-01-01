@@ -3588,79 +3588,134 @@ fn only_a_move_shares_a_day_without_a_block() {
     }
 }
 
+const PLAIN_HOME: &str = "12 Sample St,Town,Freedonia";
+
+/// A lease file with one more column, and one row for each value, all with the same days.
+fn one_more(head: &str, values: &[&str]) -> String {
+    let rows = values
+        .iter()
+        .map(|v| format!("{OLD_DAYS},{PLAIN_HOME},{v}\n"));
+    format!(
+        "from,to,address,city,country,{head}\n{}",
+        rows.collect::<String>()
+    )
+}
+
 #[test]
-fn no_column_is_lost_in_silence() {
-    const HOME: &str = "12 Sample St,Town,Freedonia";
-    let both = |tag: &str, head: &str, x: &str, y: &str| {
-        let (a, b) = (format!("{HOME},{x}"), format!("{HOME},{y}"));
-        two_files(tag, (head, &a), (head, &b))
-    };
-    for (i, head) in [
-        "Province/State",
-        "Prov",
-        "Region",
-        "State/Province",
-        "Province / Territory",
-        "Unit #",
-        "Apt No",
-        "Unit No",
-        "Suite Number",
-        "Suite #",
-        "Floor",
-        "Address 3",
-        "Street 2",
-        "Street Address 2",
-        "Address Line",
-        "Postal/Zip Code",
-        "ZIP/Postal Code",
-        "Postal Code/Zip",
-        "Zip/Postal",
-        "PO Box",
-        "Building",
-        "Room",
-        "County",
-    ]
-    .iter()
-    .enumerate()
-    {
-        let (said, saved, _) = both(&format!("place-{i}"), head, "4", "5");
-        let named = format!("the column {head:?} is not read");
+fn rows_of_one_home_that_differ_in_an_unread_column_do_not_agree() {
+    for (tag, x, y) in [
+        ("cell-unit", "Unit No", "Unit No"),
+        ("cell-joined", "UnitNo", "Unit No"),
+        ("cell-floor", "Floor", "Floor"),
+        ("cell-wing", "Wing", "Wing"),
+        ("cell-rent", "Rent", "Rent"),
+    ] {
+        let row = |v: &str| format!("{PLAIN_HOME},{v}");
+        let (_, _, out) = two_files(tag, (x, &row("4")), (y, &row("5")));
+        let named =
+            format!("leases-a.csv row 2 and leases-b.csv row 2 (2019-01-01 to 2020-06-30, {x})");
         assert!(
-            saved == 0 && said.contains(&named),
-            "{head}: {saved}: {said}"
+            held(&out, "addresses") && out.contains(&named),
+            "{tag}: {out}"
         );
+        let (_, saved, out) = two_files(tag, (x, &row("4")), (y, &row("4")));
+        assert!(saved == 1 && !held(&out, "addresses"), "{tag}: {out}");
+        // Two rows in one file.
+        for (values, block) in [(["4", "5"], true), (["4", "4"], false)] {
+            let u = user(tag);
+            collect(&u, "leases", &[("leases.csv", &one_more(x, &values))]);
+            let out = answers(&u).0;
+            let named =
+                format!("leases.csv row 2 and leases.csv row 3 (2019-01-01 to 2020-06-30, {x})");
+            assert_eq!(held(&out, "addresses"), block, "{tag}: {out}");
+            assert_eq!(out.contains(&named), block, "{tag}: {out}");
+        }
     }
-    // A heading that nobody listed: the rows merge, and the merge is said once.
-    let (said, saved, out) = both("wing", "Wing", "4", "5");
-    let note = "differ in a column that is not read: Wing";
-    assert!(saved == 1 && said.matches(note).count() == 1, "{said}");
+}
+
+#[test]
+fn a_put_answers_the_cells_it_saw_and_a_third_value_blocks_again() {
+    let u = user("cells-put");
+    let file = |name: &str, unit: &str| {
+        collect(&u, "leases", &[(name, &one_more("Unit No", &[unit]))]);
+        held(&answers(&u).0, "addresses")
+    };
+    assert!(!file("a.csv", "4"));
+    assert!(file("b.csv", "5"));
+    put_home(&u);
+    assert!(!held(&answers(&u).0, "addresses"), "{}", answers(&u).0);
+    assert!(!file("b.csv", "5"), "{}", answers(&u).0);
+    assert!(file("c.csv", "6"), "{}", answers(&u).0);
+}
+
+#[test]
+fn only_the_same_heading_filled_on_both_rows_can_differ() {
+    // A renewal has other days, so its rows are not twins.
+    let u = user("cells-renewal");
+    let head = "from,to,address,city,country,rent,id";
+    let a = format!("{head}\n2019-01-01,2019-12-31,{PLAIN_HOME},1000,A1\n");
+    let b = format!("{head}\n2020-01-01,2020-12-31,{PLAIN_HOME},1100,B2\n");
+    collect(&u, "leases", &[("a.csv", &a), ("b.csv", &b)]);
+    let out = answers(&u).0;
     assert!(!held(&out, "addresses"), "{out}");
-    // A normal renewal.
-    let head = "rent,landlord email,status";
-    let (a, b) = ("1000,a@example.com,ended", "1100,b@example.com,active");
-    let (said, saved, out) = both("renewal", head, a, b);
-    assert!(saved == 1 && !said.contains("not read"), "{said}");
+    for (tag, x, y) in [
+        ("cells-one-heading", ("Unit No", "4"), ("Floor", "2")),
+        ("cells-empty", ("Unit No", ""), ("Unit No", "5")),
+    ] {
+        let (x_row, y_row) = (
+            format!("{PLAIN_HOME},{}", x.1),
+            format!("{PLAIN_HOME},{}", y.1),
+        );
+        let (_, saved, out) = two_files(tag, (x.0, &x_row), (y.0, &y_row));
+        assert!(saved == 1 && !held(&out, "addresses"), "{tag}: {out}");
+    }
+    // A record saved by an older version has no cells.
+    let u = user("cells-older");
+    collect(&u, "leases", &[("a.csv", &one_more("Unit No", &["4"]))]);
+    let mut a = draft(&u);
+    let row = &mut a.get_mut("_files").unwrap()["read"][0]["rows"][0];
+    assert!(row.as_object_mut().unwrap().remove("other").is_some());
+    D::write_answers(&D::answers_file(&u), &a).unwrap();
+    collect(&u, "leases", &[("b.csv", &one_more("Unit No", &["5"]))]);
+    let out = answers(&u).0;
     assert!(!held(&out, "addresses"), "{out}");
 }
 
 #[test]
-fn a_state_column_is_a_province_unless_it_says_a_status() {
-    const HOME: &str = "12 Sample St,Town,Freedonia";
+fn collect_names_once_per_file_the_filled_columns_it_does_not_read() {
+    let u = user("cells-note");
+    let head = "Unit No,Rent,Landlord Address,Floor";
+    let text = one_more(head, &["4,7777.55,9 Other Rd,", "4,7777.55,9 Other Rd,"]);
+    let said = collect(&u, "leases", &[("leases.csv", &text)]);
+    let note = "note: not read in leases.csv: Landlord Address, Rent, Unit No. If one holds a \
+                part of the home, put it in address, province or postal_code.";
+    assert_eq!(said.matches(note).count(), 1, "{said}");
+    let kept = serde_json::to_string(&draft(&u)).unwrap().to_lowercase();
+    for cell in ["7777.55", "9 other rd"] {
+        assert!(!said.to_lowercase().contains(cell), "{said}");
+        assert!(!kept.contains(cell), "{kept}");
+    }
+    let u = user("cells-no-note");
+    let said = collect(&u, "leases", &[("leases.csv", &one_more("Floor", &[""]))]);
+    assert!(!said.contains("not read in"), "{said}");
+}
+
+#[test]
+fn a_state_column_is_a_province() {
     let both = |tag: &str, head: &str, x: &str, y: &str| {
-        let (a, b) = (format!("{HOME},{x}"), format!("{HOME},{y}"));
+        let (a, b) = (format!("{PLAIN_HOME},{x}"), format!("{PLAIN_HOME},{y}"));
         two_files(tag, (head, &a), (head, &b))
     };
     for head in ["state", "State"] {
         let (said, saved, out) = both(head, head, "ON", "BC");
         assert!(saved == 2 && held(&out, "addresses"), "{head}: {said}{out}");
     }
-    for (tag, head, x, y) in [
-        ("same", "province,state", "ON,Ontario", "ON,"),
-        ("status", "state", "active", "ended"),
-        ("status-too", "province,state", "ON,signed", "ON,expired"),
-    ] {
-        let (said, saved, out) = both(tag, head, x, y);
-        assert!(saved == 1 && !said.contains("not read"), "{tag}: {said}");
-        assert!(!held(&out, "addresses"), "{tag}: {out}");
-    }
+    let (said, saved, out) = both("state-same", "province,state", "ON,Ontario", "ON,");
+    assert!(saved == 1 && !held(&out, "addresses"), "{said}{out}");
+    // No word is read as a status: a `state` that says one blocks.
+    let (said, saved, out) = both("state-status", "state", "active", "ended");
+    assert!(saved == 2 && held(&out, "addresses"), "{said}{out}");
+    let (said, _, out) = both("state-beside", "province,state", "ON,signed", "ON,signed");
+    assert!(said.contains("the column \"state\" is not read"), "{said}");
+    assert!(held(&out, "addresses"), "{out}");
 }
