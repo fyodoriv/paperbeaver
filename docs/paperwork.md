@@ -130,9 +130,11 @@ row is open.
 - **A `put` answers only what was there.** A problem with a whole file, such as no column names,
   stays open again when other content arrives under the same name.
 - **A lost or damaged record blocks.** This covers a sealed record that is damaged or gone, and a
-  draft file that is damaged or gone. paperbeaver rebuilds what it can from every kept version. A
-  read after the last kept version is in none of them. So `answers` fails for both lists, and names
-  the files it knows. Collect them again, check each list against them, and `put` it. A later
+  draft file that is damaged or gone while kept versions exist, even if none can be read.
+  paperbeaver rebuilds what it can from the versions it can read. A read after the last of them is
+  in none. So `answers` fails for both lists. It names the files it knows, and each home or job
+  of those versions whose days are not in the new list. A later kept `put` that removed one
+  answers it. Collect your files again, check each list against them, and `put` it. A later
   `restore` to a draft from before the damage does not take that `put` as an answer to it.
 - **After a `put` your list wins.** A home, job or school that a file has and your list does not is
   named and blocks until the next `put`.
@@ -142,12 +144,17 @@ row is open.
   gives now is named too. `restore` prints every open row, as `answers` does. So collect again
   after a `restore`. If an older version of paperbeaver wrote a draft, it has no record of its
   files. Its whole list then stays to be checked.
-- **A removed row blocks.** When a `collect` takes a row out of your list, it prints the days of
-  that row, and `answers` fails. This also happens when you write a file again under the same name
-  with fewer rows, so write the whole list each time. Add the row back to its file and collect that
-  file again, or `put` the checked list. A `put` of one list answers that list only. A newer export
-  in a new file removes nothing. A row whose details changed is printed as "changed" and does not
-  block.
+- **A day that leaves your list blocks.** paperbeaver checks every day of each row that a
+  `collect` takes out. Other rows for the same place must cover that day: the same address,
+  city and country, or the same organization. One row or several together count.
+  - A row with no address, city or organization covers only the very same first and last day.
+  - A move-out is fine: a row with no end day gets one, and keeps its first day.
+  - Else `answers` fails and names the old row. So a home with a changed end day that loses days
+    blocks once. A corrected spelling of an address is another place, and blocks once too.
+  - Add the days back to the file and collect that file again, or `put` the checked list.
+    A `put` of one list answers that list only.
+  - This also happens when you write a file again under the same name with fewer rows, so write
+    the whole list each time. A newer export in a new file removes nothing.
 - **File paths stay in the sealed draft.** Messages print the file name only.
 
 | File | Dates it reads | "Still there" |

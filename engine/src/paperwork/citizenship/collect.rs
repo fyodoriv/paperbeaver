@@ -1060,19 +1060,22 @@ pub fn keep_unrecorded(restored: &mut Answers, kept: &[Answers]) {
 /// are not read until a `put`.
 pub fn recover(base: &mut Answers, kept: &[Answers]) {
     let mut all = Ledger::default();
+    // The removed rows that a `put` answered, as the versions from here on know them.
+    let mut done = BTreeSet::new();
+    let open = |rows: &[Value], done: &BTreeSet<String>| -> Vec<Value> {
+        let open = rows.iter().filter(|r| !done.contains(&gone_key(r)));
+        open.cloned().collect()
+    };
     for version in kept {
         let l = ledger(version);
         for (answer, kind, _) in LISTS {
-            add_rows(
-                &mut all.older,
-                answer,
-                &unrecorded(version, &l, answer, kind),
-            );
-            add_rows(
-                &mut all.gone,
-                answer,
-                l.gone.get(answer).map_or(&[], Vec::as_slice),
-            );
+            let older = unrecorded(version, &l, answer, kind);
+            add_rows(&mut all.older, answer, &older);
+            // Every saved row counts: the removal can be newer than every version.
+            add_rows(&mut all.gone, answer, &open(list(version, answer), &done));
+            done.extend(l.put.get(answer).into_iter().flatten().cloned());
+            let gone = l.gone.get(answer).map_or(&[][..], Vec::as_slice);
+            add_rows(&mut all.gone, answer, &open(gone, &done));
         }
         for f in l.read {
             if !all
@@ -1096,9 +1099,43 @@ fn gone_key(entry: &Value) -> String {
     format!("{GONE}{}", row_key(entry))
 }
 
-/// Is this home, job or school in the list, for at least one of its days?
+/// Is every day of this row in the list, in rows for the same place? A row that leaves out
+/// the street, city or organization counts only with the very same days. A row with no end
+/// that now has one, from the same start, is a move-out.
 fn still_there(list: &[Value], row: &Value) -> bool {
-    list.iter().any(|e| same_place(e, row) && overlap(e, row))
+    let day = |v, k| match sfield(v, k)? {
+        "present" => Some(NaiveDate::MAX),
+        day => day.parse().ok(),
+    };
+    let span = |v| Some((day(v, "from")?, day(v, "to")?));
+    let filled = |v, k| sfield(v, k).is_some_and(|s| !norm(s).is_empty());
+    let job = row.get("what").is_some();
+    let Some((from, to)) = span(row) else {
+        return false;
+    };
+    let mut spans = vec![];
+    for e in list.iter().filter(|e| same_place(e, row)) {
+        let full = match job {
+            true => filled(e, "organization"),
+            false => filled(e, "address") && (filled(e, "city") || !filled(row, "city")),
+        };
+        let Some((a, b)) = span(e).filter(|s| full || *s == (from, to)) else {
+            continue;
+        };
+        if full && a == from && b != to && to == NaiveDate::MAX {
+            return true;
+        }
+        spans.push((a, b));
+    }
+    spans.sort();
+    let mut next = from;
+    spans.into_iter().any(|(a, b)| {
+        let joins = a <= next;
+        if joins {
+            next = next.max(b.succ_opt().unwrap_or(b));
+        }
+        joins && b >= to
+    })
 }
 
 /// Notes each saved row that `next` no longer has, so that it stays named: a file written
@@ -1114,9 +1151,11 @@ pub fn note_gone(before: &Answers, next: &mut Answers) {
             .collect();
         for row in &gone {
             add_rows(&mut l.gone, answer, std::slice::from_ref(row));
-            // Gone again after a `put`: that `put` does not answer this time.
-            if let Some(answered) = l.put.get_mut(answer) {
-                answered.remove(&gone_key(row));
+            // Gone again after a `put`: no `put`, also one taken back, answers this time.
+            for set in [&mut l.put, &mut l.taken] {
+                if let Some(answered) = set.get_mut(answer) {
+                    answered.remove(&gone_key(row));
+                }
             }
             changed = true;
         }
@@ -1248,7 +1287,7 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
             out.push((
                 answer,
                 format!(
-                    "a later read removed rows from your list, so {what} may be missing: {}; add each row back to its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer}",
+                    "days of these rows are not in your list any more, so {what} may be missing: {}; add the days back to their file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer}",
                     gone.join("; ")
                 ),
             ));
