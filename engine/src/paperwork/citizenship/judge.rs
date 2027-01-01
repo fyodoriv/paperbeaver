@@ -400,6 +400,8 @@ pub fn run_as(
                     src.insert(k.clone(), Value::String("owner".into()));
                 }
                 next.insert("_sources".into(), Value::Object(src));
+                // A row this `put` takes out is answered, and stays out after a loss.
+                c::note_gone(&before, &mut next);
                 c::settle_rows(&mut next, &keys);
                 // The owner's own trips answer what the nomads files showed before.
                 if keys.iter().any(|k| k == "trips") {
@@ -1410,12 +1412,13 @@ fn kept_versions(file: &Path) -> Vec<Answers> {
 /// The draft is gone (or was just set aside): the next one starts with what the kept
 /// versions know, so that no `collect`, `put` or `restore` starts from nothing.
 fn recover(file: &Path, today: &str) -> Result<(), String> {
-    let kept = kept_versions(file);
-    let Some(newest) = kept.first() else {
+    // Versions that cannot be read are still a loss: both lists are then not read.
+    if list_versions(file).is_empty() {
         return Ok(());
-    };
+    }
+    let kept = kept_versions(file);
     let mut base = Answers::new();
-    keep_record(newest, &mut base, today);
+    (kept.iter().take(1)).for_each(|newest| keep_record(newest, &mut base, today));
     c::recover(&mut base, &kept);
     write_answers(file, &base)
 }
@@ -1542,7 +1545,7 @@ fn apply(
     if !gone.is_empty() {
         writeln!(
             out,
-            "{kind}: removed from your list, as no file read has them now: {}",
+            "{kind}: these rows are not in your list any more: {}",
             gone.join("; ")
         )
         .unwrap();

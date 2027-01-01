@@ -147,9 +147,12 @@ row is open.
 - **A `put` answers only what was there.** A problem with a whole file, such as no column names,
   stays open again when other content arrives under the same name.
 - **A lost or damaged record blocks.** This covers a sealed record that is damaged or gone, and a
-  draft file that is damaged or gone. paperbeaver rebuilds what it can from every kept version. A
-  read after the last kept version is in none of them. So `answers` fails for both lists, and names
-  the files it knows. Collect them again, check each list against them, and `put` it. A later
+  draft file that is damaged or gone while kept versions exist, even if none can be read.
+  paperbeaver rebuilds what it can from the versions it can read. A read after the last of them is
+  in none. So `answers` fails for both lists. It names the files it knows. It also applies the
+  removed-row rule below to each kept version and the next, and to the newest one and your new
+  list. A later kept `put` that removed a row answers it. Collect your files again, check each
+  list against them, and `put` it. A later
   `restore` to a draft from before the damage does not take that `put` as an answer to it.
 - **After a `put` your list wins.** A home, job or school that a file has and your list does not is
   named and blocks until the next `put`.
@@ -159,12 +162,34 @@ row is open.
   gives now is named too. `restore` prints every open row, as `answers` does. So collect again
   after a `restore`. If an older version of paperbeaver wrote a draft, it has no record of its
   files. Its whole list then stays to be checked.
-- **A removed row blocks.** When a `collect` takes a row out of your list, it prints the days of
-  that row, and `answers` fails. This also happens when you write a file again under the same name
-  with fewer rows, so write the whole list each time. Add the row back to its file and collect that
-  file again, or `put` the checked list. A `put` of one list answers that list only. A newer export
-  in a new file removes nothing. A row whose details changed is printed as "changed" and does not
-  block.
+- **A removed row blocks.** This covers homes, jobs and schools. paperbeaver compares the list
+  before a write with the list after it:
+  1. A row that is in both lists with the same fields is there.
+  2. Any other old row is there only if one new row stands for it. A new row is one that the list
+     before did not have. It needs the same place: the same address, city and country, or the
+     same organization. Each of these that the old row fills must be the same. A job with no
+     organization needs the same title too, and study stays study. The new row also covers all
+     days of the old row, or has the same first day and gives an end to a row that had none. If
+     a day of the old row cannot be read, the new row needs the same first or last day.
+  3. Else `answers` fails: these rows are not in your list any more. A row that was already in
+     the list never stands in for another. Two rows together do not either.
+  - The block ends with a `put`, when the same row is back, or when a later new row stands for
+    it. A `put` of one list answers that list only. Or add the row back to its file and collect
+    that file again.
+  - Two files can give one job with other days. When you then fix the older file, its old row
+    is named and blocks, as the row of the other file was there before.
+  - A move-out on a row with no end is fine. An end date that you move earlier blocks, also
+    when the new end is in the future.
+  - An address or a company that you spell another way blocks. "Example Corp." is not
+    "Example Corp".
+  - Removing a row blocks. One exception: a new or edited row for the same place, in the same
+    write, that covers all its days stands for it.
+  - It is also no removal when a file still gives the row and your list has the same home and
+    days in another spelling.
+  - Known limit: a removed current row is not named when the same write adds a new row for the
+    same place with the same first day and an end.
+  - This also happens when you write a file again under the same name with fewer rows, so write
+    the whole list each time. A newer export in a new file removes nothing.
 - **File paths stay in the sealed draft.** Messages print the file name only.
 
 | File | Dates it reads | "Still there" |
