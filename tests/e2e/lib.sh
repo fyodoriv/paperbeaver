@@ -14,6 +14,20 @@ export PAPERBEAVER_PRIVATE="$E2E_TMP/private" PAPERBEAVER_SETTINGS="$E2E_TMP/set
 export PAPERBEAVER_TEST_VAULT_KEY=0101010101010101010101010101010101010101010101010101010101010101
 mkdir -p "$PAPERBEAVER_PRIVATE"
 
+# The day that the guide check stories read the rows on, with tests/e2e/pin.mjs. Their results must
+# not move with the calendar: the check doubts a term that ends this year, and refuses an office row
+# that was read more than 90 days ago.
+export PIN_DAY=2026-12-31
+# pin_rows COPY: each row of the copy was checked on that day.
+pin_rows() {
+  local f
+  for f in "$1"/web/src/exam/questions/*.json; do
+    jq --arg day "$PIN_DAY" 'map((if .checked then .checked = $day else . end)
+      | (if .now then .now.checked = $day else . end))' "$f" > "$E2E_TMP/pinned.json"
+    cp "$E2E_TMP/pinned.json" "$f"
+  done
+}
+
 fail() { echo "FAIL: $*" >&2; [ -n "${OUT:-}" ] && printf -- '--- last output ---\n%s\n' "$OUT" >&2; exit 1; }
 # try ARGS: runs bin/paperbeaver with no terminal, like an agent. Sets OUT and CODE.
 try() { CODE=0; OUT="$("$ROOT/bin/paperbeaver" "$@" </dev/null 2>&1)" || CODE=$?; }

@@ -7,6 +7,7 @@ COPY="$E2E_TMP/copy"
 mkdir -p "$COPY/web/src/exam"
 cp -R "$ROOT/scripts" "$COPY/"
 cp -R "$ROOT/web/src/exam/questions" "$COPY/web/src/exam/"
+pin_rows "$COPY"
 # Every question from a list that can be late gets a made-up second page in the copy, so the
 # counts below do not move with the data. "A second page is missing" is made on purpose.
 jq 'map(if (.source == "https://www.gg.ca/en/node/94" or (.source | contains("premiers-of-canada"))) and (.also | not)
@@ -49,7 +50,7 @@ run() {
   CODE=0
   OUT="$(COPY="$COPY" FAULT="${1:-}" GITHUB_EVENT_NAME=pull_request GITHUB_ACTIONS="${ACTIONS:-}" GITHUB_EVENT_PATH="${EVENT_PATH:-}" \
     CHECK_BASE="${CHECK_BASE:-}" HANG="${HANG:-}" CHECK_GUIDE_LIMIT_MS="${LIMIT:-60000}" CHECK_GUIDE_WAIT_MS=0 \
-    node --import="file://$E2E_TMP/fake.mjs" "$COPY/scripts/check-guide.mjs" 2>&1)" || CODE=$?
+    node --import="file://$ROOT/tests/e2e/pin.mjs" --import="file://$E2E_TMP/fake.mjs" "$COPY/scripts/check-guide.mjs" 2>&1)" || CODE=$?
 }
 # stops WORDS...: the run fails as "cannot pass" and says these words. Returns 1 when it does not.
 stops() {
@@ -120,7 +121,7 @@ case_quoted_ip() {
 }
 # A range of years that ends this year may be over.
 case_this_year() {
-  premier '.proof += [.answers[0] + " (2019 - " + (now | strftime("%Y")) + ")"]'
+  premier ".proof += [.answers[0] + \" (2019 - ${PIN_DAY%%-*})\"]"
   run
   [[ "$OUT" == *"office/premier-alberta: the page may say"* ]]
 }
