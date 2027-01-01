@@ -2594,8 +2594,8 @@ fn two_rows_that_look_alike_are_told_apart_by_what_differs() {
     collect_bytes(&u, "leases", "two/leases.csv", leases(&[&plain]).as_bytes());
     let (out, _) = answers(&u);
     assert!(
-        out.contains("city \"Toronto\", postal_code \"A1A 1A1\")")
-            && out.contains("no city, postal_code \"B2B 2B2\")"),
+        out.contains("row 2 (2019-01-01 to present, city \"Toronto\", postal_code \"A1A 1A1\")")
+            && out.contains("row 2 (2019-01-01 to present, no city, postal_code \"B2B 2B2\")"),
         "{out}"
     );
     let u = user("what-differs-title");
@@ -3256,6 +3256,11 @@ fn one_home_written_two_ways_is_one_home() {
             "5 Sample Street W Apartment 2",
         ),
         ("number", "5 Sample Ave #3", "5 Sample Avenue #3"),
+        ("nw", "5 Sample St NW", "5 Sample Street NW"),
+        ("ne", "5 Sample St NE", "5 Sample Street NE"),
+        ("sw", "5 Sample St SW", "5 Sample Street SW"),
+        ("se", "5 Sample St SE", "5 Sample Street SE"),
+        ("suite", "5 Sample St Suite 4", "5 Sample Street Suite 4"),
     ] {
         let (saved, out) = two_leases(tag, &row(a, "CA", ""), &row(b, "Canada", ""));
         assert_eq!(saved, 1, "{tag}: {out}");
@@ -3386,4 +3391,197 @@ fn collect_all_names_what_it_cannot_read_and_goes_on() {
         !out.contains("leases-a.csv (") && out.contains("leases-b.csv"),
         "{out}"
     );
+}
+
+/// Two lease files with their own column names: what `collect` said, the draft and `answers`.
+fn two_files(tag: &str, a: (&str, &str), b: (&str, &str)) -> (String, usize, String) {
+    let u = user(tag);
+    let text = |(head, row): (&str, &str)| {
+        format!("from,to,address,city,country,{head}\n{OLD_DAYS},{row}\n")
+    };
+    let (a, b) = (text(a), text(b));
+    let said = collect(&u, "leases", &[("leases-a.csv", &a), ("leases-b.csv", &b)]);
+    let saved = draft(&u)
+        .get("addresses")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    (said, saved, answers(&u).0)
+}
+
+#[test]
+fn what_differs_between_two_homes_keeps_both() {
+    const HOME: &str = "12 Sample St,Town,Freedonia";
+    let head = "postal_code,province";
+    for (tag, a, b) in [
+        ("province", "A1A 1A1,ON", ",BC"),
+        ("province-no-code", ",ON", ",BC"),
+        ("each-has-one", "A1A 1A1,", ",ON"),
+    ] {
+        let (a, b) = (format!("{HOME},{a}"), format!("{HOME},{b}"));
+        for (x, y) in [(&a, &b), (&b, &a)] {
+            let (_, saved, out) = two_files(tag, (head, x), (head, y));
+            assert_eq!(saved, 2, "{tag}: {out}");
+            assert!(out.contains("do not agree"), "{tag}: {out}");
+        }
+    }
+    for (tag, a, b) in [
+        ("short", "A1A 1A1,ON", "A1A 1A1,Ontario"),
+        ("one-empty", "A1A 1A1,ON", ",ON"),
+        ("no-province", "A1A 1A1,ON", ","),
+    ] {
+        let (a, b) = (format!("{HOME},{a}"), format!("{HOME},{b}"));
+        // The row that says more is the one kept, whichever file comes first.
+        for (x, y) in [(&a, &b), (&b, &a)] {
+            let (_, saved, out) = two_files(tag, (head, x), (head, y));
+            assert_eq!(saved, 1, "{tag}: {out}");
+            assert!(!out.contains("do not agree"), "{tag}: {out}");
+            let a = draft(&env().join("users").join(tag));
+            assert_eq!(a["addresses"][0]["postal_code"], "A1A 1A1", "{tag}");
+            assert!(a["addresses"][0]["province"].is_string(), "{tag}");
+        }
+    }
+    // A list saved without the province still stands for the row that has one.
+    let u = user("older-list");
+    put(
+        &u,
+        "[[addresses]]\nfrom = \"2019-01-01\"\nto = \"2020-06-30\"\naddress = \"12 Sample St\"\ncity = \"Town\"\ncountry = \"Freedonia\"\n",
+    );
+    let text = format!(
+        "{}province\n{OLD_DAYS},{HOME},ON\n",
+        "from,to,address,city,country,"
+    );
+    collect(&u, "leases", &[("leases.csv", &text)]);
+    let out = answers(&u).0;
+    assert!(
+        !out.contains("not in your list") && !out.contains("do not agree"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_filled_place_column_is_read_or_named() {
+    const ROW: &str = "12 Sample St,Town,Freedonia";
+    for (head, cells) in [
+        ("unit", "4"),
+        ("Apt", "4"),
+        ("Apartment", "4"),
+        ("Suite", "400"),
+        ("Unit Number", "4"),
+        ("Address Line 1", "99 Other Rd"),
+        ("address_line_2", "Basement"),
+        ("Address 2", "Basement"),
+        ("postal_code,zip", "A1A 1A1,B2B 2B2"),
+        ("postal_code,Postal", "A1A 1A1,C3C 3C3"),
+        ("postal_code,postal_code", "A1A 1A1,B2B 2B2"),
+        ("postal_code,postal_code", ",B2B 2B2"),
+        ("province,State", "ON,BC"),
+        ("street", "99 Other Rd"),
+        ("Town", "Village"),
+    ] {
+        let u = user("place");
+        let text = format!("from,to,address,city,country,{head}\n{OLD_DAYS},{ROW},{cells}\n");
+        let said = collect(&u, "leases", &[("leases.csv", &text)]);
+        assert_eq!(named(&said, "leases.csv"), [2], "{head}: {said}");
+        let column = head.rsplit(',').next().unwrap();
+        assert!(
+            said.contains(&format!("\"{column}\" is not read")),
+            "{said}"
+        );
+    }
+    // A column of another thing, and a second column that says the same, stay silent.
+    for (tag, head, cells) in [
+        ("rent", "rent,landlord", "1000,Example Owner"),
+        ("same-zip", "postal_code,zip", "A1A 1A1,a1a1a1"),
+        ("same-street", "Address Line 1", "12 sample st"),
+        ("empty-unit", "unit", ""),
+    ] {
+        let u = user(tag);
+        let text = format!("from,to,address,city,country,{head}\n{OLD_DAYS},{ROW},{cells}\n");
+        let said = collect(&u, "leases", &[("leases.csv", &text)]);
+        assert!(named(&said, "leases.csv").is_empty(), "{tag}: {said}");
+    }
+    for (head, row) in [
+        ("Company Name,Company", "Example Corp,Other Corp"),
+        ("Title,Position", "Developer,Lead"),
+        ("Location,City", "\"Toronto, Canada\",Ottawa"),
+    ] {
+        let u = user("place-job");
+        let text = format!("{head},Started On,Finished On\n{row},Jan 2019,\n");
+        let said = collect(&u, "linkedin", &[("Positions.csv", &text)]);
+        assert_eq!(named(&said, "Positions.csv"), [2], "{head}: {said}");
+    }
+}
+
+#[test]
+fn a_repaired_link_closes_its_row() {
+    let lease = format!("{HOME_HEAD}{OLD_DAYS},9 Sample Avenue,Town,Freedonia,\n");
+    for (tag, relink) in [("link-target", true), ("link-file", false)] {
+        let u = user(tag);
+        let dir = u.join("all");
+        std::fs::create_dir_all(&dir).unwrap();
+        let (link, target) = (dir.join("leases-b.csv"), u.join("elsewhere.txt"));
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let all = ["collect-all".to_string(), dir.to_string_lossy().to_string()];
+        try_run(&u, &all);
+        let out = answers(&u).0;
+        assert!(out.contains("leases-b.csv ("), "{tag}: {out}");
+        if relink {
+            std::fs::write(&target, &lease).unwrap();
+        } else {
+            std::fs::remove_file(&link).unwrap();
+            std::fs::write(&link, &lease).unwrap();
+        }
+        try_run(&u, &all);
+        let out = answers(&u).0;
+        assert!(!out.contains("leases-b.csv ("), "{tag}: {out}");
+        assert_eq!(draft(&u)["addresses"].as_array().unwrap().len(), 1, "{tag}");
+    }
+}
+
+#[test]
+fn a_broken_link_does_not_stop_the_good_files_of_its_kind() {
+    let u = user("broken-kind");
+    let dir = u.join("all");
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["marital-a.txt", "nomads-a.csv"] {
+        std::os::unix::fs::symlink(dir.join("gone"), dir.join(name)).unwrap();
+    }
+    std::fs::write(dir.join("marital-b.txt"), "Certificate of Marriage\n").unwrap();
+    std::fs::write(
+        dir.join("nomads-b.csv"),
+        "start,end,country\n2025-03-01,2025-03-10,France\n",
+    )
+    .unwrap();
+    let today = NaiveDate::parse_from_str(TODAY, "%Y-%m-%d").unwrap();
+    let all = ["collect-all".to_string(), dir.to_string_lossy().to_string()];
+    let failed = judge::run(&all, &u, today).expect_err("a file that cannot be read fails the run");
+    for name in ["marital-a.txt", "nomads-a.csv"] {
+        assert!(failed.contains(&format!("cannot read {name}")), "{failed}");
+    }
+    let a = draft(&u);
+    assert_eq!(a["marital_status"], "married", "{failed}");
+    assert_eq!(a["trips"].as_array().unwrap().len(), 1, "{failed}");
+}
+
+#[test]
+fn a_word_for_a_postal_code_says_it_can_be_left_empty() {
+    for code in ["TBD", "Unknown"] {
+        let u = user("word-code");
+        let text = format!("{HOME_HEAD}{OLD_DAYS},9 Sample Avenue,Town,Freedonia,{code}\n");
+        let said = collect(&u, "leases", &[("leases.csv", &text)]);
+        assert!(said.contains("leave the cell empty"), "{said}");
+    }
+}
+
+#[test]
+fn only_a_move_shares_a_day_without_a_block() {
+    let row = |days: &str| format!("{days},12 Sample St,Town,Freedonia,");
+    let long = row("2019-01-01,2020-06-30");
+    for (tag, day) in [("last-day", "2020-06-30"), ("first-day", "2019-01-01")] {
+        let one = row(&format!("{day},{day}"));
+        for (a, b) in [(&long, &one), (&one, &long)] {
+            let (_, out) = two_leases(tag, a, b);
+            assert!(out.contains("do not agree"), "{tag}: {out}");
+        }
+    }
 }

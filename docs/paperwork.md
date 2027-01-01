@@ -129,9 +129,24 @@ row is open.
   not overlap (you moved back), one home that ends the day the next starts, and a row that your
   own `put` list already holds.
 - **One home, written two ways, is one home.** "St", "Rd", "Ave", "Blvd" and "Dr" after a street
-  name equal the long word, "Apt" equals "Apartment", "CA" in the country column is Canada, and
-  spaces in a postal code do not count. A postal code in one file only is the same home. Two unit
-  numbers or two postal codes are never one home.
+  name equal the long word, also before N, S, E, W, NW, NE, SW, SE, Apt, Unit, Suite or a number.
+  "Apt" equals "Apartment", "CA" in the country column is Canada, "ON" equals "Ontario" (so for each
+  province), and spaces in a postal code do not count. A postal code or a province in one file only
+  is the same home, and the row that says more is kept.
+- **Anything filled that differs keeps two homes.** That is the street text with its unit number,
+  the city, the country, the province or the postal code. Rows with one street, city and country
+  whose days overlap then block, as above. Another street, city or country does not block. Two
+  rows also stay two when one has only the postal code and the other only the province.
+- **Use one file name per source.** A fixed file under a new name is a second file.
+- **`collect-all` goes on past what it cannot read.** A broken link or a folder named like a lease
+  or LinkedIn file is named like a row that is not read, and the other files are read. For any other
+  kind, such a file fails the command, after every good file was read. A list such as your trips or
+  passports then holds only what the good files gave, so fix the file and run it again.
+- **Use one file name per source.** A fixed file under a new name is a second file.
+- **`collect-all` goes on past what it cannot read.** A broken link or a folder named like a list
+  file is named. A broken link of any other kind is named too. Every file that reads is read, and
+  the command fails at the end. A list such as your trips or passports then holds only what the
+  good files gave, so fix the file and run it again.
 - **Use one file name per source.** A fixed file under a new name is a second file.
 - **`collect-all` goes on past what it cannot read.** A broken link or a folder named like a list
   file is named. The other files are read.
@@ -166,8 +181,11 @@ row is open.
 
 A row is also named when it has no country (leases), ends before it starts, has too few or too
 many cells, has a broken quote or line break, or sits above the line of column names. So is a row
-with a year after 2100, or with a value under another spelling of a column (`zip`, `Postal Code`,
-`Company`). A lease row is also named when a comma without quotes moved its cells and left a word
+with a year after 2100. So is a row with a filled column that holds part of the home or the job and
+is not read, unless it says the same as the read one: `unit`, `apt`, `suite`, `Address Line 1`, a
+second `zip` or `postal_code`, `Postal Code`, `Company`. Put a unit number in `address`. An
+optional `province` (or `state`) column is read. Columns about other things, such as rent, are
+never named. A lease row is also named when a comma without quotes moved its cells and left a word
 as the postal code or a digit in the country. A comma that moves text into another text column is
 not found. A file with
 other column names, a file that is not UTF-8 text, a PDF, a ZIP or spreadsheet file, or a LinkedIn

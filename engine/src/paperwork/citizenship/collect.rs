@@ -501,7 +501,7 @@ struct Spec {
     /// An empty end cell means "still there".
     blank_end_is_present: bool,
     /// Columns that are read, each with other spellings of its name that are not.
-    also: &'static [(&'static [&'static str], &'static [&'static str])],
+    also: &'static [(&'static [&'static str], &'static str)],
 }
 
 const LEASES: Spec = Spec {
@@ -512,12 +512,17 @@ const LEASES: Spec = Spec {
     months: false,
     blank_end_is_present: false,
     also: &[
-        (&["address", "Address"], &["street", "streetaddress"]),
-        (&["city", "City"], &["town"]),
+        (
+            &["address", "Address"],
+            "street streetaddress streetname streetnumber street2 address1 address2 addressline1 \
+             addressline2 unit unitnumber apt aptnumber apartment apartmentnumber suite",
+        ),
+        (&["city", "City"], "town"),
         (
             &["postal_code", "Postal"],
-            &["postalcode", "postcode", "zip", "zipcode"],
+            "postalcode postalcode2 postcode zip zipcode",
         ),
+        (&["province", "Province", "state", "State"], ""),
     ],
 };
 const POSITIONS: Spec = Spec {
@@ -528,9 +533,9 @@ const POSITIONS: Spec = Spec {
     months: true,
     blank_end_is_present: true,
     also: &[
-        (&["Company Name"], &["company", "employer", "organization"]),
-        (&["Title"], &["jobtitle", "position"]),
-        (&["Location"], &[]),
+        (&["Company Name"], "company employer organization"),
+        (&["Title"], "jobtitle position"),
+        (&["Location"], "city country address"),
     ],
 };
 const EDUCATION: Spec = Spec {
@@ -540,10 +545,7 @@ const EDUCATION: Spec = Spec {
     free: &["Notes", "Activities"],
     months: true,
     blank_end_is_present: false,
-    also: &[
-        (&["School Name"], &["school"]),
-        (&["Degree Name"], &["degree"]),
-    ],
+    also: &[(&["School Name"], "school"), (&["Degree Name"], "degree")],
 };
 
 fn any_cell<'a>(r: &'a Row, names: &[&str]) -> &'a str {
@@ -603,18 +605,19 @@ fn row_cells(row: &Row, spec: &Spec) -> Option<String> {
         letters.flat_map(char::to_lowercase).collect()
     };
     let needed = [spec.start, spec.end];
-    let needed = needed
-        .iter()
-        .chain(spec.more)
-        .map(|names| (*names, &[][..]));
+    let needed = needed.iter().chain(spec.more).map(|names| (*names, ""));
     for (names, other) in spec.also.iter().copied().chain(needed) {
-        if names.iter().any(|n| !any_cell(row, &[n]).is_empty()) {
-            continue;
-        }
-        let like = |h: &str| other.contains(&h) || names.iter().any(|n| plain(n) == h);
-        if let Some((h, _)) = row.iter().find(|(h, v)| !v.is_empty() && like(&plain(h))) {
+        // A second column that says the same is fine.
+        let same = |v: &str| norm(v).replace(' ', "");
+        let read = same(any_cell(row, names));
+        let like = |h: &str| {
+            other.split_whitespace().any(|o| o == h) || names.iter().any(|n| plain(n) == h)
+        };
+        let extra =
+            |(h, v): &&(String, String)| !v.is_empty() && like(&plain(h)) && same(v) != read;
+        if let Some((h, _)) = row.iter().find(extra) {
             return Some(format!(
-                "the column {h:?} is not read: name it {}",
+                "the column {h:?} is not read: put its value in the one column {}",
                 names[0]
             ));
         }
@@ -625,7 +628,7 @@ fn row_cells(row: &Row, spec: &Spec) -> Option<String> {
     let word =
         postal.chars().any(char::is_alphabetic) && !postal.chars().any(|c| c.is_ascii_digit());
     if !spec.more.is_empty() && word && !no_code {
-        return Some("the postal code has no digit: put quotes around a cell with a comma".into());
+        return Some("the postal code has no digit: leave the cell empty, or put quotes around a cell with a comma".into());
     }
     if !spec.more.is_empty() && (digit("country") || digit("Country")) {
         return Some("the country has a digit: put quotes around a cell with a comma".into());
@@ -819,7 +822,7 @@ fn in_list(list: &[Value], row: &Value) -> bool {
             let got = e.get(k).and_then(Value::as_str).map(|g| plain_value(k, g));
             match k.as_str() {
                 "postal_code" => true,
-                "address" | "city" | "organization" => {
+                "address" | "city" | "province" | "organization" => {
                     got.is_none_or(|g| g.is_empty() || g == want)
                 }
                 _ => got.unwrap_or_default() == want,
@@ -860,7 +863,8 @@ fn long_form(street: &str) -> String {
             let ends = named
                 && words.get(i + 1).is_none_or(|n| {
                     let after = [
-                        "n", "s", "e", "w", "north", "south", "east", "west", "apt", "unit",
+                        "n", "s", "e", "w", "nw", "ne", "sw", "se", "north", "south", "east",
+                        "west", "apt", "unit", "suite",
                     ];
                     after.contains(n) || n.starts_with(|c: char| c.is_ascii_digit() || c == '#')
                 });
@@ -878,33 +882,56 @@ fn long_form(street: &str) -> String {
     out.join(" ")
 }
 
+/// Each short form of a province, so that "ON" and "Ontario" are one.
+const PROVINCES: &str = "ab=alberta,bc=british columbia,mb=manitoba,nb=new brunswick,\
+    nl=newfoundland and labrador,ns=nova scotia,nt=northwest territories,nu=nunavut,on=ontario,\
+    pe=prince edward island,qc=quebec,sk=saskatchewan,yt=yukon";
+
+/// The parts a row may leave out and still be the same home.
+const OPTIONAL: [&str; 2] = ["postal_code", "province"];
+
 /// One value as homes are compared: spelling, spacing and country codes do not count.
 fn plain_value(key: &str, v: &str) -> String {
     match key {
         "address" => long_form(&norm(v)),
         "country" => country_name(v),
         "postal_code" => norm(v).replace(' ', ""),
+        "province" => {
+            let v = norm(v);
+            let mut pairs = PROVINCES.split(',').filter_map(|p| p.split_once('='));
+            pairs.find(|p| p.0 == v).map_or(v, |p| p.1.to_string())
+        }
         _ => norm(v),
     }
 }
 
-/// A row as it is compared, without the postal code when `drop` says so.
-fn home_key(entry: &Value, drop: bool) -> String {
+/// A row as it is compared: without the optional parts.
+fn home_key(entry: &Value) -> String {
     let plain: BTreeMap<&String, String> = entry
         .as_object()
         .into_iter()
         .flatten()
-        .filter(|(k, _)| !drop || *k != "postal_code")
+        .filter(|(k, _)| !OPTIONAL.contains(&k.as_str()))
         .map(|(k, v)| (k, plain_value(k, v.as_str().unwrap_or(&v.to_string()))))
         .collect();
     serde_json::to_string(&plain).unwrap_or_default()
 }
 
-/// One row written two ways: only the spaces of the postal code differ, or one has none.
+/// An optional part of a row as it is compared, empty when the row leaves it out.
+fn part(entry: &Value, key: &str) -> String {
+    plain_value(key, sfield(entry, key).unwrap_or(""))
+}
+
+/// One row written two ways: nothing filled in either differs, and one of them says all
+/// that the other says, so keeping it loses nothing.
 fn twins(a: &Value, b: &Value) -> bool {
-    let code = |v: &Value| sfield(v, "postal_code").is_some_and(|p| !p.is_empty());
-    home_key(a, false) == home_key(b, false)
-        || code(a) != code(b) && home_key(a, true) == home_key(b, true)
+    let covers = |x, y| {
+        OPTIONAL.iter().all(|k| {
+            let want = part(y, k);
+            want.is_empty() || part(x, k) == want
+        })
+    };
+    home_key(a) == home_key(b) && (covers(a, b) || covers(b, a))
 }
 
 /// Do the days of two rows share at least one day? "present" sorts after every day.
@@ -1051,8 +1078,8 @@ pub fn record(next: &mut Answers, kind: &str, files: &[FileRead]) -> Vec<Value> 
             .or_insert_with(|| r.entry.clone());
     }
     let mut rows: Vec<Value> = rows.into_values().collect();
-    // One row for twins: the one with the postal code.
-    rows.sort_by_key(|r| sfield(r, "postal_code").is_none_or(str::is_empty));
+    // One row for twins: the one that says the most.
+    rows.sort_by_key(|r| OPTIONAL.iter().filter(|k| part(r, k).is_empty()).count());
     let mut once: Vec<Value> = vec![];
     for r in rows {
         if !once.iter().any(|x| twins(x, &r)) {
@@ -1971,8 +1998,14 @@ pub fn lease_rows(file: &str, text: &str) -> (Vec<Saved>, Vec<Unread>) {
                 o.insert(k.into(), json!(v));
             }
         }
-        if let Some(p) = f("postal_code", "Postal").filter(|p| !p.is_empty()) {
-            o.insert("postal_code".into(), json!(p));
+        let province = f("province", "Province").filter(|p| !p.is_empty());
+        for (k, v) in [
+            ("postal_code", f("postal_code", "Postal")),
+            ("province", province.or_else(|| f("state", "State"))),
+        ] {
+            if let Some(v) = v.filter(|v| !v.is_empty()) {
+                o.insert(k.into(), json!(v));
+            }
         }
         let entry = Value::Object(o);
         out.push(Saved { row, entry });

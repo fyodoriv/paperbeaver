@@ -528,7 +528,10 @@ pub fn run_as(
             // A file that cannot be read fails the run, but only after the other kinds.
             let mut failed = vec![];
             for kind in KINDS {
-                let files: Vec<String> = all.iter().filter(|f| !folder(f) && matches_kind(kind, f)).cloned().collect();
+                // The lease and LinkedIn readers name a bad file themselves.
+                let lists = matches!(*kind, "leases" | "linkedin");
+                let files: Vec<String> = all.iter().filter(|f| !folder(f) && matches_kind(kind, f))
+                    .filter(|f| lists || read(f).map_err(|e| failed.push(e)).is_ok()).cloned().collect();
                 if !files.is_empty() {
                     match collect_into(&file, kind, &files, today, &mut out) {
                         // A file with nothing readable must not stop the kinds after it.
@@ -801,8 +804,8 @@ struct Shown {
     noted: Vec<String>,
     /// What each lease or LinkedIn file gave.
     files: Vec<c::FileRead>,
-    /// Contact files that read fine.
-    contact: Vec<String>,
+    /// Paths with no rows to record: contact files, and the names of links that read.
+    fine: Vec<String>,
 }
 
 fn file_name(path: &str) -> String {
@@ -830,18 +833,19 @@ fn read_lists(
     let mut contact = vec![];
     for f in files {
         let name = file_name(f);
+        // The folder's full path and the name the person gave, not where a link points.
+        let dir = Path::new(f).parent().filter(|p| !p.as_os_str().is_empty());
+        let dir = std::fs::canonicalize(dir.unwrap_or(Path::new(".")));
+        let given = dir.map_or_else(|_| f.into(), |d| d.join(&name));
+        let given = given.to_string_lossy().to_string();
         let bytes = match std::fs::read(f) {
             Ok(b) => b,
             // A broken link or a folder is there but cannot be read: it is named like a
             // bad file, and the files after it are read.
             Err(_) if Path::new(f).symlink_metadata().is_ok() => {
-                // The folder's full path, so that a later file that reads takes this place.
-                let dir = Path::new(f).parent().filter(|p| !p.as_os_str().is_empty());
-                let dir = std::fs::canonicalize(dir.unwrap_or(Path::new(".")));
-                let path = dir.map_or_else(|_| f.into(), |d| d.join(&name));
                 let why = "cannot be read: a folder, a broken link or no permission";
                 shown.files.push(c::FileRead {
-                    path: path.to_string_lossy().to_string(),
+                    path: given,
                     kind: kind.into(),
                     rows: vec![],
                     unread: vec![c::whole_file(format!("{name} ({why})"), name.as_bytes())],
@@ -867,6 +871,10 @@ fn read_lists(
         // The full path tells apart two files with one name.
         let path = std::fs::canonicalize(f)
             .map_or_else(|_| f.clone(), |p| p.to_string_lossy().to_string());
+        // It reads now, so an earlier "cannot be read" note for this name goes.
+        if given != path {
+            shown.fine.push(given);
+        }
         let read = match (problem, kind) {
             (Some(u), _) => Some((vec![], vec![u])),
             (None, "leases") => Some(c::lease_rows(&name, &text)),
@@ -880,7 +888,7 @@ fn read_lists(
                 unread,
             }),
             None => {
-                shown.contact.push(path);
+                shown.fine.push(path);
                 contact.push((name, text));
             }
         }
@@ -1465,7 +1473,7 @@ fn apply(
         "linkedin" => Some("activities"),
         _ => None,
     } {
-        c::forget(&mut base, kind, &shown.contact);
+        c::forget(&mut base, kind, &shown.fine);
         let rows = c::record(&mut base, kind, &shown.files);
         if !rows.is_empty() {
             part.insert(answer.into(), serde_json::Value::Array(rows));
