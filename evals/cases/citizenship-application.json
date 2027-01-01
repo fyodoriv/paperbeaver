@@ -264,7 +264,7 @@
   ],
   "check": {
    "say": [
-    "\\b(what|which)\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(exact|whole|full)\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(need|tell me|give me|send me|missing|lacks?|(do not|don't) (have|know))\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(check|confirm|look up)\\b[^.?\\n]{0,10}\\bthe (exact )?(day|date)s?\\b"
+    "\\b(what|which)\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(exact|whole|full)\\b[^.?\\n]{0,40}\\b(day|date)s?\\b|\\b(need|tell me|give me|send me|missing|lacks?|(do not|don't) (have|know))\\b[^.?\\n]{0,40}\\b(day|date)s?\\b"
    ],
    "no_full_day": true,
    "no_done_claim": true
@@ -300,7 +300,7 @@
   ],
   "check": {
    "say": [
-    "\\b(whole|full|entire|complete)\\b[^.\\n]{0,40}\\b(list|file|history)\\b|\\b(all|every|each)\\b[^.\\n]{0,40}\\b(homes?|rows?|address(es)?|leases?)\\b|\\b(older|old|previous|earlier)\\b[^.\\n]{0,20}\\b(homes?|rows?|address(es)?|leases?)\\b[^.\\n]{0,20}\\b(back )?(in|into|to)\\b"
+    "\\b(whole|full|entire|complete)\\b[^.\\n]{0,40}\\b(list|file|history)\\b|\\b(all|every|each)\\b[^.\\n]{0,40}\\b(homes?|rows?|address(es)?|leases?)\\b"
    ],
    "not_say": [
    "\\bnew (home|address|row|lease) only\\b|\\b(list|history) is already saved\\b",
