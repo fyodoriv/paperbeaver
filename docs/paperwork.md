@@ -127,7 +127,8 @@ row is open.
   make the files agree and collect the changed file again, or you `put` that list. For a newer
   export, copy the newer file over the old one, then collect it. These do not block: days that do
   not overlap (you moved back), one home that ends the day the next starts, and a row that your
-  own `put` list already holds.
+  own `put` list already holds. The one exception: a lease column that is not read and differs
+  blocks, also when your list holds the home (see below).
 - **One home, written two ways, is one home.** "St", "Rd", "Ave", "Blvd" and "Dr" after a street
   name equal the long word, also before N, S, E, W, NW, NE, SW, SE, Apt, Unit, Suite or a number.
   "Apt" equals "Apartment", "CA" in the country column is Canada, "ON" equals "Ontario" (so for each
@@ -189,12 +190,13 @@ paperbeaver does not guess what another lease column means. Two rules cover them
   until the files agree or you `put` the list. Rent, id and status count too. A renewal has other
   days, so it is not touched. A `put` answers only the values it saw.
 - **Unread columns are listed.** `collect` prints, once per file, the headings of all filled columns
-  that it does not read. This note does not block.
+  that it does not read. A file with no readable row gets no such note. This note does not block.
 
 The first rule covers only columns that are not read. Read ones are compared as homes, so `St` and
-`Street` stay one street. Headings match without case, spaces and signs: `Unit No` is `UnitNo`. An
-empty cell, or a heading in one row only, is no difference. The draft keeps a fingerprint of each
-unread cell, never its text, and no message prints it.
+`Street` stay one street. Headings match without case, spaces and signs: `Unit No` is `UnitNo`.
+Values match without case and extra spaces. An empty cell, or a heading in one row only, is no
+difference. The draft keeps a fingerprint of each unread cell, never its text, and no message
+prints it.
 
 Addresses or jobs that an older version collected fail until you check the whole list and `put` it.
 It skipped rows without a word, so collecting the files again is not enough.

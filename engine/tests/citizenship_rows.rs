@@ -3719,3 +3719,61 @@ fn a_state_column_is_a_province() {
     assert!(said.contains("the column \"state\" is not read"), "{said}");
     assert!(held(&out, "addresses"), "{out}");
 }
+
+#[test]
+fn a_cell_is_compared_without_case_and_extra_spaces() {
+    let row = |v: &str| format!("{PLAIN_HOME},{v}");
+    let (_, saved, out) = two_files("cell-case", ("Wing", &row("Ab  c")), ("Wing", &row("ab c")));
+    assert!(saved == 1 && !held(&out, "addresses"), "{out}");
+}
+
+/// The `put` saw 4 and 5 under `Unit No` at one home. Another home, or another column, did not.
+fn put_of_4_and_5(tag: &str) -> std::path::PathBuf {
+    let u = user(tag);
+    for (name, unit) in [("a.csv", "4"), ("b.csv", "5")] {
+        collect(&u, "leases", &[(name, &one_more("Unit No", &[unit]))]);
+    }
+    put_home(&u);
+    assert!(!held(&answers(&u).0, "addresses"), "{}", answers(&u).0);
+    u
+}
+
+#[test]
+fn a_put_answers_a_cell_at_its_own_home_only() {
+    let u = put_of_4_and_5("cells-put-home");
+    for (name, unit) in [("c.csv", "4"), ("d.csv", "5")] {
+        let text = one_more("Unit No", &[unit]).replace("12 Sample St", "99 Other Rd");
+        collect(&u, "leases", &[(name, &text)]);
+    }
+    let out = answers(&u).0;
+    let named = "c.csv row 2 and d.csv row 2 (2019-01-01 to 2020-06-30, Unit No)";
+    assert!(out.contains(named), "{out}");
+}
+
+#[test]
+fn a_put_answers_a_cell_in_its_own_column_only() {
+    let u = put_of_4_and_5("cells-put-column");
+    for (name, floor) in [("c.csv", "4"), ("d.csv", "5")] {
+        collect(&u, "leases", &[(name, &one_more("Floor", &[floor]))]);
+    }
+    let out = answers(&u).0;
+    let named = "c.csv row 2 and d.csv row 2 (2019-01-01 to 2020-06-30, Floor)";
+    assert!(out.contains(named), "{out}");
+}
+
+#[test]
+fn two_columns_with_one_compared_name_are_both_compared() {
+    let row = |v: &str| format!("{PLAIN_HOME},{v}");
+    let head = "Unit No,UnitNo";
+    let (_, _, out) = two_files("cell-twice", (head, &row("4,7")), (head, &row("5,7")));
+    assert!(held(&out, "addresses"), "{out}");
+}
+
+#[test]
+fn headings_made_of_signs_only_stay_apart() {
+    let row = |v: &str| format!("{PLAIN_HOME},{v}");
+    let (_, saved, out) = two_files("cell-signs", ("#", &row("4")), ("?", &row("5")));
+    assert!(saved == 1 && !held(&out, "addresses"), "{out}");
+    let (_, _, out) = two_files("cell-sign", ("#", &row("4")), ("#", &row("5")));
+    assert!(held(&out, "addresses"), "{out}");
+}
