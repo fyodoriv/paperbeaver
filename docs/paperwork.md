@@ -174,19 +174,27 @@ row is open.
 
 A row is also named when it has no country (leases), ends before it starts, has too few or too
 many cells, has a broken quote or line break, or sits above the line of column names. So is a row
-with a year after 2100. So is a row with a filled column whose heading says it holds a part of the home
-(unit, apt, suite, floor, room, building, province, region, state, territory, county, postal, zip,
-box, an address or a street) and is not read, unless it says the same as a read one. Put a unit
-number in `address`. One `province` (or `state`) column is read; a `state` of active, ended,
-expired or signed is not a province. Headings of another person or thing (landlord, owner,
-manager, agent, tenant, mailing, rent, email, phone) are never named. When two lease rows are one
-home and any other filled column differs, `collect` names that heading in a note, which does not
-block. No note is given for the headings above, for dates, or for file, id, status, notes, deposit
-or amount. A lease row is also named when a comma without quotes moved its cells and left a word
-as the postal code or a digit in the country. A comma that moves text into another text column is
-not found. A file with
-other column names, a file that is not UTF-8 text, a PDF, a ZIP or spreadsheet file, or a LinkedIn
-file with another name, is named too.
+with a year after 2100. So is a row with a filled column under another spelling of a read one, such
+as `unit`, `apt`, `suite`, `street`, `town`, `zip`, `state` or `Company`, unless it says the same.
+Put a unit number in `address`. One `province` (or `state`) column is read. A lease row is also
+named when a comma without quotes moved its cells and left a word as the postal code or a digit in
+the country. A comma that moves text into another text column is not found. A file with other column
+names, a file that is not UTF-8 text, a PDF, a ZIP or spreadsheet file, or a LinkedIn file with
+another name, is named too.
+
+paperbeaver does not guess what another lease column means. Two rules cover them all:
+
+- **One home that differs blocks.** Take two lease rows that are one home with the same days, in one
+  file or two. If both fill the same heading with other values, they do not agree. `answers` fails
+  until the files agree or you `put` the list. Rent, id and status count too. A renewal has other
+  days, so it is not touched. A `put` answers only the values it saw.
+- **Unread columns are listed.** `collect` prints, once per file, the headings of all filled columns
+  that it does not read. This note does not block.
+
+The first rule covers only columns that are not read. Read ones are compared as homes, so `St` and
+`Street` stay one street. Headings match without case, spaces and signs: `Unit No` is `UnitNo`. An
+empty cell, or a heading in one row only, is no difference. The draft keeps a fingerprint of each
+unread cell, never its text, and no message prints it.
 
 Addresses or jobs that an older version collected fail until you check the whole list and `put` it.
 It skipped rows without a word, so collecting the files again is not enough.
