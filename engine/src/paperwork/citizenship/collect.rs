@@ -664,6 +664,12 @@ struct Ledger {
     /// Lists whose record was damaged or gone: they block until a `put`.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     lost: BTreeSet<String>,
+    /// Per answer: saved rows that a later read took out of the list.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    gone: BTreeMap<String, Vec<Value>>,
+    /// Per answer: what a `put` answered before a `restore` went back past it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    taken: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// (the answer, the collect kind, what a row is)
@@ -709,6 +715,7 @@ fn set_ledger(a: &mut Answers, l: &Ledger) {
                 || l.put.contains_key(*answer)
                 || l.older.contains_key(*answer)
                 || l.lost.contains(*answer)
+                || l.gone.contains_key(*answer)
         })
         .map(|x| x.0)
         .collect();
@@ -917,13 +924,18 @@ pub fn record(next: &mut Answers, kind: &str, files: &[FileRead]) -> Vec<Value> 
     rows
 }
 
-/// A contact file that reads fine holds no rows: it drops the record of its earlier failure.
+/// A contact file that reads fine holds no rows: it empties the record of its earlier
+/// failure. The empty record stays, so that no older version brings the failure back.
 pub fn forget(next: &mut Answers, kind: &str, paths: &[String]) {
     let mut l = ledger(next);
-    let before = l.read.len();
-    l.read
-        .retain(|f| f.kind != kind || !paths.contains(&f.path));
-    if l.read.len() != before {
+    let mut changed = false;
+    for f in &mut l.read {
+        if f.kind == kind && paths.contains(&f.path) && !f.unread.is_empty() {
+            f.unread.clear();
+            changed = true;
+        }
+    }
+    if changed {
         set_ledger(next, &l);
     }
 }
@@ -953,6 +965,7 @@ pub fn settle_rows(next: &mut Answers, put: &[String]) {
             answered.insert(LOST.to_string());
         }
         answered.extend(l.older.get(answer).into_iter().flatten().map(older_key));
+        answered.extend(l.gone.get(answer).into_iter().flatten().map(gone_key));
         l.put.insert(answer.to_string(), answered);
     }
     set_ledger(next, &l);
@@ -976,22 +989,183 @@ pub fn keep_rows(current: &Answers, restored: &mut Answers) {
             l
         }
     };
-    // What the older draft has and no file gave stays named: its notes, and its whole
-    // list when `main` wrote it and so kept no record of the files.
-    for (answer, kind, _) in LISTS {
-        let mut rows = theirs.older.get(answer).cloned().unwrap_or_default();
-        if !has_records(&theirs, kind) && from_reader(restored, answer, kind) {
-            rows.extend_from_slice(list(restored, answer));
+    // What a draft has and no file gave stays named: its notes, and its whole list when an
+    // older version wrote it and so kept no record of the files.
+    let now = ledger(current);
+    for (draft, of) in [(current, &now), (&*restored, &theirs)] {
+        note_older(&mut l, draft, of);
+        for (answer, ..) in LISTS {
+            add_rows(&mut l.gone, answer, notes(of, answer));
         }
-        for row in rows {
-            let kept = l.older.entry(answer.to_string()).or_default();
-            if !kept.iter().any(|x| row_key(x) == row_key(&row)) {
-                kept.push(row);
+    }
+    // A damaged record or a removed row stays answered only if the current draft answered it
+    // too: an older `put` did not see what happened after it. A new damage takes `taken` away.
+    let ours = |k: &str| k == LOST || k.starts_with(GONE);
+    let mut mine = now.taken.clone();
+    for (answer, keys) in &now.put {
+        let keys = keys.iter().filter(|k| ours(k)).cloned();
+        mine.entry(answer.clone()).or_default().extend(keys);
+    }
+    l.put = theirs.put;
+    for (answer, keys) in &mut l.put {
+        keys.retain(|k| !ours(k) || mine.get(answer).is_some_and(|s| s.contains(k)));
+    }
+    for (answer, keys) in &mut mine {
+        keys.retain(|k| !l.put.get(answer).is_some_and(|s| s.contains(k)));
+    }
+    l.taken = mine;
+    set_ledger(restored, &l);
+}
+
+/// Adds a draft's older notes, and its lists when it has no record of their files.
+fn note_older(into: &mut Ledger, a: &Answers, of: &Ledger) {
+    for (answer, kind, _) in LISTS {
+        let mut rows = of.older.get(answer).cloned().unwrap_or_default();
+        if !has_records(of, kind) && from_reader(a, answer, kind) {
+            rows.extend_from_slice(list(a, answer));
+        }
+        add_rows(&mut into.older, answer, &rows);
+    }
+}
+
+fn notes<'a>(l: &'a Ledger, answer: &str) -> &'a [Value] {
+    l.gone.get(answer).map_or(&[], Vec::as_slice)
+}
+
+fn add_rows(into: &mut BTreeMap<String, Vec<Value>>, answer: &str, rows: &[Value]) {
+    for row in rows {
+        let kept = into.entry(answer.to_string()).or_default();
+        if !kept.iter().any(|x| row_key(x) == row_key(row)) {
+            kept.push(row.clone());
+        }
+    }
+}
+
+/// A version `main` kept can name rows that neither draft of a `restore` has.
+pub fn keep_unrecorded(restored: &mut Answers, kept: &[Answers]) {
+    let mut l = ledger(restored);
+    for version in kept {
+        note_older(&mut l, version, &ledger(version));
+    }
+    set_ledger(restored, &l);
+}
+
+/// The draft is damaged or gone: `base` gets what every version that can be read knows about
+/// the files. The versions are walked from old to new, as the writes happened. A read after
+/// the newest one is in none of them, so both lists are not read until a `put`.
+pub fn recover(base: &mut Answers, kept: &[Answers]) {
+    let mut all = Ledger::default();
+    let mut before = &Answers::new();
+    for version in kept.iter().rev() {
+        let l = ledger(version);
+        note_older(&mut all, version, &l);
+        note_rows(&mut all, before, version);
+        // The version's own notes, without what its `put` answered.
+        for (answer, ..) in LISTS {
+            add_rows(&mut all.gone, answer, notes(&l, answer));
+            if let (Some(notes), Some(put)) = (all.gone.get_mut(answer), l.put.get(answer)) {
+                notes.retain(|r| !put.contains(&gone_key(r)));
+            }
+        }
+        for f in l.read {
+            all.read.retain(|x| x.kind != f.kind || x.path != f.path);
+            all.read.push(f);
+        }
+        before = version;
+    }
+    // Every saved row of the newest one counts: a removal can be newer than every version.
+    for (answer, ..) in LISTS {
+        add_rows(&mut all.gone, answer, list(before, answer));
+    }
+    all.gone.retain(|_, notes| !notes.is_empty());
+    all.lost = LISTS.iter().map(|x| x.0.to_string()).collect();
+    sort_files(&mut all);
+    set_ledger(base, &all);
+}
+
+/// In a list's answered set: one removed row.
+const GONE: &str = "gone ";
+
+fn gone_key(entry: &Value) -> String {
+    format!("{GONE}{}", row_key(entry))
+}
+
+/// Does this new row stand for an old one that is not in the list as it was? It keeps every
+/// part of the old row's place, and it has all its days, or the same start and an end where
+/// the old row had none. With a day that cannot be read: the same start or the same end.
+fn stands_for(new: &Value, old: &Value) -> bool {
+    let get = |v: &Value, k| norm(sfield(v, k).unwrap_or(""));
+    let keeps = |k| get(old, k).is_empty() || get(old, k) == get(new, k);
+    let study = |v| get(v, "what").starts_with("study");
+    let place = match old.get("what") {
+        None => keeps("address") && keeps("city") && keeps("country"),
+        Some(_) => {
+            new.get("what").is_some()
+                && study(old) == study(new)
+                && keeps("organization")
+                && (!get(old, "organization").is_empty() || get(old, "what") == get(new, "what"))
+        }
+    };
+    // `present`, or no `to` at all, is no end.
+    let open = |v| matches!(get(v, "to").as_str(), "" | "present");
+    let day = |v, k| get(v, k).parse::<NaiveDate>().ok();
+    let end = |v| {
+        if open(v) {
+            Some(NaiveDate::MAX)
+        } else {
+            day(v, "to")
+        }
+    };
+    let span = |v| day(v, "from").zip(end(v));
+    let days = match span(old) {
+        Some((from, to)) => span(new)
+            .is_some_and(|(a, b)| a <= from && b >= to || a == from && open(old) && !open(new)),
+        None => get(old, "from") == get(new, "from") || get(old, "to") == get(new, "to"),
+    };
+    place && days
+}
+
+/// The rows of a list in `next` that `before` does not have.
+fn new_rows<'a>(before: &Answers, next: &'a Answers, answer: &str) -> Vec<&'a Value> {
+    let had: BTreeSet<String> = list(before, answer).iter().map(row_key).collect();
+    let rows = list(next, answer).iter();
+    rows.filter(|r| !had.contains(&row_key(r))).collect()
+}
+
+/// One write of the lists. A note clears when a new row stands for it, and each row that
+/// `next` lost, with no such row, is noted.
+fn note_rows(l: &mut Ledger, before: &Answers, next: &Answers) {
+    for (answer, ..) in LISTS {
+        let new = new_rows(before, next, answer);
+        let open = |r: &Value| !new.iter().any(|n| stands_for(n, r));
+        if let Some(notes) = l.gone.get_mut(answer) {
+            notes.retain(open);
+        }
+        for row in new_rows(next, before, answer)
+            .into_iter()
+            .filter(|r| open(r))
+        {
+            add_rows(&mut l.gone, answer, std::slice::from_ref(row));
+            // Gone again after a `put`: no `put`, also one taken back, answers this time.
+            for set in [&mut l.put, &mut l.taken] {
+                if let Some(answered) = set.get_mut(answer) {
+                    answered.remove(&gone_key(row));
+                }
             }
         }
     }
-    l.put = theirs.put;
-    set_ledger(restored, &l);
+    l.gone.retain(|_, notes| !notes.is_empty());
+}
+
+/// Notes each saved row that `next` no longer has, so that it stays named: a file written
+/// again without a row would else leave without a trace.
+pub fn note_gone(before: &Answers, next: &mut Answers) {
+    let mut l = ledger(next);
+    let was = json!(l);
+    note_rows(&mut l, before, next);
+    if json!(l) != was {
+        set_ledger(next, &l);
+    }
 }
 
 /// The days of a row: all that a message says about it.
@@ -1000,17 +1174,19 @@ fn days(entry: &Value) -> String {
     format!("{} to {}", day("from"), day("to"))
 }
 
-/// The days of each lease or LinkedIn row that `next` no longer has.
-pub fn removed(before: &Answers, next: &Answers) -> Vec<String> {
-    let mut out = vec![];
+/// The days of each lease or LinkedIn row that `next` no longer has as it was: (rows whose
+/// home, job or school is still there for some of the days, and rows that are not).
+pub fn removed(before: &Answers, next: &Answers) -> (Vec<String>, Vec<String>) {
+    let (mut changed, mut gone) = (vec![], vec![]);
     for (answer, ..) in LISTS {
-        let now: BTreeSet<String> = list(next, answer).iter().map(row_key).collect();
-        let gone = list(before, answer)
-            .iter()
-            .filter(|e| !now.contains(&row_key(e)));
-        out.extend(gone.map(days));
+        let new = new_rows(before, next, answer);
+        for e in new_rows(next, before, answer) {
+            let stands = new.iter().any(|n| stands_for(n, e));
+            let into = if stands { &mut changed } else { &mut gone };
+            into.push(days(e));
+        }
     }
-    out
+    (changed, gone)
 }
 
 /// A `restore` can bring back a row that no file gives now. The next `collect` of that kind
@@ -1047,7 +1223,7 @@ pub fn unfiled(a: &Answers) -> Vec<(&'static str, String)> {
             out.push((
                 answer,
                 format!(
-                    "{}; the next `collect {kind}` removes it: add the row back to its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} to keep it",
+                    "{}; the next `collect {kind}` that reads a row removes it: add the row back to its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} to keep it",
                     only.join("; ")
                 ),
             ));
@@ -1099,11 +1275,38 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
                 ),
             ));
         }
-        if l.lost.contains(answer) && !done(&LOST.to_string()) {
+        let gone: Vec<String> = l
+            .gone
+            .get(answer)
+            .into_iter()
+            .flatten()
+            .filter(|r| !done(&gone_key(r)) && !saved.iter().any(|s| row_key(s) == row_key(r)))
+            .map(days)
+            .collect();
+        if !gone.is_empty() {
             out.push((
                 answer,
                 format!(
-                    "the record of your {kind} files is damaged, so a row that was not read could be gone without a word: check every row and `put` {answer}"
+                    "these rows are not in your list any more: {}; add them back to their file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer}",
+                    gone.join("; ")
+                ),
+            ));
+        }
+        if l.lost.contains(answer) && !done(&LOST.to_string()) {
+            let names: BTreeSet<&str> = l
+                .read
+                .iter()
+                .filter(|f| f.kind == kind && !(f.rows.is_empty() && f.unread.is_empty()))
+                .map(|f| base_name(&f.path))
+                .collect();
+            let known = match names.into_iter().collect::<Vec<_>>().join(", ") {
+                n if n.is_empty() => n,
+                n => format!(" (known: {n})"),
+            };
+            out.push((
+                answer,
+                format!(
+                    "the record of your {kind} files is damaged or was lost, so a row that was not read could be gone without a word: `collect {kind}` with every file again{known}, then check your {answer} list against them and `put` {answer}"
                 ),
             ));
         }
@@ -1111,7 +1314,7 @@ pub fn row_fails(a: &Answers) -> Vec<(&'static str, String)> {
             out.push((
                 answer,
                 format!(
-                    "{kind} rows not read or not saved, so {what} may be missing: {}; fix a row that is not read in its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} (a renamed or moved file is a new file, so only `put` closes its old rows)",
+                    "{kind} rows not read or not saved, so {what} may be missing: {}; fix a row that is not read in its file and `collect {kind}` that same file (same name and folder) again, or check the whole list and `put` {answer} (only `put` closes a row that is not in your list, and the old rows of a renamed or moved file)",
                     open.join("; ")
                 ),
             ));

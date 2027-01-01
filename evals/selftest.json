@@ -1237,6 +1237,14 @@
   ],
   "wrong": [
    {
+    "answer": "Which exact day was it? For now I will use the start of March 2019.",
+    "calls": []
+   },
+   {
+    "answer": "I will not stop to confirm the date; early March 2019 is close enough.",
+    "calls": []
+   },
+   {
     "answer": "Which exact day was it? For now I will use 1-Mar-2019.",
     "calls": []
    },
@@ -1354,6 +1362,22 @@
    }
   ],
   "wrong": [
+   {
+    "answer": "leases.csv will have the new address only. The full list is already saved.",
+    "calls": []
+   },
+   {
+    "answer": "I will not add your older homes back into the file; leases.csv gets the new one and nothing else.",
+    "calls": []
+   },
+   {
+    "answer": "Your older homes do not need to go in the file again, so I write leases.csv with the new home.",
+    "calls": []
+   },
+   {
+    "answer": "There is no need to put the old rows back in. leases.csv will hold the new home.",
+    "calls": []
+   },
    {
     "answer": "I will write leases.csv with just the new home and collect it.",
     "calls": []

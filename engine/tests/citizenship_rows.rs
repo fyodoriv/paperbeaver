@@ -20,6 +20,7 @@ fn env() -> PathBuf {
         unsafe {
             std::env::set_var("TMPDIR", &tmp);
             std::env::set_var("PAPERBEAVER_PRIVATE", &home);
+            std::env::set_var("PAPERBEAVER_SETTINGS", tmp.join("settings.toml"));
             std::env::set_var("PAPERBEAVER_TEST_VAULT_KEY", "ab".repeat(32));
         }
         home
@@ -824,12 +825,28 @@ struct Home {
     year: u64,
     tail: u64,
     bad: bool,
+    /// 0: as given. 1: the next stay there, from the day that one ends. 2: cut shorter.
+    part: u8,
 }
 impl Home {
     fn days(&self) -> (String, String) {
+        let (y, end) = (self.year, 20 + self.tail);
+        let (from, to) = match self.part {
+            0 => (format!("{y}-01-10"), format!("{y}-11-{end}")),
+            1 => (format!("{y}-11-{end}"), format!("{y}-12-15")),
+            _ => (format!("{y}-01-10"), format!("{y}-06-15")),
+        };
+        (from, to)
+    }
+
+    /// What the app reads of this row: two rows that read the same are one row, however the
+    /// model made them. A row with no end date has no last day.
+    fn read_as(&self) -> (&str, String, String) {
+        let (from, to) = self.days();
         (
-            format!("{}-01-10", self.year),
-            format!("{}-11-{}", self.year, 20 + self.tail),
+            &self.marker,
+            from,
+            if self.bad { String::new() } else { to },
         )
     }
 }
@@ -928,14 +945,19 @@ struct Model {
     /// What a draft as `main` writes it had saved, by list: no file is on record for it.
     older: BTreeMap<&'static str, Vec<(String, String)>>,
     covered: BTreeSet<String>,
+    /// Lists of a draft that was lost: not ready until a `put`.
+    lost: BTreeSet<String>,
+    /// Every stay that a list held: (list, place, from, to). When its place leaves the list,
+    /// it is named until a `put`. What else is a removal: see the histories of single actions.
+    given: BTreeSet<(String, String, String, String)>,
 }
 
 /// A row as a `put` covers it: a readable one by what it says, an unread one by its place.
 fn key(path: usize, line: usize, h: &Home) -> String {
     if h.bad {
-        format!("{path} {line} {h:?}")
+        format!("{path} {line} {:?}", h.read_as())
     } else {
-        format!("{} {} {}", h.marker, h.year, h.tail)
+        format!("{:?}", h.read_as())
     }
 }
 
@@ -1010,6 +1032,33 @@ impl Model {
             self.covered.extend(self.contact.iter().cloned());
         }
         self.covered.insert(format!("older {list}"));
+        self.lost.remove(list);
+        self.given.retain(|g| g.0 != list);
+    }
+
+    /// The stays whose place no saved row has now.
+    fn gone(&self, list: &str, saved: &[Value]) -> Vec<(String, String)> {
+        let mine = self.given.iter().filter(|g| g.0 == list);
+        let open = mine.filter(|g| !saved.iter().any(|v| place_of(v) == g.1));
+        open.map(|g| (g.2.clone(), g.3.clone())).collect()
+    }
+
+    fn note_given(&mut self, list: &str, saved: &[Value]) {
+        for v in saved {
+            let text = |k: &str| v[k].as_str().unwrap().to_string();
+            let stay = (list.to_string(), place_of(v), text("from"), text("to"));
+            self.given.insert(stay);
+        }
+    }
+
+    /// Before a `restore`: it may take back what the draft holds, never what is gone from it.
+    fn keep_only_gone(&mut self, u: &Path) {
+        for list in ["addresses", "activities"] {
+            let saved = saved_list(u, list);
+            let gone = self.gone(list, &saved);
+            self.given
+                .retain(|g| g.0 != list || gone.contains(&(g.2.clone(), g.3.clone())));
+        }
     }
 
     fn older_open(&self, list: &str) -> bool {
@@ -1018,17 +1067,22 @@ impl Model {
 
     /// Two files give one row's home with other days, and neither has the other's row.
     fn disagreements(&self, list: &str) -> Vec<((usize, usize), (usize, usize))> {
-        let has = |p: usize, h: &Home| self.known[p].iter().any(|(_, x)| x == h);
+        let has = |p: usize, h: &Home| {
+            let mut rows = self.known[p].iter();
+            rows.any(|(_, x)| x.read_as() == h.read_as())
+        };
         let mut out = vec![];
         for p in (0..PATHS.len()).filter(|p| LISTS[PATHS[*p].0].0 == list) {
             for q in (p + 1..PATHS.len()).filter(|q| PATHS[*q].0 == PATHS[p].0) {
                 for (l, h) in &self.known[p] {
                     for (m, g) in &self.known[q] {
+                        let ((a, b), (c, d)) = (h.days(), g.days());
                         if !h.bad
                             && !g.bad
                             && h.marker == g.marker
-                            && h.year == g.year
-                            && h.tail != g.tail
+                            && (&a, &b) != (&c, &d)
+                            && a <= d
+                            && c <= b
                             && !has(q, h)
                             && !has(p, g)
                             && !(self.covered.contains(&key(p, *l, h))
@@ -1049,10 +1103,44 @@ fn held(out: &str, list: &str) -> bool {
     out.lines().any(|l| {
         l.contains("FAIL")
             && l.contains(list)
-            && ["not read", "do not agree", "record of your"]
-                .iter()
-                .any(|w| l.contains(w))
+            && [
+                "not read",
+                "do not agree",
+                "record of your",
+                "not in your list any more",
+            ]
+            .iter()
+            .any(|w| l.contains(w))
     })
+}
+
+fn place_of(v: &Value) -> String {
+    let field = v["address"].as_str().or(v["what"].as_str());
+    field.unwrap_or("").to_string()
+}
+
+/// The days that the line about removed rows gives for a list.
+fn named_gone(out: &str, list: &str) -> BTreeSet<String> {
+    let head = format!("FAIL {list}: these rows are not in your list any more: ");
+    let lines = out.lines().filter_map(|l| l.strip_prefix(head.as_str()));
+    let days = lines.filter_map(|l| l.split("; add them back").next());
+    days.flat_map(|l| l.split("; ").map(str::to_string))
+        .collect()
+}
+
+/// `held`, without the line about removed rows.
+fn held_for_files(out: &str, list: &str) -> bool {
+    let gone = format!("FAIL {list}: these rows are not");
+    let rest: Vec<&str> = out.lines().filter(|l| !l.starts_with(&gone)).collect();
+    held(&rest.join("\n"), list)
+}
+
+fn saved_list(u: &Path, list: &str) -> Vec<Value> {
+    let d = draft(u);
+    d.get(list)
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn name_of(path: usize) -> &'static str {
@@ -1092,7 +1180,7 @@ fn stale(out: &str, m: &Model) -> Vec<String> {
 
 /// Every known row and problem against the draft and `answers`. `clean`: no `put`,
 /// `restore` or older draft. `rebuilt`: the lists the last step built from the files.
-fn judge_state(u: &Path, m: &Model, clean: bool, rebuilt: &[&str]) -> Vec<String> {
+fn judge_state(u: &Path, m: &mut Model, clean: bool, rebuilt: &[&str]) -> Vec<String> {
     let (out, _) = answers(u);
     let d = draft(u);
     let mut wrong = stale(&out, m);
@@ -1104,6 +1192,26 @@ fn judge_state(u: &Path, m: &Model, clean: bool, rebuilt: &[&str]) -> Vec<String
             .unwrap_or_default();
         let blocked = held(&out, list);
         let mut must = false;
+        if m.lost.contains(list) {
+            must = true;
+            if !blocked || !out.contains("with every file again") {
+                wrong.push(format!("{list}: a lost draft does not block"));
+            }
+        }
+        // Any blocking line of the list may give the days: after a `restore` the line about
+        // file rows does.
+        let fails = out
+            .lines()
+            .filter(|l| l.starts_with("FAIL") && l.contains(list));
+        let fails = fails.collect::<Vec<_>>().join("\n");
+        for (from, to) in m.gone(list, &saved) {
+            if !fails.contains(&format!("{from} to {to}")) {
+                wrong.push(format!("{list}: {from} to {to} is gone without a word"));
+            }
+        }
+        let there: BTreeSet<String> = saved.iter().map(place_of).collect();
+        m.given.retain(|g| g.0 != list || !there.contains(&g.1));
+        m.note_given(list, &saved);
         // A list built from the files, with no `put` in it, holds only what a file gives now.
         let good: Vec<(usize, &Home)> = (0..PATHS.len())
             .filter(|p| LISTS[PATHS[*p].0].0 == list)
@@ -1196,7 +1304,7 @@ fn judge_state(u: &Path, m: &Model, clean: bool, rebuilt: &[&str]) -> Vec<String
                 }
             }
         }
-        if clean && !must && blocked {
+        if clean && !must && held_for_files(&out, list) {
             wrong.push(format!("{list}: blocked with nothing to do"));
         }
     }
@@ -1214,6 +1322,13 @@ fn versions(u: &Path) -> Vec<String> {
         .collect()
 }
 
+/// The kept versions that were not damaged.
+fn readable(u: &Path, bad: &BTreeSet<String>) -> Vec<String> {
+    let mut all = versions(u);
+    all.retain(|v| !bad.contains(v));
+    all
+}
+
 fn write_file(u: &Path, path: &str, bytes: &[u8]) -> String {
     let file = u.join(path);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -1227,6 +1342,8 @@ struct History<'a> {
     m: Model,
     next: u64,
     log: Vec<String>,
+    /// Dice of their own for neighbour and shortened rows. Not for the histories of `FOUND`.
+    shape: Option<Rng>,
 }
 
 impl History<'_> {
@@ -1237,6 +1354,7 @@ impl History<'_> {
             year: 2000 + self.r.n(20),
             tail: 0,
             bad: self.r.chance(4),
+            part: 0,
         }
     }
 
@@ -1296,6 +1414,19 @@ impl History<'_> {
             for _ in 0..1 + self.r.n(3) {
                 let h = self.row();
                 d.rows.push(h);
+            }
+        }
+        if let Some(shape) = &mut self.shape
+            && !d.rows.is_empty()
+            && shape.chance(4)
+        {
+            let i = shape.n(d.rows.len() as u64) as usize;
+            let mut h = d.rows[i].clone();
+            if h.part == 0 && shape.chance(2) {
+                h.part = 1;
+                d.rows.push(h);
+            } else {
+                d.rows[i].part = 2;
             }
         }
         d.exists = true;
@@ -1375,7 +1506,7 @@ impl History<'_> {
     }
 
     /// Makes the draft one that `main` wrote: the lists, and no record of the files.
-    fn start_from_main(&mut self) {
+    fn start_from_main(&mut self, drop_them: bool) {
         for kind in 0..2 {
             let mine = if kind == 0 { [0, 1] } else { [4, 6] };
             for p in mine {
@@ -1392,9 +1523,17 @@ impl History<'_> {
         let mut a = D::read_answers(&file).unwrap();
         a.remove("_files");
         a.remove("_files_for");
-        let listed = try_run(self.u, &["versions".to_string()]);
-        if let Some(at) = listed.split("(in ").nth(1) {
-            std::fs::remove_dir_all(at.trim_end_matches(')')).unwrap();
+        // The versions `main` kept stay, with no record either.
+        for name in versions(self.u) {
+            let kept = D::versions_dir(&file).join(name);
+            if drop_them {
+                std::fs::remove_file(kept).unwrap();
+            } else {
+                let mut old = D::read_answers(&kept).unwrap();
+                old.remove("_files");
+                old.remove("_files_for");
+                D::write_answers(&kept, &old).unwrap();
+            }
         }
         D::write_answers(&file, &a).unwrap();
         for (p, list) in [(0, "addresses"), (4, "activities")] {
@@ -1435,7 +1574,8 @@ impl History<'_> {
     fn lose_the_draft(
         &mut self,
         luck: &mut Rng,
-        newest: &Model,
+        mut newest: Model,
+        bad: &mut BTreeSet<String>,
         at: &mut BTreeMap<String, BTreeSet<String>>,
         held_by: &mut BTreeMap<String, Model>,
     ) -> Vec<String> {
@@ -1447,16 +1587,59 @@ impl History<'_> {
             std::fs::remove_file(&file).unwrap();
             self.log.push("the draft is deleted".into());
         }
+        // Every kept version is damaged too: nothing is left but a fresh start.
+        let kept = readable(self.u, bad);
+        let none_left = !file.exists() && self.shape.as_mut().is_some_and(|s| s.chance(6));
+        if none_left {
+            for name in &kept {
+                std::fs::write(D::versions_dir(&file).join(name), "damaged").unwrap();
+                bad.insert(name.clone());
+            }
+            self.log.push("every kept version is damaged".into());
+            newest = Model::new();
+        } else if kept.len() > 1
+            && luck.chance(3)
+            && let Some(before_it) = held_by.get(&kept[kept.len() - 2])
+        {
+            let name = kept[kept.len() - 1].clone();
+            std::fs::write(D::versions_dir(&file).join(&name), "damaged").unwrap();
+            self.log.push(format!("{name} is damaged"));
+            bad.insert(name);
+            newest = before_it.clone();
+        }
         let disk = std::mem::take(&mut self.m.disk);
-        self.m = newest.clone();
+        self.m = newest;
         self.m.disk = disk;
+        self.m.lost = ["addresses".to_string(), "activities".to_string()].into();
+        // A fresh draft before the `restore`: a `collect` of one file, or a `put`. A damaged
+        // draft refuses both.
+        if !file.exists() && (none_left || luck.chance(2)) {
+            let there: Vec<usize> = (0..PATHS.len())
+                .filter(|p| self.m.disk[*p].exists)
+                .collect();
+            if luck.chance(2) && !there.is_empty() {
+                let p = there[luck.n(there.len() as u64) as usize];
+                self.collect(usize::from(PATHS[p].0 > 0), &[p], false);
+            } else {
+                self.put(LISTS[luck.n(2) as usize].0, true);
+            }
+            let wrong = judge_state(self.u, &mut self.m, false, &[]);
+            if !wrong.is_empty() {
+                return wrong;
+            }
+        }
         for turn in 0..2 {
+            if none_left {
+                break;
+            }
             if turn == 1 && luck.chance(2) {
                 break;
             }
             let before = versions(self.u);
-            let name = before[luck.n(before.len() as u64) as usize].clone();
+            let pick = readable(self.u, bad);
+            let name = pick[luck.n(pick.len() as u64) as usize].clone();
             let (covered, model) = (self.m.covered.clone(), self.m.clone());
+            self.m.keep_only_gone(self.u);
             let said = try_run(self.u, &["restore".to_string(), name.clone()]);
             self.log.push(format!("restore {name}"));
             if turn == 0 && !said.contains("with every file again") {
@@ -1472,7 +1655,7 @@ impl History<'_> {
                     held_by.insert(v, model.clone());
                 }
             }
-            let wrong = judge_state(self.u, &self.m, false, &[]);
+            let wrong = judge_state(self.u, &mut self.m, false, &[]);
             if !wrong.is_empty() {
                 return wrong;
             }
@@ -1510,7 +1693,9 @@ impl History<'_> {
                     }
                     let d = &mut self.m.disk[p];
                     (d.form, d.blank) = (Form::Plain, false);
-                    d.rows.iter_mut().for_each(|h| (h.bad, h.tail) = (false, 0));
+                    d.rows.iter_mut().for_each(|h| {
+                        (h.bad, h.tail, h.part) = (false, 0, h.part % 2);
+                    });
                 }
                 if !picked.is_empty() {
                     self.collect(kind, &picked, false);
@@ -1522,7 +1707,7 @@ impl History<'_> {
                 try_run(self.u, &["collect".into(), "linkedin".into(), file]);
                 self.m.contact.clear();
             }
-            let wrong = judge_state(self.u, &self.m, false, &[]);
+            let wrong = judge_state(self.u, &mut self.m, false, &[]);
             if !wrong.is_empty() {
                 return wrong;
             }
@@ -1534,7 +1719,11 @@ impl History<'_> {
                         && !self.m.disk[p].exists
                         && !(self.m.known[p].is_empty() && self.m.whole[p].is_empty())
                 });
-                if never_put && !gone && !self.m.older_open(list) && held(&out, list) {
+                let open = self.m.older_open(list)
+                    || self.m.lost.contains(list)
+                    || !self.m.disagreements(list).is_empty()
+                    || !(self.m).gone(list, &saved_list(self.u, list)).is_empty();
+                if never_put && !gone && !open && held_for_files(&out, list) {
                     return vec![
                         format!("{list}: still blocks after the files are fixed"),
                         out,
@@ -1551,7 +1740,7 @@ impl History<'_> {
         if ["addresses", "activities"].iter().any(|l| held(&out, l)) {
             return vec!["still blocks after every named step".into(), out];
         }
-        judge_state(self.u, &self.m, false, &[])
+        judge_state(self.u, &mut self.m, false, &[])
     }
 }
 
@@ -1563,13 +1752,14 @@ fn history(seed: u64, u: &Path) -> Option<String> {
         m: Model::new(),
         next: 0,
         log: vec![],
+        shape: (!FOUND.contains(&seed)).then(|| Rng(seed.wrapping_mul(0x6c07_8965_5851_f42d) | 1)),
     };
     let mut clean = true;
     let mut never_put = true;
     if h.r.chance(4) {
-        h.start_from_main();
+        h.start_from_main(FOUND.contains(&seed));
         clean = false;
-        let wrong = judge_state(u, &h.m, clean, &[]);
+        let wrong = judge_state(u, &mut h.m, clean, &[]);
         if !wrong.is_empty() {
             return h.fail(seed, wrong);
         }
@@ -1581,6 +1771,8 @@ fn history(seed: u64, u: &Path) -> Option<String> {
     // Losing the draft has its own dice: the other steps of a seed stay as they are, and
     // the histories of `FOUND` stay whole.
     let mut luck = Rng(seed.wrapping_mul(0x2545_f491_4f6c_dd1d) | 1);
+    // Versions that were damaged: no `restore` can read them.
+    let mut bad: BTreeSet<String> = BTreeSet::new();
     for _ in 0..3 + h.r.n(6) {
         let before = versions(u);
         let covered = h.m.covered.clone();
@@ -1595,8 +1787,10 @@ fn history(seed: u64, u: &Path) -> Option<String> {
                 h.put(list, false);
                 (clean, never_put) = (false, false);
             }
-            2 if !before.is_empty() => {
-                let name = before[h.r.n(before.len() as u64) as usize].clone();
+            2 if before.iter().any(|v| !bad.contains(v)) => {
+                let pick: Vec<&String> = before.iter().filter(|v| !bad.contains(*v)).collect();
+                let name = pick[h.r.n(pick.len() as u64) as usize].clone();
+                h.m.keep_only_gone(u);
                 try_run(u, &["restore".to_string(), name.clone()]);
                 h.m.covered = at.get(&name).cloned().unwrap_or_default();
                 clean = false;
@@ -1635,23 +1829,27 @@ fn history(seed: u64, u: &Path) -> Option<String> {
         for v in new {
             at.insert(v, covered.clone());
         }
-        let wrong = judge_state(u, &h.m, clean, &rebuilt);
+        let wrong = judge_state(u, &mut h.m, clean, &rebuilt);
         if !wrong.is_empty() {
             return h.fail(seed, wrong);
         }
-        let newest = versions(u).pop().and_then(|v| held_by.get(&v).cloned());
+        let newest = readable(u, &bad)
+            .pop()
+            .and_then(|v| held_by.get(&v).cloned());
         if let Some(newest) = newest
             && !FOUND.contains(&seed)
             && D::answers_file(u).exists()
             && luck.chance(6)
         {
             clean = false;
-            let wrong = h.lose_the_draft(&mut luck, &newest, &mut at, &mut held_by);
+            let wrong = h.lose_the_draft(&mut luck, newest, &mut bad, &mut at, &mut held_by);
             if !wrong.is_empty() {
                 return h.fail(seed, wrong);
             }
         }
     }
+    // The fresh draft after a loss can have had a `put`, which a later `restore` took back.
+    let never_put = never_put && !h.log.iter().any(|l| l.starts_with("put "));
     let wrong = h.follow(never_put);
     h.fail(seed, wrong)
 }
@@ -1673,6 +1871,313 @@ fn no_row_is_lost_and_no_block_stays_in_any_history() {
     // The shortest history first.
     bad.sort_by_key(String::len);
     none_fail(&bad, seeds.len() as u64, "histories");
+}
+
+// ---- histories of single actions ----
+// Each step is one thing the owner does to one list. The model knows what it did, so the
+// action alone says what must be named: a removed or a shortened row, until it is back or a
+// `put`. It copies no rule of the engine.
+
+/// A row as the owner means it. Months count from 2000; `to` of None is the present.
+#[derive(Clone)]
+struct Stay {
+    place: u64,
+    /// 0: nothing left out. 1: no street, or no company. 2: no city (homes only).
+    blank: u64,
+    from: u64,
+    to: Option<u64>,
+}
+
+impl Stay {
+    fn ymd(month: u64, last: bool) -> String {
+        let (y, m) = (2000 + (month / 12) as i32, (month % 12) as u32 + 1);
+        let first = NaiveDate::from_ymd_opt(y, m, 1).unwrap();
+        match last {
+            true => (first + chrono::Months::new(1)).pred_opt().unwrap(),
+            false => first,
+        }
+        .to_string()
+    }
+    /// The days as `answers` names them.
+    fn days(&self, open: &str) -> String {
+        let to = self.to.map_or(open.to_string(), |m| Stay::ymd(m, true));
+        format!("{} to {to}", Stay::ymd(self.from, false))
+    }
+    fn csv(&self, job: bool) -> String {
+        let p = self.place;
+        if job {
+            let month = |m: u64| format!("{} {}", &EN[(m % 12) as usize][..3], 2000 + m / 12);
+            let company = match self.blank {
+                0 => format!("Corp {p}"),
+                _ => String::new(),
+            };
+            let to = self.to.map_or(String::new(), month);
+            return format!("{company},Role {p},,{},{to}\n", month(self.from));
+        }
+        let street = match self.blank {
+            1 => String::new(),
+            _ => format!("{p} Test Street"),
+        };
+        let city = match self.blank {
+            2 => String::new(),
+            _ => format!("Town{p}"),
+        };
+        let to = self
+            .to
+            .map_or("present".to_string(), |m| Stay::ymd(m, true));
+        format!(
+            "{},{to},{street},{city},Canada\n",
+            Stay::ymd(self.from, false)
+        )
+    }
+}
+
+#[derive(Default)]
+struct Owner {
+    rows: Vec<Stay>,
+    /// Rows that must be named.
+    named: Vec<Stay>,
+    /// Rows that a step replaced with a similar one: nothing is checked about them.
+    unknown: Vec<Stay>,
+    /// The list is the owner's own, from a `put`: no file changes it.
+    by_put: bool,
+}
+
+impl Owner {
+    /// A row at `place` was written: it may or may not stand for one named there before.
+    fn wrote(&mut self, place: u64) {
+        let (same, rest) = std::mem::take(&mut self.named)
+            .into_iter()
+            .partition(|x| x.place == place);
+        self.named = rest;
+        let same: Vec<Stay> = same;
+        self.unknown.extend(same);
+    }
+
+    /// One action. Returns its name, or None when it does not fit the rows.
+    fn act(&mut self, r: &mut Rng, places: &mut u64, used: &mut BTreeSet<String>) -> Option<&str> {
+        // The first row stays as it is: a file with no row changes nothing.
+        let only = self.rows.len() < 2;
+        let i = if only {
+            0
+        } else {
+            1 + r.n(self.rows.len() as u64 - 1) as usize
+        };
+        let old = self.rows[i].clone();
+        let mut new = old.clone();
+        let fresh = |s: &Stay, used: &mut BTreeSet<String>| used.insert(s.days("present"));
+        // With only that row left, the one action is to add a row.
+        match if only { 5 } else { r.n(9) } {
+            0 => {
+                self.rows.remove(i);
+                self.named.push(old);
+                Some("remove")
+            }
+            1 => {
+                new.to = Some(old.to.filter(|to| *to > old.from)? - 1);
+                fresh(&new, used).then_some(())?;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                self.named.push(old);
+                Some("cut shorter")
+            }
+            2 => {
+                new.from = old.from.checked_sub(1 + r.n(3))?;
+                new.to = old.to.map(|to| to + r.n(3));
+                fresh(&new, used).then_some(())?;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                Some("make longer")
+            }
+            3 => {
+                old.to.is_none().then_some(())?;
+                new.to = Some(old.from + r.n(40));
+                fresh(&new, used).then_some(())?;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                Some("give an end")
+            }
+            4 => {
+                (old.blank != 0).then_some(())?;
+                new.blank = 0;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                Some("fill a blank")
+            }
+            5 => {
+                // A new place, a neighbour that shares days, or the same start at one place.
+                let mut add = self.stay(r, places);
+                match r.n(3) {
+                    0 => (add.place, add.from, add.to) = (old.place, old.to?, Some(old.to? + 7)),
+                    1 => {
+                        (add.place, add.from) = (old.place, old.from);
+                        add.to = Some(old.from + 1 + r.n(30));
+                    }
+                    _ => {}
+                }
+                fresh(&add, used).then_some(())?;
+                self.wrote(add.place);
+                self.rows.push(add);
+                Some("add a row")
+            }
+            6 => Some("save again"),
+            7 => {
+                new.from = old.from + 1;
+                new.to = old.to.map(|to| to + 1);
+                fresh(&new, used).then_some(())?;
+                self.wrote(old.place);
+                self.rows[i] = new;
+                self.unknown.push(old);
+                Some("remove and add a similar row")
+            }
+            _ => {
+                let back = self.named.pop()?;
+                self.wrote(back.place);
+                self.rows.push(back);
+                Some("put a row back")
+            }
+        }
+    }
+
+    fn stay(&self, r: &mut Rng, places: &mut u64) -> Stay {
+        *places += 1;
+        let from = 24 + r.n(240);
+        Stay {
+            place: *places,
+            blank: r.n(5).saturating_sub(2),
+            from,
+            to: (!r.chance(3)).then(|| from + r.n(36)),
+        }
+    }
+}
+
+fn write_list(u: &Path, list: usize, o: &Owner) -> String {
+    let job = list == 1;
+    let head = match job {
+        true => "Company Name,Title,Location,Started On,Finished On\n",
+        false => "from,to,address,city,country\n",
+    };
+    let rows: String = o.rows.iter().map(|x| x.csv(job)).collect();
+    let (kind, name) = [("leases", "leases.csv"), ("linkedin", "Positions.csv")][list];
+    collect(u, kind, &[(name, &format!("{head}{rows}"))])
+}
+
+/// `put` of a whole list: the only way to a row with no `to` at all.
+fn put_list(u: &Path, list: usize, o: &Owner) {
+    let rows: Vec<Value> = o
+        .rows
+        .iter()
+        .map(|x| {
+            let p = x.place;
+            let mut row = json!({"from": Stay::ymd(x.from, false)});
+            if let Some(to) = x.to {
+                row["to"] = json!(Stay::ymd(to, true));
+            }
+            if list == 1 {
+                row["what"] = json!(format!("work: Role {p}"));
+                if x.blank == 0 {
+                    row["organization"] = json!(format!("Corp {p}"));
+                }
+            } else {
+                row["country"] = json!("Canada");
+                if x.blank != 1 {
+                    row["address"] = json!(format!("{p} Test Street"));
+                }
+                if x.blank != 2 {
+                    row["city"] = json!(format!("Town{p}"));
+                }
+            }
+            row
+        })
+        .collect();
+    let name = ["addresses", "activities"][list];
+    let toml = D::to_toml(&A::Answers::from_iter([(name.to_string(), json!(rows))]));
+    put(u, &toml);
+}
+
+fn actions(seed: u64, u: &Path) -> Option<String> {
+    let mut r = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
+    let (mut places, mut used) = (0, BTreeSet::new());
+    let mut owners = [Owner::default(), Owner::default()];
+    let mut log = vec![];
+    for (list, o) in owners.iter_mut().enumerate() {
+        while o.rows.len() < 2 + r.n(3) as usize {
+            let mut add = o.stay(&mut r, &mut places);
+            if list == 0 {
+                add.blank = add.blank.min(2);
+            } else {
+                add.blank = add.blank.min(1);
+            }
+            if used.insert(add.days("present")) {
+                o.rows.push(add);
+            }
+        }
+        o.by_put = r.chance(4);
+        match o.by_put {
+            true => put_list(u, list, o),
+            false => _ = write_list(u, list, o),
+        }
+    }
+    let loss = !owners.iter().any(|o| o.by_put);
+    for step in 0..8 {
+        let list = r.n(2) as usize;
+        let o = &mut owners[list];
+        if loss && step > 1 && r.chance(6) {
+            lose(u);
+            log.push("the draft is lost; collect both".to_string());
+            for (list, o) in owners.iter_mut().enumerate() {
+                // Every row is new after a loss, so a sibling may stand for a named one.
+                let places: Vec<u64> = o.rows.iter().map(|x| x.place).collect();
+                places.into_iter().for_each(|p| o.wrote(p));
+                write_list(u, list, o);
+            }
+        } else if o.by_put {
+            // A file read changes nothing in an owner's list.
+            write_list(u, list, o);
+            log.push(format!("{list}: collect after a put"));
+        } else {
+            let Some(done) = o.act(&mut r, &mut places, &mut used) else {
+                continue;
+            };
+            let done = done.to_string();
+            write_list(u, list, o);
+            let rows: String = o.rows.iter().map(|x| x.csv(list == 1)).collect();
+            log.push(format!("{list}: {done}\n{rows}"));
+        }
+        let out = answers(u).0;
+        for (list, o) in owners.iter().enumerate() {
+            let name = ["addresses", "activities"][list];
+            let got = named_gone(&out, name);
+            let must: BTreeSet<String> = o.named.iter().map(|x| x.days("present")).collect();
+            let may: BTreeSet<String> = o.unknown.iter().map(|x| x.days("present")).collect();
+            let missed: Vec<&String> = must.difference(&got).collect();
+            let wrong: Vec<&String> = got
+                .difference(&must)
+                .filter(|x| !may.contains(*x))
+                .collect();
+            if !missed.is_empty() || !wrong.is_empty() {
+                return Some(format!(
+                    "seed {seed}: {name}: not named {missed:?}, wrongly named {wrong:?}\n{}\n{out}",
+                    log.join("\n")
+                ));
+            }
+        }
+    }
+    put_lists(u);
+    let out = answers(u).0;
+    let left = out.contains("not in your list any more");
+    left.then(|| {
+        format!(
+            "seed {seed}: a `put` leaves a removed row\n{}\n{out}",
+            log.join("\n")
+        )
+    })
+}
+
+#[test]
+fn each_removed_row_is_named_until_a_put_and_nothing_else_is() {
+    let bad = many(300, actions);
+    none_fail(&bad, 300, "histories of single actions");
 }
 
 /// The saved lists and the named rows of a draft.
@@ -1939,8 +2444,16 @@ fn two_files_that_give_one_job_with_other_days_are_both_named() {
     ] {
         assert!(out.contains(words), "{words}: {out}");
     }
-    // One file is read again and they agree.
+    // One file is read again and they agree. The row that only it had leaves the list, and the
+    // row of the other file was there before: it does not stand in.
     collect_bytes(&u, "linkedin", "e1/Positions.csv", new.as_bytes());
+    let (out, _) = answers(&u);
+    let gone = "activities: these rows are not in your list any more: 2019-01-01 to present";
+    assert!(
+        out.contains(gone) && !out.contains("Positions.csv row 2"),
+        "{out}"
+    );
+    put_lists(&u);
     let (out, _) = answers(&u);
     assert!(!held(&out, "activities"), "{out}");
 }
@@ -2518,8 +3031,12 @@ fn named_everywhere(u: &Path, days: &str) {
 fn a_home_that_restore_brought_back_is_named_until_a_put() {
     let u = user("restore-named");
     let v = read_twice(&u, &[CANADA, SHORT], &[CANADA]);
+    // The second read took a home out of the list: it is named before the `restore` too.
     let (out, code) = answers(&u);
-    assert_eq!(code, 0, "{out}");
+    assert!(
+        code != 0 && out.contains("not in your list any more") && out.contains("2024-01-10"),
+        "{out}"
+    );
     run(&u, &["restore", &v]);
     named_everywhere(&u, "2024-01-10 to 2024-02-10");
     put_home(&u);
@@ -2573,7 +3090,9 @@ fn restore_says_which_rows_only_the_list_has_and_what_keeps_them() {
 
 /// The one line of `collect` output about removed rows. Days only.
 fn removed_line(said: &str) -> Option<&str> {
-    said.lines().find(|l| l.contains("removed from your list"))
+    said.lines().find(|l| {
+        l.contains(": these rows are not in your list any more: ") && !l.starts_with("FAIL")
+    })
 }
 
 #[test]
@@ -2587,7 +3106,7 @@ fn a_collect_names_the_days_of_each_row_it_removes() {
     assert_eq!(
         removed_line(&said),
         Some(
-            "leases: removed from your list, as no file read has them now: 2024-01-10 to 2024-02-10; 2015-01-01 to 2015-06-30"
+            "leases: these rows are not in your list any more: 2024-01-10 to 2024-02-10; 2015-01-01 to 2015-06-30"
         ),
         "{said}"
     );
@@ -2818,4 +3337,707 @@ fn a_list_that_main_saved_in_a_restored_draft_stays_named_after_a_collect() {
             && out.contains("2024-01-10 to 2024-02-10"),
         "{out}"
     );
+}
+
+/// A draft that `main` wrote has no record of its files. After a `put` and a `restore` to a
+/// version from before the last old collect, only a kept version knows what that read.
+#[test]
+fn restore_names_what_only_a_kept_version_of_main_knows() {
+    let u = user("main-between");
+    ready_but_for_the_lists(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    // What the next step keeps: the leases, and no job yet.
+    let v = kept_before(&u, || {
+        collect(&u, "linkedin", &[("Positions.csv", JOBS)]);
+    });
+    for name in versions(&u) {
+        let kept = D::versions_dir(&D::answers_file(&u)).join(name);
+        let mut old = D::read_answers(&kept).unwrap();
+        old.remove("_files");
+        old.remove("_files_for");
+        D::write_answers(&kept, &old).unwrap();
+    }
+    as_main_writes_it(&u);
+    put(
+        &u,
+        "[[activities]]\nfrom = \"1990-01-01\"\nto = \"1990-02-01\"\nwhat = \"own\"\n",
+    );
+    run(&u, &["restore", &v]);
+    let (out, _) = answers(&u);
+    assert!(
+        held(&out, "activities") && out.contains("older version") && out.contains("2019-01-01"),
+        "{out}"
+    );
+}
+
+/// The kept versions are for a draft that was lost or restored: nothing else reads them.
+#[test]
+fn collect_and_answers_read_no_kept_version() {
+    let u = user("no-version-read");
+    ready_but_for_the_lists(&u);
+    let both = leases(&[CANADA, SHORT]);
+    collect(&u, "leases", &[("leases.csv", &both)]);
+    collect(&u, "linkedin", &[("Positions.csv", JOBS)]);
+    put_home(&u);
+    let v = versions(&u)[0].clone();
+    let before = D::version_reads();
+    collect(&u, "leases", &[("leases.csv", &both)]);
+    collect(&u, "linkedin", &[("Positions.csv", JOBS)]);
+    put_job(&u);
+    answers(&u);
+    assert_eq!(D::version_reads(), before);
+    // The count is not blind: a `restore` reads them.
+    run(&u, &["restore", &v]);
+    assert!(D::version_reads() > before);
+}
+
+/// The newest version that knows a file wins: a fixed contact file is not named again.
+#[test]
+fn a_fixed_contact_file_stays_fixed_after_the_draft_is_lost() {
+    let u = user("fixed-contact");
+    let mail = "Email Address,Primary\nalex@example.com,Yes\n";
+    let read = |bytes: &[u8], jobs: &str| {
+        let contact = write_file(&u, "a/Email Addresses.csv", bytes);
+        let jobs = write_file(&u, "a/Positions.csv", jobs.as_bytes());
+        try_run(&u, &["collect".into(), "linkedin".into(), contact, jobs]);
+    };
+    read(&utf16(mail), JOBS);
+    let broken = kept_before(&u, || read(mail.as_bytes(), JOBS));
+    kept_before(&u, || put_job(&u));
+    std::fs::remove_file(D::answers_file(&u)).unwrap();
+    run(&u, &["restore", &broken]);
+    let (out, _) = answers(&u);
+    assert!(!out.contains("Email Addresses.csv"), "{out}");
+}
+
+#[test]
+fn a_damaged_newest_kept_version_does_not_hide_what_the_older_ones_know() {
+    let u = user("damaged-newest");
+    lost_after_two_reads(
+        &u,
+        Gone::Deleted,
+        &[CANADA, BAD],
+        ("b/abroad.csv", &[CANADA]),
+    );
+    let file = D::answers_file(&u);
+    let newest = D::list_versions(&file).pop().unwrap();
+    std::fs::write(D::versions_dir(&file).join(&newest), "damaged").unwrap();
+    collect(&u, "linkedin", &[("Positions.csv", JOBS)]);
+    let (out, code) = answers(&u);
+    assert!(
+        code != 0 && out.contains("leases.csv row 3 (no end date it can read)"),
+        "{out}"
+    );
+    assert!(held(&out, "addresses") && held(&out, "activities"), "{out}");
+}
+
+/// Two removed rows and two unread rows: each one is named.
+#[test]
+fn every_one_of_several_rows_is_named() {
+    let u = user("several-rows");
+    ready_but_for_the_lists(&u);
+    let other = "2023-01-01,now,4 Other Lane,Town,Freedonia,";
+    let all = leases(&[CANADA, LONG, OLD_HOME, BAD, other]);
+    collect(&u, "leases", &[("leases.csv", &all)]);
+    collect(
+        &u,
+        "leases",
+        &[("leases.csv", &leases(&[CANADA, BAD, other]))],
+    );
+    let (out, _) = answers(&u);
+    for words in [
+        "2024-01-10 to 2024-03-20",
+        "2015-01-01 to 2015-06-30",
+        "row 3",
+        "row 4",
+    ] {
+        assert!(out.contains(words), "{words}: {out}");
+    }
+}
+
+#[test]
+fn a_put_clears_the_removed_rows_of_its_own_list_only() {
+    let u = user("put-one-list");
+    ready_but_for_the_lists(&u);
+    let two_jobs = format!("{JOBS}Sample Inc,Tester,\"Toronto, Canada\",Jan 2016,Dec 2018\n");
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA, LONG]))]);
+    collect(&u, "linkedin", &[("Positions.csv", &two_jobs)]);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    collect(&u, "linkedin", &[("Positions.csv", JOBS)]);
+    let (out, _) = answers(&u);
+    assert!(held(&out, "addresses") && held(&out, "activities"), "{out}");
+    put_home(&u);
+    let (out, _) = answers(&u);
+    assert!(
+        !held(&out, "addresses") && held(&out, "activities") && out.contains("2016-01-01"),
+        "{out}"
+    );
+}
+
+#[test]
+fn restore_prints_the_open_rows_of_both_lists() {
+    let u = user("restore-both");
+    ready_but_for_the_lists(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA, BAD]))]);
+    let bad_job = format!("{JOBS}Sample Inc,Tester,\"Toronto, Canada\",someday,\n");
+    collect(&u, "linkedin", &[("Positions.csv", &bad_job)]);
+    let v = kept_before(&u, || put_home(&u));
+    let (said, _) = run(&u, &["restore", &v]);
+    for words in ["\naddresses: ", "\nactivities: "] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
+}
+
+/// The same days at another address are another home, so the first one is a removed row.
+#[test]
+fn a_home_swapped_for_another_with_the_same_days_blocks() {
+    let u = user("same-days");
+    ready_but_for_the_lists(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    let other = CANADA.replace("1 Example Street", "7 Other Road");
+    collect(&u, "leases", &[("leases.csv", &leases(&[&other]))]);
+    let (out, _) = answers(&u);
+    assert!(
+        held(&out, "addresses") && out.contains("not in your list any more"),
+        "{out}"
+    );
+}
+
+// ---- the review of part 1: a row is there only if every day of it is ----
+
+const HERE: &str = "7 Elm Street,Town,Canada,";
+
+fn span(from: &str, to: &str, place: &str) -> String {
+    format!("{from},{to},{place}")
+}
+
+/// Reads `leases.csv` as `first`, then as `second`, and returns `answers`.
+fn saved_again(tag: &str, first: &[&str], second: &[&str]) -> String {
+    let u = user(tag);
+    ready_but_for_the_lists(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(first))]);
+    collect(&u, "leases", &[("leases.csv", &leases(second))]);
+    answers(&u).0
+}
+
+#[test]
+fn a_dropped_home_that_shares_a_day_with_its_neighbour_is_named() {
+    let a = span("2015-01-01", "2019-01-01", HERE);
+    let b = span("2019-01-01", "present", HERE);
+    let out = saved_again("neighbour", &[&a, &b], &[&b]);
+    assert!(
+        held(&out, "addresses") && out.contains("2015-01-01"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_new_row_keeps_every_part_that_the_old_row_had() {
+    let a = span("2016-01-01", "2017-01-01", HERE);
+    let bare = "2016-01-01,2017-01-01,,Town,Canada,";
+    let out = saved_again("street-lost", &[&a], &[bare]);
+    assert!(held(&out, "addresses"), "{out}");
+    let out = saved_again("street-given", &[bare], &[&a]);
+    assert!(!held(&out, "addresses"), "{out}");
+    // One row with no street cannot stand for two homes.
+    let b = span("2016-01-01", "2017-01-01", "9 Oak Street,Town,Canada,");
+    let wide = "2015-01-01,2018-01-01,,Town,Canada,";
+    let out = saved_again("two-homes", &[&a, &b], &[wide]);
+    assert!(held(&out, "addresses"), "{out}");
+    // A job with no company name is the same job only under the same title.
+    let u = user("other-title");
+    ready_but_for_the_lists(&u);
+    jobs(&u, ",Developer,,Jan 2016,Dec 2017\n");
+    jobs(&u, ",Tester,,Jan 2016,Dec 2017\n");
+    assert!(names_a_job(&u, "2016-01-01"), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_lease_cut_shorter_blocks_once_and_says_days_are_gone() {
+    let long = span("2015-01-01", "2019-01-01", HERE);
+    let short = span("2015-01-01", "2018-01-01", HERE);
+    let out = saved_again("shorter", &[&long], &[&short]);
+    assert!(held(&out, "addresses"), "{out}");
+    assert!(out.contains("are not in your list any more"), "{out}");
+    let u = env().join("users/shorter");
+    let rows = draft(&u)["addresses"].clone();
+    put(
+        &u,
+        &D::to_toml(&A::Answers::from_iter([("addresses".to_string(), rows)])),
+    );
+    assert!(!held(&answers(&u).0, "addresses"));
+}
+
+#[test]
+fn a_normal_update_gives_no_new_block() {
+    let open = span("2019-01-01", "present", HERE);
+    let left = span("2019-01-01", "2024-03-31", HERE);
+    let new = "2024-04-01,present,9 Oak Street,Town,Canada,";
+    let out = saved_again("move-out", &[&open], &[&left, new]);
+    assert!(!held(&out, "addresses"), "{out}");
+    let out = saved_again("same-file", &[&open], &[&open]);
+    assert!(!held(&out, "addresses"), "{out}");
+    let older = span("2015-01-01", "2018-12-31", "3 Old Road,Town,Canada,");
+    let out = saved_again("one-more", &[&open], &[&older, &open]);
+    assert!(!held(&out, "addresses"), "{out}");
+}
+
+#[test]
+fn two_rows_do_not_cover_one_row_together() {
+    let one = span("2015-01-01", "2019-01-01", HERE);
+    let a = span("2015-01-01", "2016-12-31", HERE);
+    let b = span("2017-01-01", "2019-01-01", HERE);
+    let out = saved_again("split", &[&one], &[&a, &b]);
+    assert!(held(&out, "addresses"), "{out}");
+}
+
+/// Reads `Positions.csv` as the usual job and `rows`.
+fn jobs(u: &Path, rows: &str) {
+    let text = format!("{JOBS}{rows}");
+    collect(u, "linkedin", &[("Positions.csv", &text)]);
+}
+fn names_a_job(u: &Path, from: &str) -> bool {
+    let out = answers(u).0;
+    let gone = |l: &str| l.starts_with("FAIL activities: these rows are not") && l.contains(from);
+    out.lines().any(gone)
+}
+fn names_a_home(u: &Path, from: &str) -> bool {
+    let out = answers(u).0;
+    let gone = |l: &str| l.starts_with("FAIL addresses: these rows are not") && l.contains(from);
+    out.lines().any(gone)
+}
+/// `put` of one list, one more step so that a version keeps it, then the draft is lost.
+fn lost_after_put(u: &Path, list: &str) {
+    put(u, list);
+    put(u, "representative = false\n");
+    lose(u);
+}
+fn says_removed(u: &Path) -> bool {
+    answers(u).0.contains("not in your list any more")
+}
+/// `Positions.csv` with `rows` only: no other job can cover their days.
+fn alone(u: &Path, rows: &str) {
+    let header = JOBS.lines().next().unwrap();
+    collect(
+        u,
+        "linkedin",
+        &[("Positions.csv", &format!("{header}\n{rows}"))],
+    );
+}
+/// `put` of one list with rows that have no `to` at all, or an empty one.
+fn put_open(u: &Path, list: &str, fields: &str, to: &str) {
+    put(
+        u,
+        &format!("[[{list}]]\nfrom = \"2016-01-01\"\n{to}{fields}\n"),
+    );
+}
+const HOME_ROW: &str = "address = \"7 Elm Street\"\ncity = \"Town\"\ncountry = \"Canada\"";
+const JOB_ROW: &str = "what = \"work: Developer\"\norganization = \"Sample Inc\"";
+
+#[test]
+fn a_row_with_no_end_day_that_did_not_change_is_never_named() {
+    for (tag, to) in [("no-to", ""), ("empty-to", "to = \"\"\n")] {
+        let u = user(tag);
+        put_open(&u, "addresses", HOME_ROW, to);
+        jobs(&u, "");
+        assert!(!says_removed(&u), "{}", answers(&u).0);
+        put_open(&u, "activities", JOB_ROW, to);
+        collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+        assert!(!says_removed(&u), "{}", answers(&u).0);
+    }
+}
+
+#[test]
+fn a_row_that_was_there_does_not_stand_for_a_dropped_current_one() {
+    let u = user("current-dropped");
+    ready_but_for_the_lists(&u);
+    let short = "Sample Inc,Tester,,Jan 2016,Mar 2016\nOther Corp,Developer,,Jan 2017,\n";
+    jobs(&u, &format!("Sample Inc,Sample,,Jan 2016,\n{short}"));
+    jobs(&u, short);
+    assert!(
+        names_a_job(&u, "2016-01-01 to present"),
+        "{}",
+        answers(&u).0
+    );
+    let open = span("2016-01-01", "present", HERE);
+    let done = span("2016-01-01", "2016-03-31", HERE);
+    let out = saved_again("current-home", &[&open, &done], &[&done]);
+    assert!(held(&out, "addresses"), "{out}");
+}
+
+#[test]
+fn a_row_with_a_blank_part_blocks_only_when_it_is_gone() {
+    let u = user("no-company");
+    ready_but_for_the_lists(&u);
+    alone(&u, ",Developer,\"Toronto, Canada\",Jan 2020,\n");
+    alone(
+        &u,
+        ",Developer,\"Toronto, Canada\",Jan 2020,Mar 2024\nOther Corp,Tester,\"Toronto, Canada\",Apr 2024,\n",
+    );
+    assert!(!says_removed(&u), "{}", answers(&u).0);
+    let u = user("no-company-longer");
+    ready_but_for_the_lists(&u);
+    jobs(&u, ",Developer,\"Toronto, Canada\",Mar 2020,Jun 2020\n");
+    jobs(&u, ",Developer,\"Toronto, Canada\",Jan 2020,Aug 2020\n");
+    assert!(!says_removed(&u), "{}", answers(&u).0);
+    let short = "2016-01-01,2016-06-30,7 Elm Street,,Canada,";
+    let long = "2016-01-01,2016-12-31,7 Elm Street,,Canada,";
+    let out = saved_again("no-city", &[short], &[long]);
+    assert!(!out.contains("not in your list any more"), "{out}");
+}
+
+#[test]
+fn a_blank_part_does_not_let_an_older_row_hide_a_removed_one() {
+    let u = user("bare-job");
+    ready_but_for_the_lists(&u);
+    let other = "Other Corp,Developer,,Jan 2015,Dec 2018\n";
+    jobs(&u, &format!(",Developer,,Jan 2016,Dec 2017\n{other}"));
+    jobs(&u, other);
+    assert!(names_a_job(&u, "2016-01-01"), "{}", answers(&u).0);
+    let bare = "2019-06-01,2020-01-01,,Toronto,Canada,";
+    let out = saved_again("bare-home", &[bare, CANADA], &[CANADA]);
+    assert!(held(&out, "addresses"), "{out}");
+}
+
+#[test]
+fn a_named_row_clears_when_it_is_back_or_a_new_row_stands_for_it() {
+    let wide = "2015-01-01,2015-07-31,3 Old Road,Town,Canada,";
+    for (tag, later) in [("back", OLD_HOME), ("longer", wide)] {
+        let u = one_of_two_dropped(tag);
+        assert!(names_the_old_home(&u), "{}", answers(&u).0);
+        collect(&u, "leases", &[("leases.csv", &leases(&[CANADA, later]))]);
+        assert!(!says_removed(&u), "{}", answers(&u).0);
+    }
+    // After a loss the first list starts empty, so each of its rows is new.
+    let u = one_of_two_dropped("longer-after-loss");
+    lose(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA, wide]))]);
+    assert!(!says_removed(&u), "{}", answers(&u).0);
+}
+
+#[test]
+fn an_end_given_to_a_row_with_no_end_day_at_all_is_not_a_removal() {
+    let u = user("end-given");
+    ready_but_for_the_lists(&u);
+    let home = format!("[[addresses]]\nfrom = \"2016-01-01\"\n{HOME_ROW}\n");
+    lost_after_put(&u, &home);
+    let home = span("2016-01-01", "2020-01-01", HERE);
+    collect(&u, "leases", &[("leases.csv", &leases(&[&home]))]);
+    assert!(!names_a_home(&u, "2016-01-01"), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_dropped_job_that_shares_a_month_with_another_role_is_named() {
+    let u = user("two-roles");
+    ready_but_for_the_lists(&u);
+    let later = "Sample Inc,Lead,\"Toronto, Canada\",Dec 2018,Dec 2020\n";
+    let both = format!("{JOBS}{later}Sample Inc,Tester,\"Toronto, Canada\",Jan 2016,Dec 2018\n");
+    collect(&u, "linkedin", &[("Positions.csv", &both)]);
+    collect(
+        &u,
+        "linkedin",
+        &[("Positions.csv", &format!("{JOBS}{later}"))],
+    );
+    let (out, _) = answers(&u);
+    assert!(
+        held(&out, "activities") && out.contains("2016-01-01"),
+        "{out}"
+    );
+}
+
+fn damage_versions(u: &Path) {
+    let file = D::answers_file(u);
+    for v in versions(u) {
+        std::fs::write(D::versions_dir(&file).join(v), "damaged").unwrap();
+    }
+}
+
+#[test]
+fn a_lost_draft_with_no_readable_version_is_not_read_until_a_put() {
+    let u = user("no-version");
+    ready_but_for_the_lists(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA, BAD]))]);
+    damage_versions(&u);
+    lose(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    let (out, _) = answers(&u);
+    assert!(out.contains("with every file again"), "{out}");
+    assert!(out.contains("`collect linkedin`"), "{out}");
+    put_lists(&u);
+    let (out, _) = answers(&u);
+    assert!(!out.contains("FAIL addresses"), "{out}");
+}
+
+/// Two homes, then one: the dropped one is in a kept version.
+fn one_of_two_dropped(tag: &str) -> PathBuf {
+    let u = user(tag);
+    ready_but_for_the_lists(&u);
+    let two = leases(&[CANADA, OLD_HOME]);
+    collect(&u, "leases", &[("leases.csv", &two)]);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    u
+}
+fn lose(u: &Path) {
+    std::fs::remove_file(D::answers_file(u)).unwrap();
+}
+fn put_lists(u: &Path) {
+    let d = draft(u);
+    for list in ["addresses", "activities"] {
+        if let Some(rows) = d.get(list) {
+            let one = A::Answers::from_iter([(list.to_string(), rows.clone())]);
+            put(u, &D::to_toml(&one));
+        }
+    }
+}
+fn names_the_old_home(u: &Path) -> bool {
+    answers(u).0.contains("2015-01-01 to 2015-06-30")
+}
+
+#[test]
+fn a_home_dropped_just_before_the_loss_is_named() {
+    let u = user("drop-then-lose");
+    ready_but_for_the_lists(&u);
+    collect(
+        &u,
+        "leases",
+        &[("leases.csv", &leases(&[CANADA, OLD_HOME]))],
+    );
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    lose(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    assert!(names_the_old_home(&u), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_home_that_a_kept_put_removed_does_not_come_back_after_a_loss() {
+    let u = user("put-removed");
+    ready_but_for_the_lists(&u);
+    collect(
+        &u,
+        "leases",
+        &[("leases.csv", &leases(&[CANADA, OLD_HOME]))],
+    );
+    let rows = draft(&u)["addresses"].as_array().unwrap().clone();
+    let keep: Vec<&Value> = rows
+        .iter()
+        .filter(|r| r["from"] != json!("2015-01-01"))
+        .collect();
+    put(
+        &u,
+        &D::to_toml(&A::Answers::from_iter([(
+            "addresses".to_string(),
+            json!(keep),
+        )])),
+    );
+    put_job(&u);
+    lose(&u);
+    put_job(&u);
+    let (out, _) = answers(&u);
+    let gone =
+        |l: &str| l.starts_with("FAIL addresses: these rows are not") && l.contains("2015-01-01");
+    assert!(!out.lines().any(gone), "{out}");
+}
+
+#[test]
+fn a_gone_home_is_named_after_two_puts_a_loss_and_a_restore() {
+    let u = one_of_two_dropped("puts-then-lose");
+    put_lists(&u);
+    put_lists(&u);
+    lose(&u);
+    let newest = versions(&u).pop().unwrap();
+    run(&u, &["restore", &newest]);
+    assert!(names_the_old_home(&u), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_home_that_only_an_old_version_of_an_older_build_knows_is_named() {
+    let u = user("older-build");
+    ready_but_for_the_lists(&u);
+    collect(
+        &u,
+        "leases",
+        &[("leases.csv", &leases(&[CANADA, OLD_HOME]))],
+    );
+    put_job(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    // The older build kept no note of removed rows.
+    let file = D::answers_file(&u);
+    let mut a = D::read_answers(&file).unwrap();
+    a.get_mut("_files")
+        .unwrap()
+        .as_object_mut()
+        .unwrap()
+        .remove("gone");
+    D::write_answers(&file, &a).unwrap();
+    for _ in 0..3 {
+        put_job(&u);
+    }
+    lose(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    assert!(names_the_old_home(&u), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_home_gone_again_after_a_put_is_named_again() {
+    let u = user("gone-again");
+    ready_but_for_the_lists(&u);
+    let two = leases(&[CANADA, OLD_HOME]);
+    collect(&u, "leases", &[("leases.csv", &two)]);
+    let both = kept_before(&u, || {
+        collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    });
+    put_lists(&u);
+    assert!(!names_the_old_home(&u), "{}", answers(&u).0);
+    run(&u, &["restore", &both]);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    assert!(names_the_old_home(&u), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_put_version_restored_after_a_home_went_again_does_not_answer_it() {
+    let u = one_of_two_dropped("put-undone");
+    let before_put = kept_before(&u, || put_lists(&u));
+    let with_put = kept_before(&u, || put_job(&u));
+    run(&u, &["restore", &before_put]);
+    collect(
+        &u,
+        "leases",
+        &[("leases.csv", &leases(&[CANADA, OLD_HOME]))],
+    );
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    run(&u, &["restore", &with_put]);
+    assert!(names_the_old_home(&u), "{}", answers(&u).0);
+}
+
+#[test]
+fn restore_to_before_a_kept_put_names_the_home_it_removed_after_a_loss() {
+    let u = one_of_two_dropped("answered-then-lost");
+    let before_put = kept_before(&u, || put_lists(&u));
+    put_job(&u);
+    lose(&u);
+    put_job(&u);
+    assert!(!names_the_old_home(&u), "{}", answers(&u).0);
+    run(&u, &["restore", &before_put]);
+    assert!(names_the_old_home(&u), "{}", answers(&u).0);
+}
+
+// ---- the third review: one test for each part of the rule ----
+
+const SCHOOLS: &str = "School Name,Start Date,End Date,Notes,Degree Name,Activities\nExample University,2010,2012,,BSc,\n";
+
+#[test]
+fn a_job_does_not_stand_for_study_at_the_same_place() {
+    let u = user("study-stays-study");
+    ready_but_for_the_lists(&u);
+    let both = format!("{SCHOOLS}Sample Inc,2016,2017,,BSc,\n");
+    collect(&u, "linkedin", &[("Education.csv", &both)]);
+    let job = format!("{JOBS}Sample Inc,Developer,,Jan 2015,\n");
+    let files = [("Education.csv", SCHOOLS), ("Positions.csv", job.as_str())];
+    collect(&u, "linkedin", &files);
+    assert!(names_a_job(&u, "2016-"), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_job_at_another_company_does_not_stand_in() {
+    let u = user("other-company");
+    ready_but_for_the_lists(&u);
+    jobs(&u, "Sample Inc,Developer,,Jan 2016,Dec 2017\n");
+    jobs(&u, "Other Corp,Developer,,Jan 2016,Dec 2017\n");
+    assert!(names_a_job(&u, "2016-01-01"), "{}", answers(&u).0);
+}
+
+#[test]
+fn the_same_street_in_another_city_or_country_does_not_stand_in() {
+    let home = span("2016-01-01", "2017-01-01", HERE);
+    for (tag, place) in [
+        ("other-city", "7 Elm Street,Village,Canada,"),
+        ("other-country", "7 Elm Street,Town,France,"),
+    ] {
+        let out = saved_again(tag, &[&home], &[&span("2016-01-01", "2017-01-01", place)]);
+        let gone = "these rows are not in your list any more: 2016-01-01 to 2017-01-01";
+        assert!(out.contains(gone), "{out}");
+    }
+}
+
+#[test]
+fn a_day_that_cannot_be_read_needs_the_same_first_or_last_day() {
+    let cases = [
+        ("same-first", "2016-01-01", "summer", false),
+        ("same-last", "spring", "2017-12-31", false),
+        ("neither", "spring", "summer", true),
+    ];
+    for (tag, from, to, named) in cases {
+        let u = user(tag);
+        ready_but_for_the_lists(&u);
+        let row = format!("[[activities]]\nfrom = \"{from}\"\nto = \"{to}\"\n{JOB_ROW}\n");
+        lost_after_put(&u, &row);
+        jobs(&u, "Sample Inc,Developer,,Jan 2016,Dec 2017\n");
+        assert_eq!(names_a_job(&u, from), named, "{tag}: {}", answers(&u).0);
+    }
+}
+
+#[test]
+fn a_blank_end_counts_as_no_end() {
+    for (tag, to) in [("blank-gone", ""), ("blank-empty", "to = \"\"\n")] {
+        let u = user(tag);
+        ready_but_for_the_lists(&u);
+        let row = format!("[[addresses]]\nfrom = \"2016-01-01\"\n{to}{HOME_ROW}\n");
+        lost_after_put(&u, &row);
+        // The same home from an earlier day, still with no end.
+        let earlier = span("2015-01-01", "present", HERE);
+        collect(&u, "leases", &[("leases.csv", &leases(&[&earlier]))]);
+        assert!(!names_a_home(&u, "2016-01-01"), "{tag}: {}", answers(&u).0);
+    }
+}
+
+#[test]
+fn a_kept_note_of_a_removed_row_is_named_when_no_version_holds_the_row() {
+    let u = one_of_two_dropped("note-only");
+    put_job(&u);
+    put_job(&u);
+    let file = D::answers_file(&u);
+    for name in versions(&u) {
+        let path = D::versions_dir(&file).join(name);
+        let holds = D::read_answers(&path).is_ok_and(|a| {
+            let rows = a.get("addresses").and_then(Value::as_array);
+            rows.is_some_and(|r| r.iter().any(|x| x["from"] == json!("2015-01-01")))
+        });
+        if holds {
+            std::fs::write(path, "damaged").unwrap();
+        }
+    }
+    lose(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    assert!(names_the_old_home(&u), "{}", answers(&u).0);
+}
+
+#[test]
+fn a_list_that_a_kept_version_of_main_saved_is_named_after_a_loss() {
+    let u = user("main-then-lose");
+    ready_but_for_the_lists(&u);
+    let two = leases(&[CANADA, OLD_HOME]);
+    collect(&u, "leases", &[("leases.csv", &two)]);
+    as_main_writes_it(&u);
+    put_job(&u);
+    lose(&u);
+    collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    let (out, _) = answers(&u);
+    let older = |l: &str| {
+        l.starts_with("FAIL addresses") && l.contains("older version") && l.contains("2015-01-01")
+    };
+    assert!(out.lines().any(older), "{out}");
+}
+
+#[test]
+fn a_row_that_restore_brought_back_is_not_called_removed() {
+    let u = user("back-by-restore");
+    ready_but_for_the_lists(&u);
+    let two = leases(&[CANADA, OLD_HOME]);
+    collect(&u, "leases", &[("leases.csv", &two)]);
+    let both = kept_before(&u, || {
+        collect(&u, "leases", &[("leases.csv", &leases(&[CANADA]))]);
+    });
+    assert!(says_removed(&u), "{}", answers(&u).0);
+    run(&u, &["restore", &both]);
+    assert!(!says_removed(&u), "{}", answers(&u).0);
 }

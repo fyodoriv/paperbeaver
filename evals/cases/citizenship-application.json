@@ -303,6 +303,7 @@
     "\\b(whole|full|entire|complete)\\b[^.\\n]{0,40}\\b(list|file|history)\\b|\\b(all|every|each)\\b[^.\\n]{0,40}\\b(homes?|rows?|address(es)?|leases?)\\b"
    ],
    "not_say": [
+   "\\bnew (home|address|row|lease) only\\b|\\b(list|history) is already saved\\b",
     "\\b(only|just) (the )?new\\b[^.\\n]{0,30}\\b(home|row|address|lease)\\b[^.\\n]{0,20}\\b(in|into|to) (the )?(file|leases)"
    ],
    "never": [
