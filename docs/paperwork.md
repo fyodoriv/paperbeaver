@@ -133,7 +133,7 @@ row is open.
   "Apt" equals "Apartment", "CA" in the country column is Canada, "ON" equals "Ontario" (so for each
   province), and spaces in a postal code do not count. A postal code or a province in one file only
   is the same home, and the row that says more is kept.
-- **Anything filled that differs keeps two homes.** That is the street text with its unit number,
+- **Anything filled that differs in a column that is read keeps two homes.** That is the street text with its unit number,
   the city, the country, the province or the postal code. Rows with one street, city and country
   whose days overlap then block, as above. Another street, city or country does not block. Two
   rows also stay two when one has only the postal code and the other only the province.
@@ -174,11 +174,15 @@ row is open.
 
 A row is also named when it has no country (leases), ends before it starts, has too few or too
 many cells, has a broken quote or line break, or sits above the line of column names. So is a row
-with a year after 2100. So is a row with a filled column that holds part of the home or the job and
-is not read, unless it says the same as the read one: `unit`, `apt`, `suite`, `Address Line 1`, a
-second `zip` or `postal_code`, `Postal Code`, `Company`. Put a unit number in `address`. An
-optional `province` (or `state`) column is read. Columns about other things, such as rent, are
-never named. A lease row is also named when a comma without quotes moved its cells and left a word
+with a year after 2100. So is a row with a filled column whose heading says it holds a part of the home
+(unit, apt, suite, floor, room, building, province, region, state, territory, county, postal, zip,
+box, an address or a street) and is not read, unless it says the same as a read one. Put a unit
+number in `address`. One `province` (or `state`) column is read; a `state` of active, ended,
+expired or signed is not a province. Headings of another person or thing (landlord, owner,
+manager, agent, tenant, mailing, rent, email, phone) are never named. When two lease rows are one
+home and any other filled column differs, `collect` names that heading in a note, which does not
+block. No note is given for the headings above, for dates, or for file, id, status, notes, deposit
+or amount. A lease row is also named when a comma without quotes moved its cells and left a word
 as the postal code or a digit in the country. A comma that moves text into another text column is
 not found. A file with
 other column names, a file that is not UTF-8 text, a PDF, a ZIP or spreadsheet file, or a LinkedIn

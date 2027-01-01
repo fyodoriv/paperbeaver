@@ -1475,6 +1475,10 @@ fn apply(
     } {
         c::forget(&mut base, kind, &shown.fine);
         let rows = c::record(&mut base, kind, &shown.files);
+        let unsaid = Vec::from_iter(c::unsaid(&base, kind)).join(", ");
+        if !unsaid.is_empty() {
+            writeln!(out, "note: rows merged into one home differ in a column that is not read: {unsaid}").unwrap();
+        }
         if !rows.is_empty() {
             part.insert(answer.into(), serde_json::Value::Array(rows));
         }

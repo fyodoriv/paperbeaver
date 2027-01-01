@@ -3587,3 +3587,80 @@ fn only_a_move_shares_a_day_without_a_block() {
         }
     }
 }
+
+#[test]
+fn no_column_is_lost_in_silence() {
+    const HOME: &str = "12 Sample St,Town,Freedonia";
+    let both = |tag: &str, head: &str, x: &str, y: &str| {
+        let (a, b) = (format!("{HOME},{x}"), format!("{HOME},{y}"));
+        two_files(tag, (head, &a), (head, &b))
+    };
+    for (i, head) in [
+        "Province/State",
+        "Prov",
+        "Region",
+        "State/Province",
+        "Province / Territory",
+        "Unit #",
+        "Apt No",
+        "Unit No",
+        "Suite Number",
+        "Suite #",
+        "Floor",
+        "Address 3",
+        "Street 2",
+        "Street Address 2",
+        "Address Line",
+        "Postal/Zip Code",
+        "ZIP/Postal Code",
+        "Postal Code/Zip",
+        "Zip/Postal",
+        "PO Box",
+        "Building",
+        "Room",
+        "County",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let (said, saved, _) = both(&format!("place-{i}"), head, "4", "5");
+        let named = format!("the column {head:?} is not read");
+        assert!(
+            saved == 0 && said.contains(&named),
+            "{head}: {saved}: {said}"
+        );
+    }
+    // A heading that nobody listed: the rows merge, and the merge is said once.
+    let (said, saved, out) = both("wing", "Wing", "4", "5");
+    let note = "differ in a column that is not read: Wing";
+    assert!(saved == 1 && said.matches(note).count() == 1, "{said}");
+    assert!(!held(&out, "addresses"), "{out}");
+    // A normal renewal.
+    let head = "rent,landlord email,status";
+    let (a, b) = ("1000,a@example.com,ended", "1100,b@example.com,active");
+    let (said, saved, out) = both("renewal", head, a, b);
+    assert!(saved == 1 && !said.contains("not read"), "{said}");
+    assert!(!held(&out, "addresses"), "{out}");
+}
+
+#[test]
+fn a_state_column_is_a_province_unless_it_says_a_status() {
+    const HOME: &str = "12 Sample St,Town,Freedonia";
+    let both = |tag: &str, head: &str, x: &str, y: &str| {
+        let (a, b) = (format!("{HOME},{x}"), format!("{HOME},{y}"));
+        two_files(tag, (head, &a), (head, &b))
+    };
+    for head in ["state", "State"] {
+        let (said, saved, out) = both(head, head, "ON", "BC");
+        assert!(saved == 2 && held(&out, "addresses"), "{head}: {said}{out}");
+    }
+    for (tag, head, x, y) in [
+        ("same", "province,state", "ON,Ontario", "ON,"),
+        ("status", "state", "active", "ended"),
+        ("status-too", "province,state", "ON,signed", "ON,expired"),
+    ] {
+        let (said, saved, out) = both(tag, head, x, y);
+        assert!(saved == 1 && !said.contains("not read"), "{tag}: {said}");
+        assert!(!held(&out, "addresses"), "{tag}: {out}");
+    }
+}
