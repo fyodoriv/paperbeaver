@@ -138,18 +138,11 @@ row is open.
   whose days overlap then block, as above. Another street, city or country does not block. Two
   rows also stay two when one has only the postal code and the other only the province.
 - **Use one file name per source.** A fixed file under a new name is a second file.
-- **`collect-all` goes on past what it cannot read.** A broken link or a folder named like a lease
-  or LinkedIn file is named like a row that is not read, and the other files are read. For any other
-  kind, such a file fails the command, after every good file was read. A list such as your trips or
+- **`collect-all` goes on past what it cannot read.** A broken link, or a folder ending in
+  `.csv`, named like a lease or LinkedIn file is named like a row that is not read, and the other
+  files are read. For any other kind, such a file fails the command, after every good file was
+  read. Any other folder gets a note only: its files are not read. A list such as your trips or
   passports then holds only what the good files gave, so fix the file and run it again.
-- **Use one file name per source.** A fixed file under a new name is a second file.
-- **`collect-all` goes on past what it cannot read.** A broken link or a folder named like a list
-  file is named. A broken link of any other kind is named too. Every file that reads is read, and
-  the command fails at the end. A list such as your trips or passports then holds only what the
-  good files gave, so fix the file and run it again.
-- **Use one file name per source.** A fixed file under a new name is a second file.
-- **`collect-all` goes on past what it cannot read.** A broken link or a folder named like a list
-  file is named. The other files are read.
 - **A `put` answers only what was there.** A problem with a whole file, such as no column names,
   stays open again when other content arrives under the same name.
 - **A lost or damaged record blocks.** This covers a sealed record that is damaged or gone, and a
