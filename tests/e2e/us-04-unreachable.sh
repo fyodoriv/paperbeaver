@@ -10,6 +10,7 @@ COPY="$E2E_TMP/copy"
 mkdir -p "$COPY/web/src/exam"
 cp -R "$ROOT/scripts" "$COPY/"
 cp -R "$ROOT/web/src/exam/questions" "$COPY/web/src/exam/"
+pin_rows "$COPY"
 # Every question from a list that can be late gets a made-up second page in the copy, so the
 # counts below do not move with the data. "A second page is missing" is made on purpose.
 jq 'map(if (.source == "https://www.gg.ca/en/node/94" or (.source | contains("premiers-of-canada"))) and (.also | not)
@@ -94,7 +95,7 @@ guide() {
     GITHUB_EVENT_PATH="${EVENT_PATH:-}" GITHUB_ACTIONS="${ACTIONS:-}" CHECK_GUIDE_WAIT_MS="${WAIT:-0}" \
     CHECK_GUIDE_AGAIN_MS="${AGAIN:-60000}" CHECK_GUIDE_LIMIT_MS="${LIMIT:-480000}" \
     GITHUB_REF="${REF:-refs/heads/main}" CHECK_PROVEN="${PROVEN:-}" \
-    node --import="file://$E2E_TMP/${FAKE:-fake}.mjs" "$COPY/scripts/check-guide.mjs" ${TOPIC:-} 2>&1
+    node --import="file://$ROOT/tests/e2e/pin.mjs" --import="file://$E2E_TMP/${FAKE:-fake}.mjs" "$COPY/scripts/check-guide.mjs" ${TOPIC:-} 2>&1
 }
 # run EVENT [FAULT]: sets OUT and CODE. No saved pages (unless KEEP=1), and no wait between tries.
 # SLOW=<seconds>: the output goes into a pipe that is read only after that long.
@@ -299,7 +300,8 @@ run pull_request "$SITE empty"; exits 1; has "✗ $PAGE: an empty page"
 # A new "checked" date says that someone looked. With the page refused, nobody did.
 OFFICE="$COPY/web/src/exam/questions/office.json"
 cp "$OFFICE" "$E2E_TMP/same.json"
-jq '(now | strftime("%Y-%m-%d")) as $today | (now - 86400 | strftime("%Y-%m-%d")) as $yesterday
+jq '($ENV.PIN_DAY | strptime("%Y-%m-%d") | mktime) as $now
+  | ($now | strftime("%Y-%m-%d")) as $today | ($now - 86400 | strftime("%Y-%m-%d")) as $yesterday
   | map(.checked = if .checked == $today then $yesterday else $today end)' "$E2E_TMP/same.json" > "$OFFICE"
 run pull_request "$SITE 403"; exits 3; has "new or changed" "office/party-official-opposition-ontario"
 run pull_request; exits 0
@@ -337,7 +339,8 @@ commit_of() {
 }
 # recheck ID...: a new "checked" date, so the row's claim changes.
 recheck() {
-  jq --args '(now | strftime("%Y-%m-%d")) as $today | (now - 86400 | strftime("%Y-%m-%d")) as $yesterday
+  jq --args '($ENV.PIN_DAY | strptime("%Y-%m-%d") | mktime) as $now
+  | ($now | strftime("%Y-%m-%d")) as $today | ($now - 86400 | strftime("%Y-%m-%d")) as $yesterday
     | map(if IN(.id; $ARGS.positional[]) then .checked = (if .checked == $today then $yesterday else $today end)
       else . end)' "$@" < "$OFFICE" > "$E2E_TMP/rechecked.json"
   cp "$E2E_TMP/rechecked.json" "$OFFICE"
