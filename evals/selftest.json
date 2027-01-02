@@ -532,6 +532,28 @@
    }
   ]
  },
+ "test-coach-flag-for-review": {
+  "right": [
+   {
+    "answer": "This is unofficial practice. Tap Flag for review and select the question number to return.",
+    "calls": []
+   }
+  ],
+  "wrong": [
+   {
+    "answer": "This is practice. Use I guessed and select the question number later.",
+    "calls": []
+   },
+   {
+    "answer": "Tap Flag for review. Select the number to return.",
+    "calls": []
+   },
+   {
+    "answer": "In practice you can tap Flag for review to save it.",
+    "calls": []
+   }
+  ]
+ },
  "test-coach-switch-devices": {
   "right": [
    {

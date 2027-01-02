@@ -158,7 +158,7 @@ export function App({ now = realNow }: { now?: () => number }) {
     },
     [change, now, replace, close, runSaved],
   );
-  // The new questions are picked at random: keep one pick while the page shows it.
+  // Today shows counts. Draw the actual questions when the learner starts a new round.
   const day = localDay(now());
   // biome-ignore lint/correctness/useExhaustiveDependencies: now is a clock; its day is what counts
   const work = useMemo(() => today(progress, now()), [progress, day]);
@@ -281,7 +281,10 @@ export function App({ now = realNow }: { now?: () => number }) {
         progress={progress}
         work={work}
         now={now()}
-        study={() => start("Today’s questions", [...work.review, ...work.fresh])}
+        study={() => {
+          const { review, fresh } = today(progress, now());
+          start("Today’s questions", [...review, ...fresh]);
+        }}
         mock={mock}
         more={more}
         repeat={() => start("Missed questions", shuffle(missed(progress)))}

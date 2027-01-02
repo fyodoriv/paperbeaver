@@ -41,7 +41,7 @@ export function unpack(text: string): { progress: Progress; round?: Round } | nu
   } else if (r.ends !== 0 || r.items.some((x, i) => (i < r.at && x.pick === null) || (i > r.at && x.pick !== null)))
     return null;
   const items = [];
-  for (const { id, options, pick, attempt, guessed } of r.items) {
+  for (const { id, options, pick, attempt, guessed, flagged } of r.items) {
     const q = question(id);
     if (
       !q ||
@@ -49,10 +49,11 @@ export function unpack(text: string): { progress: Progress; round?: Round } | nu
       !q.answers.every((a) => options.includes(a)) ||
       (pick !== null && !options.includes(pick)) ||
       (attempt !== undefined && !Number.isFinite(attempt)) ||
-      (guessed !== undefined && typeof guessed !== "boolean")
+      (guessed !== undefined && typeof guessed !== "boolean") ||
+      (flagged !== undefined && typeof flagged !== "boolean")
     )
       return null;
-    items.push({ id, options, pick, attempt, guessed });
+    items.push({ id, options, pick, attempt, guessed, flagged });
   }
   const { id, revision, mode, title, at, ends, finishedAt } = r;
   return {
@@ -166,7 +167,7 @@ export function useSync({
         both devices. The mock timer keeps running.
       </p>
       <p className="small">
-        Includes your round, answers, guesses, scores, dates, place and checklist ticks. Keep the copy private.
+        Includes your round, answers, flags, guesses, scores, dates, place and checklist ticks. Keep the copy private.
       </p>
       <div className="row">
         <Button disabled={busy} onClick={() => transfer("copy")}>

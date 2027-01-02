@@ -13,6 +13,7 @@ From the repo root:
 | Say | When to use it | How you run it |
 |---|---|---|
 | Study for the test | before the citizenship test | skill `citizenship-test`; `bin/paperbeaver` |
+| Rehearse a timed test | to practice skipping and returning to questions | choose **Take a mock test**, then **Flag for review** and use the numbered list |
 | Try every question in a day | after the daily goal or any round | choose **Keep studying** on Today or the results page |
 | Review a lucky guess | when you were unsure | tap **I guessed** by the answer to bring a correct guess back in **Today** |
 | Listen to the book | a walk, a drive, chores | `bin/paperbeaver listen`; skill `listen` |

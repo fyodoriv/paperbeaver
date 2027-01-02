@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Tap, tapTime } from "../tap";
-import { Bar, Button, Out } from "../ui/kit";
+import { Bar, Button, Out, RadioOption } from "../ui/kit";
 import {
   answer,
   type Choice,
@@ -28,6 +28,8 @@ export interface Item extends Choice {
   id: string;
   options: string[];
   pick: string | null;
+  /** A reminder within this mock. Independent of the guess that schedules a future review. */
+  flagged?: boolean;
 }
 /** Saved in this browser as it changes, so a refresh never loses a test. */
 export interface Run {
@@ -146,6 +148,53 @@ function CorrectGuess({ item, guesses, retry }: { item: Item; guesses: Guesses; 
   return <Guess on={on} retry={retry} toggle={() => guesses.mark(item.id, !on)} />;
 }
 
+function PracticeLabel() {
+  return (
+    <div className="practice-label">
+      <strong>paperbeaver</strong>
+      <span>
+        <span className="practice-prefix">Practice only · </span>Not an official test
+      </span>
+    </div>
+  );
+}
+
+function Flag() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+      <path d="M3 2h2v16H3zM5 3h12l-3 4 3 4H5z" />
+    </svg>
+  );
+}
+
+function QuestionList({ run, go }: { run: Run; go: (at: number) => void }) {
+  const blanks = run.items.filter((x) => x.pick === null).length;
+  const flags = run.items.filter((x) => x.flagged).length;
+  return (
+    <aside className="question-list" aria-label="Review questions">
+      <strong>Review questions</strong>
+      <p className="small">
+        {blanks} unanswered · {flags} flagged
+      </p>
+      <div className="numbers">
+        {run.items.map((x, i) => (
+          <Button
+            key={x.id}
+            aria-current={i === run.at ? "step" : undefined}
+            aria-label={`Question ${i + 1}, ${x.pick === null ? "unanswered" : "answered"}${x.flagged ? ", flagged" : ""}`}
+            className={x.pick === null ? "" : "answered"}
+            onClick={() => go(i)}
+          >
+            {i + 1}
+            {x.flagged && <Flag />}
+          </Button>
+        ))}
+      </div>
+      <p className="small">Select a number to revisit a question.</p>
+    </aside>
+  );
+}
+
 export function Session({
   run,
   guesses,
@@ -225,7 +274,13 @@ export function Session({
     }
     change({ ...run, items });
   };
-  const go = (at: number) => change({ ...run, at });
+  const go = (at: number) => {
+    if (at !== run.at) return change({ ...run, at });
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo?.(0, 0);
+  };
+  const toggle = (key: "flagged" | "guessed") =>
+    change({ ...run, items: run.items.map((x, i) => (i === run.at ? { ...x, [key]: !x[key] } : x)) });
   const forward = (tap: Tap) => {
     if (!lastOne) go(run.at + 1);
     else if (mock) ask("finish", tap);
@@ -233,7 +288,7 @@ export function Session({
   };
   const keys = useRef((_: KeyboardEvent) => {});
   keys.current = (e) => {
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLInputElement && e.target.type !== "radio") return;
     if (asking || e.metaKey || e.ctrlKey || e.altKey) return;
     const o = it.options[Number(e.key) - 1];
     if (o && !shown) pick(o);
@@ -246,123 +301,140 @@ export function Session({
 
   const warn = mock && left <= EXAM.warnMinutes * 60_000;
   return (
-    <section className="session">
-      <div className="row">
-        <h1>{run.title}</h1>
-        {mock && (
-          <span className={`timer${warn ? " late" : ""}`} role="timer" aria-label="Time left">
-            {clock(left)} left
-          </span>
-        )}
+    <section className={mock ? "session mock" : "session"}>
+      <div className="session-top">
+        <PracticeLabel />
+        <div className="row session-heading">
+          <h1>{run.title}</h1>
+          {mock && (
+            <span className={`timer${warn ? " late" : ""}`} role="timer" aria-label="Time left">
+              {clock(left)} left
+            </span>
+          )}
+        </div>
       </div>
-      <Bar label="Answered" value={count} max={run.items.length} />
-      <p className="small">
-        Question {run.at + 1} of {run.items.length}
-        {!mock && ` · ${TOPICS[q.topic]}`}
-      </p>
-      <output className="notice-slot">{warn && <span className="notice">5 minutes or less left.</span>}</output>
-
-      <h2 className="question" ref={heading} tabIndex={-1}>
-        {q.q}
-      </h2>
-      <div className="options">
-        {it.options.map((o, i) => {
-          const state = shown
-            ? o === q.answers[0]
-              ? "right"
-              : o === it.pick
-                ? "wrong"
-                : ""
-            : o === it.pick
-              ? "picked"
-              : "";
-          return (
-            <Button
-              key={o}
-              kind="option"
-              className={state}
-              aria-pressed={o === it.pick}
-              disabled={shown}
-              onClick={() => pick(o)}
-            >
-              <span className="key" aria-hidden="true">
-                {i + 1}
-              </span>
-              <span>{o}</span>
-              {state === "right" && <b className="mark">Right answer</b>}
-              {state === "wrong" && <b className="mark">Your answer</b>}
-            </Button>
-          );
-        })}
-      </div>
-      {mock && it.pick !== null && !asking && (
-        <Guess
-          mock
-          on={it.guessed === true}
-          toggle={() =>
-            change({ ...run, items: run.items.map((x, i) => (i === run.at ? { ...x, guessed: !x.guessed } : x)) })
-          }
-        />
-      )}
-      <div aria-live="polite">
-        {shown && (
-          <div className={`why ${right ? "good" : "bad"}`}>
-            <b>{right ? "Right." : "Not right. This one comes back at the end of the round."}</b>
-            <Why q={q} />
-            {right && <CorrectGuess item={it} guesses={guesses} />}
+      <div className="session-body">
+        <div>
+          <div className="question-count">
+            <strong>
+              Question {run.at + 1} of {run.items.length}
+            </strong>
+            {!mock && run.title !== TOPICS[q.topic] && <span>{TOPICS[q.topic]}</span>}
+            {mock && <span>{count} answered</span>}
           </div>
-        )}
-      </div>
+          <Bar label="Answered" value={count} max={run.items.length} />
+          <output className="notice-slot">{warn && <span className="notice">5 minutes or less left.</span>}</output>
 
-      {asking ? (
-        <div className="ask" role="alertdialog" aria-labelledby="ask-title">
-          <p id="ask-title">
-            {asking === "finish"
-              ? blank
-                ? `${blank} ${blank === 1 ? "question has" : "questions have"} no answer. A blank answer is a wrong answer.`
-                : "All questions have an answer. Finish the test?"
-              : "Stop this test? Its answers are not saved."}
-          </p>
-          <div className="row">
-            <Button ref={stay} onClick={(e) => settled(e) && setAsking(null)}>
-              Keep going
-            </Button>
-            {asking === "finish" ? (
-              <Button kind="main" onClick={(e) => settled(e) && finish(run)}>
-                Finish and see the score
+          <h2 className="question" id="question" ref={heading} tabIndex={-1}>
+            {q.q}
+          </h2>
+          <fieldset className="options" disabled={!!asking} aria-labelledby="question">
+            <legend>Select one answer</legend>
+            {it.options.map((o, i) => {
+              const label = (
+                <>
+                  <span className="key" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <span>{o}</span>
+                </>
+              );
+              if (mock)
+                return (
+                  <RadioOption key={o} checked={o === it.pick} onChange={() => pick(o)}>
+                    {label}
+                  </RadioOption>
+                );
+              const state = !shown ? "" : o === q.answers[0] ? "right" : o === it.pick ? "wrong" : "";
+              return (
+                <Button
+                  key={o}
+                  kind="option"
+                  className={state}
+                  aria-pressed={o === it.pick}
+                  disabled={shown}
+                  onClick={() => pick(o)}
+                >
+                  {label}
+                  {state === "right" && <b className="mark">Right answer</b>}
+                  {state === "wrong" && <b className="mark">Your answer</b>}
+                </Button>
+              );
+            })}
+          </fieldset>
+          {mock && !asking && (
+            <div className="row review-tools">
+              <Button aria-pressed={it.flagged === true} onClick={() => toggle("flagged")}>
+                <Flag /> Flag for review
               </Button>
-            ) : null}
-            {/* From the Finish question, one more question before the test is dropped. */}
-            <Button
-              kind="quiet"
-              onClick={(e) => {
-                if (!settled(e)) return;
-                if (asking === "stop") return stop();
-                ask("stop", e);
-              }}
-            >
-              Stop without a score
-            </Button>
+              {it.pick !== null && <Guess mock on={it.guessed === true} toggle={() => toggle("guessed")} />}
+            </div>
+          )}
+          <div aria-live="polite">
+            {shown && (
+              <div className={`why ${right ? "good" : "bad"}`}>
+                <b>{right ? "Right." : "Not right. This one comes back at the end of the round."}</b>
+                <Why q={q} />
+                {right && <CorrectGuess item={it} guesses={guesses} />}
+              </div>
+            )}
           </div>
+
+          {asking ? (
+            <div className="ask" role="alertdialog" aria-labelledby="ask-title">
+              <p id="ask-title">
+                {asking === "finish"
+                  ? blank
+                    ? `${blank} ${blank === 1 ? "question has" : "questions have"} no answer. A blank answer is a wrong answer.`
+                    : "All questions have an answer. Finish the test?"
+                  : "Stop this test? Its answers are not saved."}
+              </p>
+              {asking === "finish" && run.items.some((x) => x.flagged) && (
+                <p>Some questions are flagged. Choose Keep going to review them.</p>
+              )}
+              <div className="row">
+                <Button ref={stay} onClick={(e) => settled(e) && setAsking(null)}>
+                  Keep going
+                </Button>
+                {asking === "finish" ? (
+                  <Button kind="main" onClick={(e) => settled(e) && finish(run)}>
+                    Finish and see the score
+                  </Button>
+                ) : null}
+                {/* From the Finish question, one more question before the test is dropped. */}
+                <Button
+                  kind="quiet"
+                  onClick={(e) => {
+                    if (!settled(e)) return;
+                    if (asking === "stop") return stop();
+                    ask("stop", e);
+                  }}
+                >
+                  Stop without a score
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className={shown ? "row foot explained" : "row foot"}>
+              <Button
+                kind="quiet"
+                onClick={(e) => {
+                  if (!mock) return stop();
+                  ask("stop", e);
+                }}
+              >
+                {mock ? "Stop the test" : "Stop here"}
+              </Button>
+              <span className="grow" />
+              {mock && run.at > 0 && <Button onClick={() => go(run.at - 1)}>Back</Button>}
+              <Button ref={next} kind="main" disabled={!mock && it.pick === null} onClick={forward}>
+                {lastOne ? "Finish" : mock && it.pick === null ? "Skip" : "Next"}
+              </Button>
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="row foot">
-          <Button
-            kind="quiet"
-            onClick={(e) => {
-              if (!mock) return stop();
-              ask("stop", e);
-            }}
-          >
-            {mock ? "Stop the test" : "Stop here"}
-          </Button>
-          <span className="grow" />
-          {mock && run.at > 0 && <Button onClick={() => go(run.at - 1)}>Back</Button>}
-          <Button ref={next} kind="main" disabled={!mock && it.pick === null} onClick={forward}>
-            {lastOne ? "Finish" : mock && it.pick === null ? "Skip" : "Next"}
-          </Button>
-        </div>
-      )}
+        {mock && !asking && <QuestionList run={run} go={go} />}
+      </div>
     </section>
   );
 }
@@ -423,6 +495,7 @@ export function Result({
   };
   return (
     <section>
+      <PracticeLabel />
       <h1 ref={heading} tabIndex={-1}>
         {mock ? (ok ? "You passed this mock test" : "Not a pass yet") : "Round finished"}
       </h1>

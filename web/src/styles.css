@@ -205,24 +205,22 @@ input:focus-visible {
   gap: 6px;
 }
 .key {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
+  grid-column: 3;
+  grid-row: 1;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
   font-size: 0.9rem;
-  background: var(--card);
+  color: var(--soft);
 }
 .mark {
-  margin-left: auto;
+  grid-column: 2 / -1;
   font-size: 0.9rem;
-  flex: none;
 }
 .option.picked {
-  border-color: var(--red);
+  border-color: var(--action);
   background: var(--card);
-  box-shadow: inset 0 0 0 1.5px var(--red);
+  box-shadow: inset 4px 0 var(--action);
 }
 .option.right {
   border-color: var(--good);
@@ -488,20 +486,75 @@ input[type="date"] {
 }
 
 /* A question */
+.app.busy {
+  max-width: 1000px;
+  padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 32px
+    max(16px, env(safe-area-inset-left, 0px));
+  overflow-anchor: none;
+}
+.busy main {
+  padding-top: 0;
+}
+.busy:has(.session:not(.mock)) {
+  max-width: 760px;
+}
+.practice-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  background: var(--lake);
+  color: white;
+  font-size: 0.94rem;
+  padding: 9px 16px;
+  margin-bottom: 20px;
+}
+.practice-label strong {
+  font-size: 1.12rem;
+}
 .session {
-  max-width: 680px;
-  margin: 0 auto;
+  --action: light-dark(#26374a, #9cdaea);
+  margin-bottom: 24px;
+}
+.session-top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 2;
+  background: var(--bg);
+  margin-bottom: 16px;
+}
+.session-heading {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 .session h1 {
-  font-size: 1.25rem;
+  font-size: clamp(1.35rem, 4vw, 1.85rem);
   flex: 1;
+  overflow-wrap: anywhere;
+}
+.question-count {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.question-count span,
+.options legend {
+  color: var(--soft);
+  font-size: 1rem;
 }
 .session progress {
-  margin-top: 12px;
+  height: 6px;
+  margin-top: 8px;
 }
 .timer {
+  color: var(--action);
+  font-size: 1.25rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .timer.late {
   color: var(--bad);
@@ -515,10 +568,150 @@ input[type="date"] {
   font-weight: 600;
 }
 .question {
-  font-size: 1.4rem;
+  font-size: clamp(1.25rem, 3vw, 1.5rem);
   line-height: 1.3;
-  margin: 20px 0 16px;
+  margin: 24px 0 8px;
   text-wrap: pretty;
+}
+.session .btn {
+  border-radius: 5px;
+  scroll-margin-block: 125px 76px;
+}
+.session .btn.main:not(:disabled),
+.numbers .btn.answered {
+  border-color: var(--action);
+  color: var(--bg);
+  background: var(--action);
+}
+.options {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.options legend {
+  padding: 0;
+  margin-bottom: 10px;
+}
+.options .btn {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 2px 12px;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+.options input {
+  accent-color: var(--action);
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  cursor: pointer;
+  scroll-margin-block: 140px 80px;
+}
+.options button::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--soft);
+  border-radius: 50%;
+}
+.options [aria-pressed="true"]::before {
+  border-color: currentColor;
+  background: currentColor;
+  box-shadow: inset 0 0 0 4px var(--bg);
+}
+.review-tools {
+  margin-top: 12px;
+  gap: 6px;
+}
+.review-tools .guess {
+  margin: 0;
+}
+.review-tools .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 1rem;
+}
+.review-tools .btn[aria-pressed="true"] {
+  background: var(--card);
+  border-color: var(--action);
+  box-shadow: inset 0 -3px var(--action);
+}
+.review-tools [aria-pressed="true"] svg {
+  color: var(--red);
+}
+.question-list {
+  align-self: start;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-top: 16px;
+}
+.question-list strong {
+  font-size: 1.2rem;
+}
+.question-list p {
+  margin: 6px 0 0;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: 8px;
+  margin: 16px 0;
+}
+.numbers .btn {
+  min-height: 44px;
+  padding: 0;
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.numbers [aria-current] {
+  outline: 2px solid var(--red);
+  outline-offset: 1px;
+}
+.numbers svg {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  background: var(--bg);
+  color: var(--red);
+}
+@media (max-height: 450px) {
+  .session-top {
+    position: static;
+  }
+}
+@media (max-width: 359px) {
+  .practice-prefix {
+    display: none;
+  }
+}
+@media (max-height: 680px) {
+  .session .practice-label {
+    margin-bottom: 10px;
+  }
+  .session .question {
+    margin-top: 12px;
+  }
+  .session .options {
+    gap: 6px;
+  }
+  .session .options .btn {
+    min-height: 46px;
+    padding-block: 8px;
+  }
+}
+@media (min-width: 840px) {
+  .mock .session-body {
+    display: grid;
+    grid-template-columns: 1fr 306px;
+    gap: 36px;
+  }
+  .question-list {
+    margin: 0;
+  }
 }
 .options,
 .topics {
@@ -561,17 +754,48 @@ input[type="date"] {
   padding: 16px 0;
   border-bottom: 1px solid var(--card);
 }
-.app.busy {
-  padding-bottom: 32px;
-}
 @media (max-width: 719px) {
+  .session-top {
+    margin-bottom: 10px;
+  }
+  .session-heading {
+    padding-bottom: 8px;
+  }
+  .practice-label {
+    font-size: 0.9rem;
+    margin: 0 -16px 12px;
+    padding-block: 6px;
+  }
+  .practice-label strong {
+    font-size: 1rem;
+  }
+  .session .question {
+    margin-top: 14px;
+  }
+  .options .btn {
+    grid-template-columns: 22px 1fr;
+    padding-inline: 10px;
+    min-height: 50px;
+  }
+  .key {
+    display: none;
+  }
+  .question-list {
+    padding: 12px;
+  }
   /* Next stays under the thumb while the reason scrolls. */
-  .foot {
+  .foot.explained {
     position: sticky;
     bottom: 0;
     background: var(--bg);
     padding: 12px 0 max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .foot {
     margin-top: 8px;
+    gap: 6px;
+  }
+  .foot .btn {
+    padding-inline: 10px;
   }
 }
 

@@ -100,7 +100,8 @@ export function useRoute(allowed: (r: Route) => Route) {
       first.current = false;
       return;
     }
-    window.scrollTo?.(0, popped.current ? (tops.current.get(route) ?? 0) : 0);
+    // A saved offset from an explanation can hide the question when Forward reopens a round.
+    window.scrollTo?.(0, popped.current && route !== "test" ? (tops.current.get(route) ?? 0) : 0);
     const main = document.querySelector("main");
     if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
   }, [route]);

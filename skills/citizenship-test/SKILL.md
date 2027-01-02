@@ -21,13 +21,18 @@ Never ask for a UCI, an application number or any ID number. If one appears, do 
    open **Sync devices** and tap **Paste session**. Repeat each time you switch. The mock timer
    keeps running. Without a shared clipboard, save a file on one device and add it on the other.
    Never ask for the copied text.
+6. To rehearse the timing, choose **Take a mock test**. This is unofficial practice.
+   Use **Flag for review** to mark a question for this mock only. Select its number under
+   **Review questions** to return. **I guessed** is separate and brings a correct guess back in Today.
+   A new topic round shuffles questions and choices. **Continue** preserves their order.
 
 ## Quiz in chat
 
 - Questions: `web/src/exam/questions/*.json`, one file per topic. Fields: `q`, `answers` (**the first
   is right**), `why`, `quote`, `chapter`, `now`, `source`, `checked`,
   `place`.
-- One question at a time. Mix the answer order. Keep True/False as True, False. Never show the file.
+- Shuffle questions within the chosen topic. Ask one at a time. Shuffle the choices on each
+  attempt, including True and False. Grade by the answer text. Never show the file.
 - After the answer: right or not, the `why`, then the guide `quote`.
   If the question has `now`, say what changed since the guide and link its source.
 - Bring a missed question back later in the same session.

@@ -291,10 +291,8 @@ export function shuffle<T>(list: readonly T[], random = Math.random): T[] {
   }
   return a;
 }
-const trueFalse = (q: Question) => q.answers.length === 2;
-/** The answers in the order shown: true or false keeps its order, others are mixed. */
-export const options = (q: Question, random = Math.random) =>
-  trueFalse(q) ? q.answers.slice().sort().reverse() : shuffle(q.answers, random);
+/** Shuffle once per attempt. The saved item keeps this order when the round resumes. */
+export const options = (q: Question, random = Math.random) => shuffle(q.answers, random);
 
 export const missed = (p: Progress) =>
   bank(p)
@@ -305,11 +303,13 @@ export const unseen = (p: Progress) =>
     .filter((q) => !p.cards[q.id])
     .map((q) => q.id);
 const priority = (c: Card) => (!c.last || c.guess?.on ? -1 : c.box);
-export const due = (p: Progress, today: string) =>
-  bank(p)
-    .filter((q) => p.cards[q.id]?.guess?.on || p.cards[q.id]?.due <= today)
+export function due(p: Progress, today: string, random = Math.random): string[] {
+  const review = bank(p).filter((q) => p.cards[q.id]?.guess?.on || p.cards[q.id]?.due <= today);
+  // The stable sort keeps the shuffled order within each priority.
+  return shuffle(review, random)
     .sort((a, b) => priority(p.cards[a.id]) - priority(p.cards[b.id]))
     .map((q) => q.id);
+}
 
 export interface Today {
   review: string[];
@@ -342,7 +342,7 @@ export function today(p: Progress, now: number, random = Math.random): Today {
       random,
     );
   const fresh = [...level(1), ...level(2)].slice(0, Math.max(0, goal - met));
-  return { review: due(p, day), fresh, met, goal };
+  return { review: due(p, day, random), fresh, met, goal };
 }
 
 export const STUDY_BATCH = 20;

@@ -223,6 +223,55 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await forward();
       await check((await p.locator("nav").count()) === 1 && !(await question()), "Forward after stop: no usable page");
     },
+    "the top of a question after a long explanation": async () => {
+      if (pressBack) return; // The Android emulator has a fixed size.
+      await fresh("practice");
+      await p.setViewportSize(desktop ? { width: 1163, height: 632 } : { width: 320, height: 568 });
+      await tap("Regions and provinces");
+      await p.locator(".options button").first().click();
+      await p.locator(".why").waitFor();
+      await p.getByText("Sync devices", { exact: true }).click();
+      await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      await check((await p.evaluate(() => scrollY)) > 0, "the explanation did not scroll");
+      await back();
+      await forward();
+      const visible = async (when) => {
+        const box = await p.locator(".session h1").boundingBox();
+        await check(box && box.y >= 0 && box.y + box.height <= 120, `${when}: title starts at ${box?.y}px`);
+        const top = await p.locator(".question").evaluate((e) => {
+          const rect = e.getBoundingClientRect();
+          return scrollY === 0 && e.contains(document.elementFromPoint(rect.left + 4, rect.top + 4));
+        });
+        await check(top, `${when}: the question is off screen or covered`);
+      };
+      await visible("return");
+      await tap("Next");
+      await settle();
+      await visible("next question");
+      await p.reload();
+      await visible("reload");
+    },
+    "review a flagged mock answer": async () => {
+      await fresh();
+      await tap("Take a mock test");
+      const radios = p.getByRole("radio");
+      const first = await question();
+      await tap("Flag for review");
+      await tap("Skip");
+      await p.getByRole("button", { name: "Question 1, unanswered, flagged" }).click();
+      await check((await question()) === first, "jumping to a flagged question lost it");
+      await radios.first().click();
+      if (desktop) {
+        await p.keyboard.press("ArrowDown");
+        await check(await radios.nth(1).isChecked(), "arrow key did not change the mock answer");
+        await p.keyboard.press("1");
+        await check(await radios.first().isChecked(), "number key did not change the mock answer");
+      }
+      await tap("Next");
+      await p.getByRole("button", { name: "Question 1, answered, flagged" }).click();
+      await check(await radios.first().isChecked(), "revisiting a flag lost the selection");
+      await check((await p.locator(".mark, .why").count()) === 0, "review gave a hint");
+    },
     "a mock test": async () => {
       await fresh();
       await tap("Take a mock test");
@@ -237,7 +286,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await check(!(await question()), "another round replaced the open test");
       await tap("Continue");
       await check((await question()) === q, "Continue opens another question");
-      await check((await p.locator("[aria-pressed=true]").count()) === 1, "Back lost the answer");
+      await check((await p.getByRole("radio", { checked: true }).count()) === 1, "Back lost the answer");
       await finishTest();
       await at("result", /pass/i, "finish");
       await back();

@@ -64,10 +64,14 @@ test("every province and territory has two office questions, except Prince Edwar
   expect(QUESTIONS.filter((q) => q.place === "prince-edward-island")).toHaveLength(1);
 });
 
-test("options keep every answer; true or false keeps its order", () => {
+test("options shuffle every answer list, including True and False, without moving the answer key", () => {
   for (const q of QUESTIONS) {
-    expect(options(q).sort()).toEqual(q.answers.slice().sort());
-    if (q.answers.length === 2) expect(options(q)).toEqual(["True", "False"]);
+    const original = q.answers.slice();
+    expect(options(q, () => 0.999)).toEqual(original);
+    const mixed = options(q, () => 0);
+    expect(mixed).not.toEqual(original);
+    expect(mixed.slice().sort()).toEqual(original.slice().sort());
+    expect(q.answers).toEqual(original);
   }
 });
 
@@ -191,6 +195,16 @@ test("due questions come weakest first", () => {
   p = answer(p, a.id, true, NOW + DAY);
   p = answer(p, b.id, false, NOW + DAY);
   expect(due(p, "2028-05-06")).toEqual([b.id, a.id]);
+});
+
+test("today shuffles tied reviews but keeps misses and guesses ahead of stronger cards", () => {
+  const [a, b, c, d] = bank(EMPTY);
+  let p = answer(EMPTY, a.id, false, NOW);
+  p = answer(p, b.id, true, NOW);
+  p = answer(p, c.id, true, NOW, { guessed: true });
+  p = answer(p, d.id, true, NOW);
+  expect(today(p, NOW + DAY, () => 0.999).review).toEqual([a.id, c.id, b.id, d.id]);
+  expect(today(p, NOW + DAY, () => 0.25).review).toEqual([c.id, a.id, d.id, b.id]);
 });
 
 test("the estimate starts at guessing and grows; ready needs all three signs", () => {

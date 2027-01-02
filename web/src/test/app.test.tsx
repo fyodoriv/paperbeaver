@@ -56,7 +56,7 @@ const asked = () => {
 };
 const right = () => asked().answers;
 const choose = (text: string) =>
-  fireEvent.click(screen.getAllByRole("button").find((b) => b.children[1]?.textContent === text) as HTMLElement);
+  fireEvent.click(screen.queryByRole("radio", { name: text }) ?? screen.getByRole("button", { name: text }));
 
 /** Each card holds its question and reason, in order. A right one shows its answer once. */
 const explains = (cards: Element[], questions: Question[], got = true) => {
@@ -93,6 +93,56 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+test("an unofficial round stays labelled in practice and in the results", () => {
+  render(<App now={now} />);
+  click("Practice");
+  click(/The economy/);
+  expect(screen.getByText(/Not an official test/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Flag for review" })).toBeNull();
+  while (screen.queryByRole("button", { name: "Next" })) {
+    choose(right()[0]);
+    click("Next");
+  }
+  choose(right()[0]);
+  click("Finish");
+  expect(screen.getByText(/Not an official test/)).toBeTruthy();
+});
+
+test("a mock lets me flag a blank, jump back and change an answer without hints or losing the clock", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  expect(screen.getByText(/Not an official test/)).toBeTruthy();
+  const first = asked();
+  click("Flag for review");
+  click("Skip");
+  choose(right()[1]);
+  click("I guessed");
+  const second = asked();
+  click("Question 1, unanswered, flagged");
+  expect(asked()).toBe(first);
+  expect(screen.getByRole("button", { name: "Flag for review", pressed: true })).toBeTruthy();
+  fireEvent.keyDown(window, { key: "2" });
+  expect(screen.getByRole("button", { name: "Question 1, answered, flagged" })).toBeTruthy();
+  expect(page()).not.toContain(first.why);
+  click("Flag for review");
+  time += 60_000;
+  click("Question 2, answered");
+  expect(asked()).toBe(second);
+  expect(screen.getByRole("button", { name: "I guessed", pressed: true })).toBeTruthy();
+  expect(screen.getByRole("timer").textContent).toBe("44:00 left");
+  choose(second.answers[0]);
+  click("Question 20, unanswered");
+  click("Finish");
+  expect(page()).toContain("18 questions have no answer");
+  expect(page()).not.toContain(second.why);
+  expect(page()).not.toContain("Right answer");
+  expect(localStorage.getItem("paperbeaver-progress")).toBeNull();
+  beat();
+  click("Keep going");
+  click("Question 2, answered");
+  expect(screen.getByRole("radio", { name: second.answers[0], checked: true })).toBeTruthy();
+});
+
 test("a full mock test: no hints during it, pass mark and review after it", () => {
   render(<App now={now} />);
   click("Take a mock test");
@@ -114,6 +164,7 @@ test("a full mock test: no hints during it, pass mark and review after it", () =
   beat();
   click("Finish and see the score");
   expect(screen.getByRole("heading", { name: "You passed this mock test" })).toBeTruthy();
+  expect(screen.getByText(/Not an official test/)).toBeTruthy();
   expect(screen.getByText("15 of 20")).toBeTruthy();
   expect(screen.getAllByText(/^Your answer:/)).toHaveLength(5);
   expect(headings()).toEqual(["Review what you missed (5)", "Review what you got right (15)"]);
@@ -267,7 +318,7 @@ test("a refresh in the middle keeps the test, its answers and its clock", () => 
   render(<App now={now} />);
   expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(first);
   expect(screen.getByRole("timer").textContent).toBe("44:00 left");
-  expect(document.querySelectorAll("[aria-pressed=true]")).toHaveLength(1);
+  expect(screen.getByRole("radio", { name: right()[0], checked: true })).toBeTruthy();
 });
 
 test("the timer warns at 5 minutes and ends the test on the last question", () => {
@@ -1030,12 +1081,14 @@ test("sync mock both ways preserves the deadline and pending guesses, then impor
   const first = asked();
   choose(first.answers[0]);
   click("I guessed");
+  click("Flag for review");
   const mac = { ...localStorage };
   const active = await d.copy();
   time += 60_000;
   d.open();
   await d.paste();
   expect(screen.getByRole("timer").textContent).toBe("44:00 left");
+  expect(screen.getByRole("button", { name: "Flag for review", pressed: true })).toBeTruthy();
   expect(control("I guessed").getAttribute("aria-pressed")).toBe("true");
   expect(page()).not.toContain(first.why);
   click("Next");

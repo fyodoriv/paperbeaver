@@ -77,7 +77,11 @@ A mock keeps its original deadline, even while you switch. A late return shows t
 
 - **Exam trainer.** `bin/paperbeaver` opens one HTML file. No server. Views: Today, Practice, Test day, Paperwork.
   It has 341 practice questions: 304 quote the official guide, and 37 about office holders quote an official page.
-  Mock tests, spaced review, a score estimate and a day plan.
+  Each new topic round shuffles its questions. Every attempt shuffles the choices, including
+  True and False. **Continue** keeps the same order, even after a reload or a device switch.
+  In a timed mock, use **Flag for review** and the numbered list to revisit a question.
+  You can skip a question, change an answer and check for blanks before finishing.
+  The clock keeps running. Only the final answers count.
   After a mock test or practice round, review why each answer is right, even if you guessed.
   Tap **I guessed** after choosing a mock answer, after a correct practice answer or in the results.
   A correct guess keeps its point and returns in **Today**. Tap again to undo.
