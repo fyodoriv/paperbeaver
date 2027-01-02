@@ -319,6 +319,19 @@ footer details {
 footer li {
   margin: 6px 0;
 }
+.about > div {
+  max-width: 70ch;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.about summary {
+  justify-content: flex-start;
+  color: var(--ink);
+}
+.about summary .small {
+  margin-left: auto;
+  font-size: 0.9rem;
+}
 
 /* Today */
 .lake {

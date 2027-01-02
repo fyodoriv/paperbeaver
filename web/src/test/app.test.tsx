@@ -94,6 +94,53 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+test("About explains public sources and test rules without changing a mock", () => {
+  render(<App now={now} />);
+  const openAbout = () => {
+    const label = screen.getByText("About paperbeaver");
+    fireEvent.click(label);
+    const details = label.closest("details");
+    expect(details?.open).toBe(true);
+    return details as HTMLDetailsElement;
+  };
+  const about = openAbout();
+  const text = about.textContent ?? "";
+  for (const phrase of [
+    "independent",
+    "public",
+    "copy or reconstruct",
+    "feedback from real test sessions",
+    "confidential",
+    "study materials",
+    "Copyright Act",
+    "official symbols",
+    "endorse",
+  ])
+    expect(text.toLowerCase()).toContain(phrase.toLowerCase());
+  const links = Array.from(about.querySelectorAll("a"), (a) => new URL(a.href));
+  for (const suffix of [
+    "/test/study.html",
+    "/test/online.html",
+    "/read-online.html",
+    "/read-online/notice.html",
+    "/transparency/terms.html",
+    "/C-42/section-3.html",
+    "/C-42/section-27.html",
+  ]) {
+    expect(links.some((link) => link.pathname.endsWith(suffix))).toBe(true);
+  }
+  expect(
+    links.every((link) => ["https://www.canada.ca", "https://laws-lois.justice.gc.ca"].includes(link.origin)),
+  ).toBe(true);
+  click("Take a mock test");
+  choose(right()[0]);
+  const saved = localStorage.getItem("paperbeaver-run");
+  expect(openAbout().textContent).toBe(text);
+  fireEvent.click(screen.getByText("About paperbeaver"));
+  expect(localStorage.getItem("paperbeaver-run")).toBe(saved);
+  expect(screen.getByRole("radio", { checked: true })).toBeTruthy();
+});
+
 test("an unofficial round stays labelled in practice and in the results", () => {
   render(<App now={now} />);
   click("Practice");

@@ -6,6 +6,10 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Fix a fact or a question
 
+Use only public sources. Describe the issue in paperbeaver. Never submit real test questions,
+answers, screenshots, recordings, recollections or feedback about an actual test session.
+See [About paperbeaver](README.md#about-paperbeaver).
+
 You do not need to code: open a
 [wrong fact report](https://github.com/fyodoriv/paperbeaver/issues/new?template=wrong-fact.yml) with
 the official page.

@@ -25,6 +25,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 |---|---|
 | happy: every view works on phone and desktop | `tests/e2e/us-02-study.sh` |
 | See the unofficial practice label on questions and scores. Return from a scrolled round with the title and question visible, even after opening Practice from the address bar. | `web/src/test/app.test.tsx`: "an unofficial round", "a full mock test" and `tests/e2e/us-02-navigation.sh` |
+| Open About paperbeaver on any view. See the public sources, the ban on disclosing test content, test-day rules and copyright references without changing an answer. | `web/src/test/app.test.tsx`: "About explains public sources" |
 | Shuffle within each topic and between equally due reviews. Mix every answer list on a new attempt. Keep the order on reload and transfer. | `web/src/test/shuffle.test.tsx` and `web/src/test/core.test.ts`: "options shuffle", "today shuffles" |
 | Flag even a blank mock question, find it by number and change the answer. Flags travel with the mock and do not schedule future study. | `web/src/test/app.test.tsx`: "a mock lets me flag", "sync mock both ways" |
 | Use a number key to select a mock answer. The next arrow key moves from that answer. Held keys and Sync controls leave answers alone. See keyboard focus on the current number and return to the question after Keep going. | `web/src/test/app.test.tsx`: "a mock lets me flag", "shortcut preserves intended selection", "confirmation restores focus" and `tests/e2e/us-02-navigation.sh` |

@@ -24,7 +24,8 @@ import { Paperwork } from "./paperwork/Paperwork";
 import { guideOf, type Route, titleOf, useRoute, VIEWS, type View, viewOf } from "./route";
 import { read, useProgress, write } from "./store";
 import { tapTime } from "./tap";
-import { Button, Go, Out } from "./ui/kit";
+import { About } from "./ui/About";
+import { Button, Go } from "./ui/kit";
 import { YourData } from "./ui/YourData";
 
 const RUN_KEY = "paperbeaver-run";
@@ -417,19 +418,15 @@ export function App({ now = realNow }: { now?: () => number }) {
             {body}
             {(route === "today" || testing) && sync}
           </main>
-          {testing && <p className="small">Private: your answers stay in this browser unless you copy them.</p>}
-          {!testing && (
-            <footer className="small">
+          <footer className="small">
+            {testing ? (
+              <p>Private: your answers stay in this browser unless you copy them.</p>
+            ) : (
               <YourData saved={SAVED[saved]} erase={erase} />
-              <p>
-                A free practice app. It is not from the Government of Canada, and it is not legal advice. Your
-                invitation and{" "}
-                <Out href="https://www.canada.ca/en/services/immigration-citizenship.html">canada.ca</Out> are always
-                right. Quotes are copied from Discover Canada by Immigration, Refugees and Citizenship Canada, without
-                its endorsement.
-              </p>
-            </footer>
-          )}
+            )}
+            <About key={route} />
+            {!testing && <p>Free, independent practice. No government endorsement or legal advice.</p>}
+          </footer>
         </div>
       </LazyMotion>
     </MotionConfig>
