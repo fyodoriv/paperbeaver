@@ -28,8 +28,10 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
   scores and times; test-day and paperwork ticks; your two plan dates; the province or territory you chose (or Toronto).
 - **Where**: in this browser (`localStorage`). A running test is kept there too, so a refresh keeps it.
   So is your last finished round, until you start another one, so a refresh keeps its review list.
-  Each question can keep a count of review days since the mock. The count travels with a manual
-  transfer to correct the review date if the mock was graded on another device.
+  Each question can keep a count of review days and the schedule it would have without its most
+  recent mock grade. The schedule includes the review level, first study day, last answer time
+  and guess mark. It travels with a manual transfer so a blank on another device can replace a
+  grade without delaying later practice. A new mock answer replaces this backup.
   If the browser blocks storage at timeout, the result stays on the open page only.
 - **Sending is blocked**: the page carries a content security policy. The browser then refuses
   connections, forms, frames and files from every address except the counter below.

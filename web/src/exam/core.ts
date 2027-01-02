@@ -172,6 +172,8 @@ export interface Card {
   priorMockRight?: boolean;
   /** Review days advanced since that mock, until a miss or a guess starts a new streak. */
   reviewSteps?: number;
+  /** Schedule if the retained copy of this mock left this question blank. */
+  practiceOnly?: { box: number; first: string; t: number; guessed: boolean };
   box: number;
   due: string;
   right: number;
@@ -249,15 +251,21 @@ export interface Choice {
   guessed?: boolean;
 }
 
+function nextBox(box: number | undefined, guessed: boolean, early: boolean, right: boolean) {
+  // A second right answer on the same day proves short memory only: the box stays.
+  // A confident answer after a guess starts a new streak, with one more review tomorrow.
+  const next = guessed ? 1 : (box ?? 0) + Number(!early);
+  return right ? Math.min(GAPS.length - 1, next) : 0;
+}
+
 /** The card after an answer. A miss goes back to the first box and returns tomorrow. */
 export function grade(card: Card | undefined, right: boolean, now: number, choice: Choice = {}): Card {
   const today = localDay(now);
-  // A second right answer on the same day proves short memory only: the box stays.
   const early = card !== undefined && localDay(card.t) === today;
-  // A confident answer after a guess starts a new streak, with one more review tomorrow.
-  const next = card?.guess?.on ? 1 : early ? card.box : (card?.box ?? 0) + 1;
-  const box = right ? Math.min(GAPS.length - 1, next) : 0;
+  const box = nextBox(card?.box, !!card?.guess?.on, early, right);
   const steps = card?.priorMockRight === undefined ? 0 : card.reviewSteps;
+  const prior = card?.practiceOnly;
+  const t = stamp(now, card);
   return {
     box,
     due: addDays(today, GAPS[box]),
@@ -267,14 +275,23 @@ export function grade(card: Card | undefined, right: boolean, now: number, choic
     ...(right && typeof choice.attempt === "number" && { attempt: choice.attempt }),
     ...(right && choice.guessed === true && { guess: { on: true, t: now } }),
     ...(choice.round !== undefined
-      ? { round: choice.round }
+      ? {
+          round: choice.round,
+          ...(card && { practiceOnly: { box: card.box, first: card.first, t: card.t, guessed: !!card.guess?.on } }),
+        }
       : card?.round !== undefined && {
           round: card.round,
           priorMockRight: card.priorMockRight ?? card.last,
+          practiceOnly: {
+            box: nextBox(prior?.box, !!prior?.guessed, !!prior && localDay(prior.t) === today, right),
+            first: prior?.first ?? today,
+            t,
+            guessed: !!choice.guessed,
+          },
           ...(right && !card.guess?.on && steps !== undefined && { reviewSteps: steps + Number(!early) }),
         }),
     first: card?.first ?? today,
-    t: stamp(now, card),
+    t,
   };
 }
 export const answer = (p: Progress, id: string, right: boolean, now: number, choice: Choice = {}): Progress => ({
@@ -287,7 +304,9 @@ export function markGuess(p: Progress, id: string, on: boolean, now: number): Pr
   const card = p.cards[id];
   if (!card?.last) return p;
   const guess = { on, t: stamp(now, card.guess) };
-  return { ...p, cards: { ...p.cards, [id]: { ...card, guess } } };
+  const practiceOnly =
+    card.practiceOnly && card.priorMockRight !== undefined ? { ...card.practiceOnly, guessed: on } : card.practiceOnly;
+  return { ...p, cards: { ...p.cards, [id]: { ...card, guess, practiceOnly } } };
 }
 
 export function shuffle<T>(list: readonly T[], random = Math.random): T[] {
@@ -474,6 +493,17 @@ export function clean(raw: unknown): Progress {
           round: c.round,
           ...(typeof c.priorMockRight === "boolean" && { priorMockRight: c.priorMockRight }),
           ...(num(c.reviewSteps) && Number.isInteger(c.reviewSteps) && { reviewSteps: c.reviewSteps }),
+          ...(num(c.practiceOnly?.box) &&
+            GAPS[c.practiceOnly.box] !== undefined &&
+            isDay(c.practiceOnly.first) &&
+            num(c.practiceOnly.t) && {
+              practiceOnly: {
+                box: c.practiceOnly.box,
+                first: c.practiceOnly.first,
+                t: c.practiceOnly.t,
+                guessed: c.practiceOnly.guessed === true,
+              },
+            }),
         }),
         first: c.first,
         t: c.t,
@@ -498,13 +528,21 @@ export function clean(raw: unknown): Progress {
 
 /** Remove one old mock contribution while keeping later practice. */
 function dropGrade(cards: Progress["cards"], id: string) {
-  const { priorMockRight, round: _round, reviewSteps: _steps, ...practice } = cards[id];
+  const { priorMockRight, round: _round, reviewSteps: _steps, practiceOnly, ...practice } = cards[id];
   if (priorMockRight === undefined) {
     delete cards[id];
     return;
   }
   if (priorMockRight) practice.right--;
   else practice.wrong--;
+  // Older copies lack a separate schedule. One remaining answer is enough to rebuild it.
+  const schedule =
+    practiceOnly ?? (practice.right + practice.wrong === 1 ? grade(undefined, practice.last, practice.t) : null);
+  if (schedule) {
+    practice.first = schedule.first;
+    practice.box = schedule.box;
+    practice.due = addDays(localDay(practice.t), GAPS[schedule.box]);
+  }
   cards[id] = practice;
 }
 

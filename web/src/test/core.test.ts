@@ -46,6 +46,28 @@ test("sync corrected mock after two practice answers restores the schedule in ei
   }
 });
 
+test("a tied blank keeps the review dates of practice alone after repeated imports", () => {
+  const [a, b] = QUESTIONS;
+  const start = new Date(2027, 0, 2, 12).getTime();
+  const mark = { round: 1, revision: 3, at: start, of: 20, right: 15 };
+  for (const prior of [EMPTY, answer(EMPTY, b.id, true, start - DAY)]) {
+    const mock = (id: string): Progress => ({ ...answer(prior, id, true, start, mark), mocks: [{ ...mark }] });
+    const local = mock(a.id);
+    let other = mock(b.id);
+    let expected = local;
+    for (const day of [1, 2, 4]) {
+      other = clean(JSON.parse(pack(answer(other, b.id, true, start + day * DAY))));
+      expected = answer(expected, b.id, true, start + day * DAY);
+      const imported = merge(merge(local, other), other);
+      expect(imported.cards[b.id]).toEqual(expected.cards[b.id]);
+      if (prior === EMPTY && day === 1) {
+        expect(imported.cards[b.id]).toMatchObject({ box: 1, first: "2027-01-03", due: "2027-01-04" });
+        expect(today(imported, start + 2 * DAY).review).toContain(b.id);
+      }
+    }
+  }
+});
+
 test("dropping a stale mock keeps later practice on the same questions", () => {
   const [a, b] = QUESTIONS;
   const run = answer(answer(EMPTY, a.id, true, NOW, { round: 2 }), b.id, false, NOW, { round: 2 });
