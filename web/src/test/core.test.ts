@@ -28,6 +28,24 @@ import {
   withoutMock,
 } from "../exam/core";
 
+test("sync corrected mock after two practice answers restores the schedule in either order", () => {
+  const id = QUESTIONS[0].id;
+  const start = new Date(2027, 0, 2, 12).getTime();
+  const mock = (right: boolean) => ({
+    ...answer(EMPTY, id, right, start, { round: 1 }),
+    mocks: [{ round: 1, revision: right ? 2 : 1, at: start, of: 20, right: right ? 15 : 14 }],
+  });
+  const again = (p: Progress) => answer(answer(p, id, true, start + 1000), id, true, start + DAY);
+  const win = mock(true);
+  const stale = clean(JSON.parse(pack(again(mock(false)))));
+  const expected = again(win).cards[id];
+  expect(expected).toMatchObject({ right: 3, wrong: 0, box: 2, due: "2027-01-06" });
+  for (const p of [merge(stale, win), merge(win, stale), merge(merge(stale, win), stale)]) {
+    expect(p.cards[id]).toEqual(expected);
+    expect(today(p, start + 2 * DAY).review).not.toContain(id);
+  }
+});
+
 test("dropping a stale mock keeps later practice on the same questions", () => {
   const [a, b] = QUESTIONS;
   const run = answer(answer(EMPTY, a.id, true, NOW, { round: 2 }), b.id, false, NOW, { round: 2 });

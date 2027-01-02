@@ -1211,6 +1211,140 @@ test.each([false, true])(
   },
 );
 
+/** Copy a score after leaving the mock review for another practice round. */
+async function completedCopy(passing: boolean) {
+  const { d, run } = boundaryMock(!passing);
+  const old = { ...localStorage };
+  const q = asked();
+  choose(q.answers[passing ? 0 : 1]);
+  click("Question 20, unanswered");
+  click("Finish");
+  beat();
+  click("Finish and see the score");
+  click("Keep studying");
+  click("Stop here");
+  d.open({ ...localStorage });
+  const copy = await d.copy();
+  expect(JSON.parse(copy).round).toBeUndefined();
+  d.open(old);
+  return { d, run, q, copy };
+}
+
+test.each([true, false])(
+  "progress-only transfer verdict: sync completed mock without active round (pass: %s)",
+  async (passing) => {
+    const { d, run, copy } = await completedCopy(passing);
+    time = run.ends;
+    await d.paste(copy);
+    const verdict = passing ? "15 of 20, pass" : "14 of 20, not yet";
+    expect(screen.getByText(verdict)).toBeTruthy();
+    expect(d.round()).toBeNull();
+    d.open({ ...localStorage });
+    expect(screen.queryByRole("button", { name: "See the score" })).toBeNull();
+    expect(screen.getByText(verdict)).toBeTruthy();
+    expect(d.history().mocks).toMatchObject([{ right: passing ? 15 : 14 }]);
+  },
+);
+
+test("sync completed mock cannot be graded twice", async () => {
+  const { d, q, copy } = await completedCopy(false);
+  click("Continue");
+  await d.paste(copy);
+  if (screen.queryByRole("button", { name: "Flag for review" })) {
+    click("Flag for review");
+    click("Question 20, unanswered");
+    click("Flag for review");
+    click("Finish");
+    beat();
+    click("Finish and see the score");
+  }
+  d.open({ ...localStorage });
+  expect(d.round()).toBeNull();
+  expect(d.history().mocks).toMatchObject([{ right: 14 }]);
+  expect(d.history().cards[q.id]).toMatchObject({ right: 0, wrong: 1 });
+  for (const { right, wrong } of Object.values(d.history().cards as Progress["cards"])) expect(right + wrong).toBe(1);
+});
+
+test.each([true, false])("stale tab timeout revision uses the stored answer (pass: %s)", (passing) => {
+  vi.useFakeTimers();
+  const { d, run } = boundaryMock(!passing);
+  run.revision = (run.revision ?? 0) + 1;
+  run.items[14].pick = right()[passing ? 0 : 1];
+  localStorage.setItem("paperbeaver-run", JSON.stringify(run));
+  time = run.ends;
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(d.round().done.items[14].pick).toBe(run.items[14].pick);
+  expect(d.history().mocks).toMatchObject([{ right: passing ? 15 : 14, revision: run.revision }]);
+});
+
+test("storage permission lost at timeout still shows the verdict", () => {
+  vi.useFakeTimers();
+  const { run } = boundaryMock(true);
+  const denied = () => {
+    throw new DOMException("Blocked", "SecurityError");
+  };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(denied);
+  time = run.ends;
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(screen.getByText("15 of 20")).toBeTruthy();
+  expect(screen.getByText(/Time is up/)).toBeTruthy();
+  expect(screen.getAllByText(/does not save your progress/).length).toBeGreaterThan(0);
+});
+
+test.each([true, false])(
+  "sync completed mock without round preserves verdict after local timeout (pass: %s)",
+  async (passing) => {
+    const { d, run, copy } = await completedCopy(passing);
+    time = run.ends;
+    d.open({ ...localStorage });
+    click("See the score");
+    click("Back to today");
+    await d.paste(copy);
+    await d.paste(copy);
+    expect(d.round()).toBeNull();
+    d.open({ ...localStorage });
+    expect(screen.getByText(passing ? "15 of 20, pass" : "14 of 20, not yet")).toBeTruthy();
+    expect(d.history().mocks).toMatchObject([{ right: passing ? 15 : 14 }]);
+  },
+);
+
+test("equal revision transfers keep the review and stored grades together", async () => {
+  const { d, run } = boundaryMock(false);
+  const original = { ...localStorage };
+  const q = asked();
+  click("Flag for review");
+  const flagged = { ...localStorage };
+  d.open(original);
+  click("Continue");
+  choose(q.answers[0]);
+  const corrected = { ...localStorage };
+  time = run.ends;
+  const finished = async (snapshot: Record<string, string>) => {
+    d.open(snapshot);
+    click("See the score");
+    return { copy: await d.copy(), saved: { ...localStorage } };
+  };
+  const a = await finished(flagged);
+  const b = await finished(corrected);
+  for (const [local, incoming] of [
+    [a, b],
+    [b, a],
+  ]) {
+    d.open(local.saved);
+    await d.paste(incoming.copy);
+    await d.paste(incoming.copy);
+    d.open({ ...localStorage });
+    const { mocks, cards } = d.history();
+    expect(mocks).toHaveLength(1);
+    const pass = mocks[0].right === 15;
+    expect(d.round().done.items[14].pick).toBe(q.answers[pass ? 0 : 1]);
+    expect(cards[q.id].last).toBe(pass);
+    expect(Object.keys(cards)).toHaveLength(15);
+  }
+});
+
 test("sync a new revision dismisses a confirmation about the previous answers", async () => {
   const { d } = boundaryMock(true);
   const before = { ...localStorage };

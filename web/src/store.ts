@@ -11,8 +11,9 @@ const KEY = "paperbeaver-progress";
 export function read(key: string): unknown {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null");
-  } catch {
-    return null;
+  } catch (error) {
+    // An inaccessible store differs from a deleted or damaged round.
+    return error instanceof SyntaxError ? null : undefined;
   }
 }
 /** False when the browser blocks storage: the app then says so. */

@@ -16,7 +16,7 @@ import {
   withoutMock,
 } from "./exam/core";
 import { Practice } from "./exam/Practice";
-import { cleanRun, gradeMock, isRight, makeItem, Result, type Run, Session } from "./exam/Session";
+import { cleanRun, gradeMock, isRight, makeItem, Result, type Run, Session, score } from "./exam/Session";
 import { sameRound, unpack, useSync } from "./exam/Sync";
 import { TestDay } from "./exam/TestDay";
 import { Today } from "./exam/Today";
@@ -152,18 +152,24 @@ export function App({ now = realNow }: { now?: () => number }) {
     mark: (id: string, on: boolean) => mark(id, on, now()),
   };
   const finish = useCallback(
-    (r: Run) => {
+    (requested: Run) => {
       if (!open.current.run) return; // already finished
+      let r = requested;
+      let accessible = true;
       if (r.mode === "mock") {
-        // Finished or deleted in another tab, before this one heard of it: count nothing here.
-        if (runSaved && cleanRun(read(RUN_KEY))?.ends !== r.ends) return close();
+        // A storage event can arrive after the timeout. Respect deletion and newer picks.
+        const saved = runSaved ? read(RUN_KEY) : r;
+        accessible = saved !== undefined;
+        const current = cleanRun(saved);
+        if (accessible && (!current || !sameRound(current, r))) return close();
+        if (current && (current.revision ?? 0) > (r.revision ?? 0)) r = { ...current, timedOut: r.timedOut };
         const at = Math.min(now(), r.ends);
-        change((p) => gradeMock(p, r, at));
+        if (accessible) change((p) => gradeMock(p, r, at));
       }
       const result = { ...r, finishedAt: r.mode === "mock" ? Math.min(now(), r.ends) : now() };
       countRound(r.mode);
       // No room for the review: still remove the open round, or it would count again.
-      setRunSaved(write(RUN_KEY, { done: result }) || write(RUN_KEY, null));
+      setRunSaved(accessible && (write(RUN_KEY, { done: result }) || write(RUN_KEY, null)));
       setRunState(null);
       setDone(result);
       open.current = { run: null, done: result };
@@ -210,6 +216,25 @@ export function App({ now = realNow }: { now?: () => number }) {
     const added = "Added. Your progress from both devices is here now.";
     const failed = "Could not save the session. Check browser storage and try again.";
     const kept = "Progress merged. Kept the newer round on this device.";
+    const local = run ?? done;
+    const previous = read(RUN_KEY);
+    // Do not overwrite a change whose storage event has not arrived yet.
+    if (runSaved && JSON.stringify(previous) !== JSON.stringify(run ?? (done && { done })))
+      return "The round changed in another tab. Reload this page and try again.";
+    if (!data.round && local?.mode === "mock") {
+      // A later study round can leave just the score. Its answers cannot be reconstructed.
+      const mark = data.progress.mocks.find((m) => m.round === (local.id ?? local.ends));
+      const difference = (mark?.revision ?? 0) - (local.revision ?? 0);
+      if (mark && (difference > 0 || (difference === 0 && (run || mark.at < (local.finishedAt ?? local.ends))))) {
+        if (!write(RUN_KEY, null)) return failed;
+        if (!add(data.progress)) {
+          setRunSaved(write(RUN_KEY, previous));
+          return failed;
+        }
+        close();
+        return "This mock was already scored. See Your last mock tests on Today.";
+      }
+    }
     if (run?.mode === "mock") {
       const round = run.id ?? run.ends;
       const score = data.progress.mocks.find((m) => m.round === round);
@@ -225,12 +250,7 @@ export function App({ now = realNow }: { now?: () => number }) {
     let { run: next, finished } = data.round;
     if (next.mode === "mock" && next.ends > now() + EXAM.minutes * 60_000)
       return "Check the date and time on both devices, then copy again. A mock cannot have more than 45 minutes left.";
-    const local = run ?? done;
     const same = local && sameRound(local, next);
-    const previous = read(RUN_KEY);
-    // Do not overwrite a change whose storage event has not arrived yet.
-    if (runSaved && JSON.stringify(previous) !== JSON.stringify(run ?? (done && { done })))
-      return "The round changed in another tab. Reload this page and try again.";
     if (run && !same) return "Finish or stop the open round here first. Then paste or add the file again.";
     // Compare open revisions before an expired copy can generate a second grade.
     if (same && run && (run.revision ?? 0) > (next.revision ?? 0)) return add(data.progress) ? kept : failed;
@@ -248,10 +268,14 @@ export function App({ now = realNow }: { now?: () => number }) {
       data.progress = gradeMock(data.progress, next, next.ends);
     }
     const olderReview = done && finished && !same && (done.finishedAt ?? 0) > (next.finishedAt ?? 0);
+    // A tied score merge keeps the local grade. Keep its matching review too.
+    const finishedAt = next.finishedAt ?? next.ends;
+    const tied = scored && (scored.revision ?? 0) === (next.revision ?? 0);
     const olderMock =
       scored &&
       ((scored.revision ?? 0) > (next.revision ?? 0) ||
-        ((scored.revision ?? 0) === (next.revision ?? 0) && scored.at < (next.finishedAt ?? next.ends)));
+        (tied && scored.at < finishedAt) ||
+        (tied && scored.at === finishedAt && ((same && done) || scored.right !== score(next.items))));
     if (
       olderMock ||
       olderReview ||
@@ -335,7 +359,7 @@ export function App({ now = realNow }: { now?: () => number }) {
               ))}
             </nav>
           )}
-          {(saved === "off" || (run && !runSaved)) && <p className="notice">{SAVED.off}</p>}
+          {(saved === "off" || ((run || done) && !runSaved)) && <p className="notice">{SAVED.off}</p>}
           {run && !testing && swap && (
             <div className="ask" role="alertdialog" aria-labelledby="swap-title">
               <p id="swap-title">

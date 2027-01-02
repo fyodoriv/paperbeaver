@@ -72,6 +72,8 @@ The app merges study history, guesses, scores, dates, place and checklist ticks.
 to each question or setting wins. Keep the copy private. It contains no documents or application answers.
 If a different round is open, finish or stop it first. Use automatic time on both devices.
 A mock keeps its original deadline, even while you switch. A late return shows the score.
+If the other device has already moved on to practice, its copy may contain only the score.
+Look under **Your last mock tests** on Today. An older copy cannot reopen that finished test.
 
 ## Features
 
