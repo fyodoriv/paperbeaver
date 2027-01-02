@@ -3,7 +3,8 @@ import { type HTMLMotionProps, m } from "motion/react";
 import { forwardRef, type ReactNode, useState } from "react";
 
 type ButtonProps = HTMLMotionProps<"button"> & { kind?: "main" | "plain" | "quiet" | "option" };
-const press = { whileHover: { y: -1 }, whileTap: { scale: 0.98 }, transition: { duration: 0.15 } };
+// CSS changes colour on hover. Moving the hit area would drop the pointer at the bottom edge.
+const press = { whileTap: { scale: 0.98 }, transition: { duration: 0.15 } };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({ kind = "plain", className = "", ...rest }, ref) => (
   <m.button

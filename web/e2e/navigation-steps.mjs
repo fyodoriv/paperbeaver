@@ -256,6 +256,20 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await tap("Take a mock test");
       const radios = p.getByRole("radio");
       const first = await question();
+      if (desktop) {
+        const stop = control("Stop the test");
+        const box = await stop.boundingBox();
+        // A button that lifts on hover can lose the pointer and jump back every frame.
+        await p.mouse.move(box.x + 12, Math.ceil(box.y + box.height) - 1);
+        const stable = await stop.evaluate(async (button, y) => {
+          for (let i = 0; i < 10; i++) {
+            await new Promise(requestAnimationFrame);
+            if (Math.abs(button.getBoundingClientRect().y - y) > 0.1) return false;
+          }
+          return true;
+        }, box.y);
+        await check(stable, "the stop button moved away from the pointer at its bottom edge");
+      }
       await tap("Flag for review");
       await tap("Skip");
       await p.getByRole("button", { name: "Question 1, unanswered, flagged" }).click();
