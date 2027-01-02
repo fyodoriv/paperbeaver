@@ -266,6 +266,9 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
         await check(await radios.nth(1).isChecked(), "arrow key did not change the mock answer");
         await p.keyboard.press("1");
         await check(await radios.first().isChecked(), "number key did not change the mock answer");
+        await p.keyboard.press("ArrowDown");
+        await check(await radios.nth(1).isChecked(), "arrow key started from the old answer after a number key");
+        await p.keyboard.press("1");
       }
       await tap("Next");
       await p.getByRole("button", { name: "Question 1, answered, flagged" }).click();

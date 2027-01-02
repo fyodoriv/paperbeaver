@@ -122,6 +122,7 @@ test("a mock lets me flag a blank, jump back and change an answer without hints 
   expect(asked()).toBe(first);
   expect(screen.getByRole("button", { name: "Flag for review", pressed: true })).toBeTruthy();
   fireEvent.keyDown(window, { key: "2" });
+  expect(document.activeElement).toBe(screen.getByRole("radio", { checked: true }));
   expect(screen.getByRole("button", { name: "Question 1, answered, flagged" })).toBeTruthy();
   expect(page()).not.toContain(first.why);
   click("Flag for review");

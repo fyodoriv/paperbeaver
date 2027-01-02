@@ -224,6 +224,7 @@ export function Session({
   const count = run.items.filter((x) => x.pick !== null).length;
   const blank = run.items.length - count;
   const heading = useRef<HTMLHeadingElement>(null);
+  const options = useRef<HTMLFieldSetElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
   // A question moves the buttons: the rest of a double tap must not press one. Its buttons wait 0.5 s.
@@ -290,8 +291,11 @@ export function Session({
   keys.current = (e) => {
     if (e.target instanceof HTMLInputElement && e.target.type !== "radio") return;
     if (asking || e.metaKey || e.ctrlKey || e.altKey) return;
-    const o = it.options[Number(e.key) - 1];
-    if (o && !shown) pick(o);
+    const index = Number(e.key) - 1;
+    if (shown || !it.options[index]) return;
+    // Use the same control as a click so the next arrow key starts at this answer.
+    if (mock) options.current?.querySelectorAll("input")[index]?.click();
+    else pick(it.options[index]);
   };
   useEffect(() => {
     const on = (e: KeyboardEvent) => keys.current(e);
@@ -328,7 +332,7 @@ export function Session({
           <h2 className="question" id="question" ref={heading} tabIndex={-1}>
             {q.q}
           </h2>
-          <fieldset className="options" disabled={!!asking} aria-labelledby="question">
+          <fieldset ref={options} className="options" disabled={!!asking} aria-labelledby="question">
             <legend>Select one answer</legend>
             {it.options.map((o, i) => {
               const label = (
