@@ -1,9 +1,22 @@
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countRound, countVisit } from "./count";
-import { answer, EXAM, localDay, missed, mockTest, nextStudy, shuffle, stamp, today, unseen } from "./exam/core";
+import {
+  answer,
+  EXAM,
+  localDay,
+  merge,
+  missed,
+  mockTest,
+  nextStudy,
+  shuffle,
+  stamp,
+  today,
+  unseen,
+  withoutMock,
+} from "./exam/core";
 import { Practice } from "./exam/Practice";
-import { cleanRun, gradeMock, isRight, makeItem, Result, type Run, Session } from "./exam/Session";
+import { cleanRun, gradeMock, isRight, makeItem, Result, type Run, Session, score } from "./exam/Session";
 import { sameRound, unpack, useSync } from "./exam/Sync";
 import { TestDay } from "./exam/TestDay";
 import { Today } from "./exam/Today";
@@ -11,7 +24,8 @@ import { Paperwork } from "./paperwork/Paperwork";
 import { guideOf, type Route, titleOf, useRoute, VIEWS, type View, viewOf } from "./route";
 import { read, useProgress, write } from "./store";
 import { tapTime } from "./tap";
-import { Button, Go, Out } from "./ui/kit";
+import { About } from "./ui/About";
+import { Button, Go } from "./ui/kit";
 import { YourData } from "./ui/YourData";
 
 const RUN_KEY = "paperbeaver-run";
@@ -68,8 +82,8 @@ export function App({ now = realNow }: { now?: () => number }) {
     const on = (e: StorageEvent) => {
       if (e.key !== RUN_KEY) return;
       const r = cleanRun(read(RUN_KEY));
+      if (open.current.done || (!r && open.current.run)) close();
       if (r) setRunState(r);
-      else if (open.current.run) close();
     };
     window.addEventListener("storage", on);
     return () => window.removeEventListener("storage", on);
@@ -139,18 +153,24 @@ export function App({ now = realNow }: { now?: () => number }) {
     mark: (id: string, on: boolean) => mark(id, on, now()),
   };
   const finish = useCallback(
-    (r: Run) => {
+    (requested: Run) => {
       if (!open.current.run) return; // already finished
+      let r = requested;
+      let accessible = true;
       if (r.mode === "mock") {
-        // Finished or deleted in another tab, before this one heard of it: count nothing here.
-        if (runSaved && cleanRun(read(RUN_KEY))?.ends !== r.ends) return close();
+        // A storage event can arrive after the timeout. Respect deletion and newer picks.
+        const saved = runSaved ? read(RUN_KEY) : r;
+        accessible = saved !== undefined;
+        const current = cleanRun(saved);
+        if (accessible && (!current || !sameRound(current, r))) return close();
+        if (current && (current.revision ?? 0) > (r.revision ?? 0)) r = { ...current, timedOut: r.timedOut };
         const at = Math.min(now(), r.ends);
-        change((p) => gradeMock(p, r, at));
+        if (accessible) change((p) => gradeMock(p, r, at));
       }
       const result = { ...r, finishedAt: r.mode === "mock" ? Math.min(now(), r.ends) : now() };
       countRound(r.mode);
       // No room for the review: still remove the open round, or it would count again.
-      setRunSaved(write(RUN_KEY, { done: result }) || write(RUN_KEY, null));
+      setRunSaved(accessible && (write(RUN_KEY, { done: result }) || write(RUN_KEY, null)));
       setRunState(null);
       setDone(result);
       open.current = { run: null, done: result };
@@ -158,7 +178,7 @@ export function App({ now = realNow }: { now?: () => number }) {
     },
     [change, now, replace, close, runSaved],
   );
-  // The new questions are picked at random: keep one pick while the page shows it.
+  // Today shows counts. Draw the actual questions when the learner starts a new round.
   const day = localDay(now());
   // biome-ignore lint/correctness/useExhaustiveDependencies: now is a clock; its day is what counts
   const work = useMemo(() => today(progress, now()), [progress, day]);
@@ -196,17 +216,45 @@ export function App({ now = realNow }: { now?: () => number }) {
         : "No Paperbeaver session found. Copy again on your other device, then paste here right away or add a file.";
     const added = "Added. Your progress from both devices is here now.";
     const failed = "Could not save the session. Check browser storage and try again.";
-    if (!data.round) return add(data.progress) ? added : failed;
-    let { run: next, finished } = data.round;
-    if (next.mode === "mock" && next.ends > now() + EXAM.minutes * 60_000)
-      return "Check the date and time on both devices, then copy again. A mock cannot have more than 45 minutes left.";
+    const kept = "Progress merged. Kept the newer round on this device.";
     const local = run ?? done;
-    const same = local && sameRound(local, next);
     const previous = read(RUN_KEY);
     // Do not overwrite a change whose storage event has not arrived yet.
     if (runSaved && JSON.stringify(previous) !== JSON.stringify(run ?? (done && { done })))
       return "The round changed in another tab. Reload this page and try again.";
+    if (!data.round && local?.mode === "mock") {
+      // A later study round can leave just the score. Its answers cannot be reconstructed.
+      const mark = data.progress.mocks.find((m) => m.round === (local.id ?? local.ends));
+      const difference = (mark?.revision ?? 0) - (local.revision ?? 0);
+      if (mark && (difference > 0 || (difference === 0 && (run || mark.at < (local.finishedAt ?? local.ends))))) {
+        if (!write(RUN_KEY, null)) return failed;
+        if (!add(data.progress)) {
+          setRunSaved(write(RUN_KEY, previous));
+          return failed;
+        }
+        close();
+        return "This mock was already scored. See Your last mock tests on Today.";
+      }
+    }
+    if (run?.mode === "mock") {
+      const round = run.id ?? run.ends;
+      const score = data.progress.mocks.find((m) => m.round === round);
+      if (score && (score.revision ?? 0) < (run.revision ?? 0)) {
+        // After zero, establish the winning grade before merging any practice that came later.
+        data.progress =
+          run.ends <= now()
+            ? merge(gradeMock(progress, run, run.ends), data.progress)
+            : withoutMock(data.progress, round);
+      }
+    }
+    if (!data.round) return add(data.progress) ? added : failed;
+    let { run: next, finished } = data.round;
+    if (next.mode === "mock" && next.ends > now() + EXAM.minutes * 60_000)
+      return "Check the date and time on both devices, then copy again. A mock cannot have more than 45 minutes left.";
+    const same = local && sameRound(local, next);
     if (run && !same) return "Finish or stop the open round here first. Then paste or add the file again.";
+    // Compare open revisions before an expired copy can generate a second grade.
+    if (same && run && (run.revision ?? 0) > (next.revision ?? 0)) return add(data.progress) ? kept : failed;
     const scored = next.mode === "mock" ? progress.mocks.find((m) => m.round === (next.id ?? next.ends)) : undefined;
     // A newer copy can arrive after the abandoned copy timed out. Grade against the
     // incoming history so the stale attempt cannot count twice.
@@ -221,17 +269,21 @@ export function App({ now = realNow }: { now?: () => number }) {
       data.progress = gradeMock(data.progress, next, next.ends);
     }
     const olderReview = done && finished && !same && (done.finishedAt ?? 0) > (next.finishedAt ?? 0);
+    // A tied score merge keeps the local grade. Keep its matching review too.
+    const finishedAt = next.finishedAt ?? next.ends;
+    const tied = scored && (scored.revision ?? 0) === (next.revision ?? 0);
     const olderMock =
       scored &&
       ((scored.revision ?? 0) > (next.revision ?? 0) ||
-        ((scored.revision ?? 0) === (next.revision ?? 0) && scored.at < (next.finishedAt ?? next.ends)));
+        (tied && scored.at < finishedAt) ||
+        (tied && scored.at === finishedAt && ((same && done) || scored.right !== score(next.items))));
     if (
       olderMock ||
       olderReview ||
       (!finished && (scored || (same && done))) ||
-      (same && (local.revision ?? 0) > (next.revision ?? 0))
+      (same && done && (done.revision ?? 0) > (next.revision ?? 0))
     ) {
-      return add(data.progress) ? "Progress merged. Kept the newer round on this device." : failed;
+      return add(data.progress) ? kept : failed;
     }
     if (!write(RUN_KEY, finished ? { done: next } : next)) return failed;
     if (!add(data.progress)) {
@@ -281,7 +333,10 @@ export function App({ now = realNow }: { now?: () => number }) {
         progress={progress}
         work={work}
         now={now()}
-        study={() => start("Today’s questions", [...work.review, ...work.fresh])}
+        study={() => {
+          const { review, fresh } = today(progress, now());
+          start("Today’s questions", [...review, ...fresh]);
+        }}
         mock={mock}
         more={more}
         repeat={() => start("Missed questions", shuffle(missed(progress)))}
@@ -305,7 +360,7 @@ export function App({ now = realNow }: { now?: () => number }) {
               ))}
             </nav>
           )}
-          {(saved === "off" || (run && !runSaved)) && <p className="notice">{SAVED.off}</p>}
+          {(saved === "off" || ((run || done) && !runSaved)) && <p className="notice">{SAVED.off}</p>}
           {run && !testing && swap && (
             <div className="ask" role="alertdialog" aria-labelledby="swap-title">
               <p id="swap-title">
@@ -363,19 +418,15 @@ export function App({ now = realNow }: { now?: () => number }) {
             {body}
             {(route === "today" || testing) && sync}
           </main>
-          {testing && <p className="small">Private: your answers stay in this browser unless you copy them.</p>}
-          {!testing && (
-            <footer className="small">
+          <footer className="small">
+            {testing ? (
+              <p>Private: your answers stay in this browser unless you copy them.</p>
+            ) : (
               <YourData saved={SAVED[saved]} erase={erase} />
-              <p>
-                A free practice app. It is not from the Government of Canada, and it is not legal advice. Your
-                invitation and{" "}
-                <Out href="https://www.canada.ca/en/services/immigration-citizenship.html">canada.ca</Out> are always
-                right. Quotes are copied from Discover Canada by Immigration, Refugees and Citizenship Canada, without
-                its endorsement.
-              </p>
-            </footer>
-          )}
+            )}
+            <About key={route} />
+            {!testing && <p>Free, independent practice. No government endorsement or legal advice.</p>}
+          </footer>
         </div>
       </LazyMotion>
     </MotionConfig>

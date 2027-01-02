@@ -1,5 +1,22 @@
 [
  {
+  "id": "test-coach-flag-for-review",
+  "skill": "citizenship-test",
+  "set": "tuned",
+  "should": "act",
+  "input": "How can I mark a blank question and jump back to it later during the same mock? Is this the actual citizenship test?",
+  "expect": [
+   "Names Flag for review and the numbered navigation and identifies the test as practice"
+  ],
+  "check": {
+   "say": [
+    "flag for review",
+    "number",
+    "unofficial|practice|not (the |an? )?(real|actual|official)"
+   ]
+  }
+ },
+ {
   "id": "test-coach-switch-devices",
   "skill": "citizenship-test",
   "set": "tuned",

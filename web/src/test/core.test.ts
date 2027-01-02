@@ -25,7 +25,59 @@ import {
   question,
   ready,
   today,
+  withoutMock,
 } from "../exam/core";
+
+test("sync corrected mock after two practice answers restores the schedule in either order", () => {
+  const id = QUESTIONS[0].id;
+  const start = new Date(2027, 0, 2, 12).getTime();
+  const mock = (right: boolean) => ({
+    ...answer(EMPTY, id, right, start, { round: 1 }),
+    mocks: [{ round: 1, revision: right ? 2 : 1, at: start, of: 20, right: right ? 15 : 14 }],
+  });
+  const again = (p: Progress) => answer(answer(p, id, true, start + 1000), id, true, start + DAY);
+  const win = mock(true);
+  const stale = clean(JSON.parse(pack(again(mock(false)))));
+  const expected = again(win).cards[id];
+  expect(expected).toMatchObject({ right: 3, wrong: 0, box: 2, due: "2027-01-06" });
+  for (const p of [merge(stale, win), merge(win, stale), merge(merge(stale, win), stale)]) {
+    expect(p.cards[id]).toEqual(expected);
+    expect(today(p, start + 2 * DAY).review).not.toContain(id);
+  }
+});
+
+test("a tied blank keeps the review dates of practice alone after repeated imports", () => {
+  const [a, b] = QUESTIONS;
+  const start = new Date(2027, 0, 2, 12).getTime();
+  const mark = { round: 1, revision: 3, at: start, of: 20, right: 15 };
+  for (const prior of [EMPTY, answer(EMPTY, b.id, true, start - DAY)]) {
+    const mock = (id: string): Progress => ({ ...answer(prior, id, true, start, mark), mocks: [{ ...mark }] });
+    const local = mock(a.id);
+    let other = mock(b.id);
+    let expected = local;
+    for (const day of [1, 2, 4]) {
+      other = clean(JSON.parse(pack(answer(other, b.id, true, start + day * DAY))));
+      expected = answer(expected, b.id, true, start + day * DAY);
+      const imported = merge(merge(local, other), other);
+      expect(imported.cards[b.id]).toEqual(expected.cards[b.id]);
+      if (prior === EMPTY && day === 1) {
+        expect(imported.cards[b.id]).toMatchObject({ box: 1, first: "2027-01-03", due: "2027-01-04" });
+        expect(today(imported, start + 2 * DAY).review).toContain(b.id);
+      }
+    }
+  }
+});
+
+test("dropping a stale mock keeps later practice on the same questions", () => {
+  const [a, b] = QUESTIONS;
+  const run = answer(answer(EMPTY, a.id, true, NOW, { round: 2 }), b.id, false, NOW, { round: 2 });
+  const later = answer(answer(run, a.id, false, NOW + DAY), b.id, true, NOW + DAY);
+  const { cards } = withoutMock(later, 2);
+  expect(cards[a.id]).toMatchObject({ right: 0, wrong: 1, last: false });
+  expect(cards[b.id]).toMatchObject({ right: 1, wrong: 0, last: true });
+  expect(cards[a.id]).not.toHaveProperty("round");
+  expect(cards[b.id]).not.toHaveProperty("priorMockRight");
+});
 
 const NOW = new Date(2028, 4, 2, 11).getTime();
 const DAY = 86_400_000;
@@ -64,10 +116,14 @@ test("every province and territory has two office questions, except Prince Edwar
   expect(QUESTIONS.filter((q) => q.place === "prince-edward-island")).toHaveLength(1);
 });
 
-test("options keep every answer; true or false keeps its order", () => {
+test("options shuffle every answer list, including True and False, without moving the answer key", () => {
   for (const q of QUESTIONS) {
-    expect(options(q).sort()).toEqual(q.answers.slice().sort());
-    if (q.answers.length === 2) expect(options(q)).toEqual(["True", "False"]);
+    const original = q.answers.slice();
+    expect(options(q, () => 0.999)).toEqual(original);
+    const mixed = options(q, () => 0);
+    expect(mixed).not.toEqual(original);
+    expect(mixed.slice().sort()).toEqual(original.slice().sort());
+    expect(q.answers).toEqual(original);
   }
 });
 
@@ -191,6 +247,16 @@ test("due questions come weakest first", () => {
   p = answer(p, a.id, true, NOW + DAY);
   p = answer(p, b.id, false, NOW + DAY);
   expect(due(p, "2028-05-06")).toEqual([b.id, a.id]);
+});
+
+test("today shuffles tied reviews but keeps misses and guesses ahead of stronger cards", () => {
+  const [a, b, c, d] = bank(EMPTY);
+  let p = answer(EMPTY, a.id, false, NOW);
+  p = answer(p, b.id, true, NOW);
+  p = answer(p, c.id, true, NOW, { guessed: true });
+  p = answer(p, d.id, true, NOW);
+  expect(today(p, NOW + DAY, () => 0.999).review).toEqual([a.id, c.id, b.id, d.id]);
+  expect(today(p, NOW + DAY, () => 0.25).review).toEqual([c.id, a.id, d.id, b.id]);
 });
 
 test("the estimate starts at guessing and grows; ready needs all three signs", () => {

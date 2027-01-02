@@ -28,6 +28,11 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
   scores and times; test-day and paperwork ticks; your two plan dates; the province or territory you chose (or Toronto).
 - **Where**: in this browser (`localStorage`). A running test is kept there too, so a refresh keeps it.
   So is your last finished round, until you start another one, so a refresh keeps its review list.
+  Each question can keep a count of review days and the schedule it would have without its most
+  recent mock grade. The schedule includes the review level, first study day, last answer time
+  and guess mark. It travels with a manual transfer so a blank on another device can replace a
+  grade without delaying later practice. A new mock answer replaces this backup.
+  If the browser blocks storage at timeout, the result stays on the open page only.
 - **Sending is blocked**: the page carries a content security policy. The browser then refuses
   connections, forms, frames and files from every address except the counter below.
   `tests/e2e/us-02-private.sh` proves it.
@@ -40,12 +45,14 @@ The data folder is, in this order: `PAPERBEAVER_PRIVATE` (tests), the `data` set
 - **Extensions**: a browser extension that you
   installed can read any page, this one too.
 - **Sync devices** works only when you ask. You can copy a session to the clipboard or save a file.
-  Both contain study history, the open round or last review, choices, guesses, scores, dates,
+  Both contain study history, the open round or last review, choices, flags, guesses, scores, dates,
   place and checklist ticks. They contain no tracker data. The app reads clipboard text only when
   you paste. Your clipboard or file service may share that copy with other devices.
   Clipboard history apps may retain the text. Paste only into Paperbeaver. No session data goes in a link or to the counter.
 - **Guesses** stay with your answers. Random numbers identify a round and each attempt in browser
   storage and your copies. They keep an older review from changing a later guess.
+- **Review flags** belong to one mock. They stay with its saved questions and shuffled choices
+  until you discard the mock or replace its results. They do not enter the study history.
 - **The website** is hosted by GitHub Pages. GitHub sees your IP address when you open it, as any host
   does ([its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
   GitHub gives us no list of visitors.

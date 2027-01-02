@@ -9,7 +9,7 @@ body:
     id: what
     attributes:
       label: What is wrong?
-      description: Copy the question or the step.
+      description: Quote only the paperbeaver practice question or step. Never share real test content or feedback from a test session.
     validations:
       required: true
   - type: input

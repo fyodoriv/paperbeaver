@@ -13,6 +13,7 @@ import {
   QUESTIONS,
   type Question,
 } from "../exam/core";
+import type { Run } from "../exam/Session";
 import { ACTIONS, GUIDES } from "../paperwork/Paperwork";
 
 const NOW = new Date(2028, 4, 2, 11).getTime();
@@ -56,7 +57,7 @@ const asked = () => {
 };
 const right = () => asked().answers;
 const choose = (text: string) =>
-  fireEvent.click(screen.getAllByRole("button").find((b) => b.children[1]?.textContent === text) as HTMLElement);
+  fireEvent.click(screen.queryByRole("radio", { name: text }) ?? screen.getByRole("button", { name: text }));
 
 /** Each card holds its question and reason, in order. A right one shows its answer once. */
 const explains = (cards: Element[], questions: Question[], got = true) => {
@@ -93,6 +94,104 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+test("About explains public sources and test rules without changing a mock", () => {
+  render(<App now={now} />);
+  const openAbout = () => {
+    const label = screen.getByText("About paperbeaver");
+    fireEvent.click(label);
+    const details = label.closest("details");
+    expect(details?.open).toBe(true);
+    return details as HTMLDetailsElement;
+  };
+  const about = openAbout();
+  const text = about.textContent ?? "";
+  for (const phrase of [
+    "independent",
+    "public",
+    "copy or reconstruct",
+    "feedback from real test sessions",
+    "confidential",
+    "study materials",
+    "Copyright Act",
+    "official symbols",
+    "endorse",
+  ])
+    expect(text.toLowerCase()).toContain(phrase.toLowerCase());
+  const links = Array.from(about.querySelectorAll("a"), (a) => new URL(a.href));
+  for (const suffix of [
+    "/test/study.html",
+    "/test/online.html",
+    "/read-online.html",
+    "/read-online/notice.html",
+    "/transparency/terms.html",
+    "/C-42/section-3.html",
+    "/C-42/section-27.html",
+  ]) {
+    expect(links.some((link) => link.pathname.endsWith(suffix))).toBe(true);
+  }
+  expect(
+    links.every((link) => ["https://www.canada.ca", "https://laws-lois.justice.gc.ca"].includes(link.origin)),
+  ).toBe(true);
+  click("Take a mock test");
+  choose(right()[0]);
+  const saved = localStorage.getItem("paperbeaver-run");
+  expect(openAbout().textContent).toBe(text);
+  fireEvent.click(screen.getByText("About paperbeaver"));
+  expect(localStorage.getItem("paperbeaver-run")).toBe(saved);
+  expect(screen.getByRole("radio", { checked: true })).toBeTruthy();
+});
+
+test("an unofficial round stays labelled in practice and in the results", () => {
+  render(<App now={now} />);
+  click("Practice");
+  click(/The economy/);
+  expect(screen.getByText(/Not an official test/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Flag for review" })).toBeNull();
+  while (screen.queryByRole("button", { name: "Next" })) {
+    choose(right()[0]);
+    click("Next");
+  }
+  choose(right()[0]);
+  click("Finish");
+  expect(screen.getByText(/Not an official test/)).toBeTruthy();
+});
+
+test("a mock lets me flag a blank, jump back and change an answer without hints or losing the clock", () => {
+  render(<App now={now} />);
+  click("Take a mock test");
+  expect(screen.getByText(/Not an official test/)).toBeTruthy();
+  const first = asked();
+  click("Flag for review");
+  click("Skip");
+  choose(right()[1]);
+  click("I guessed");
+  const second = asked();
+  click("Question 1, unanswered, flagged");
+  expect(asked()).toBe(first);
+  expect(screen.getByRole("button", { name: "Flag for review", pressed: true })).toBeTruthy();
+  fireEvent.keyDown(window, { key: "2" });
+  expect(document.activeElement).toBe(screen.getByRole("radio", { checked: true }));
+  expect(screen.getByRole("button", { name: "Question 1, answered, flagged" })).toBeTruthy();
+  expect(page()).not.toContain(first.why);
+  click("Flag for review");
+  time += 60_000;
+  click("Question 2, answered");
+  expect(asked()).toBe(second);
+  expect(screen.getByRole("button", { name: "I guessed", pressed: true })).toBeTruthy();
+  expect(screen.getByRole("timer").textContent).toBe("44:00 left");
+  choose(second.answers[0]);
+  click("Question 20, unanswered");
+  click("Finish");
+  expect(page()).toContain("18 questions have no answer");
+  expect(page()).not.toContain(second.why);
+  expect(page()).not.toContain("Right answer");
+  expect(localStorage.getItem("paperbeaver-progress")).toBeNull();
+  beat();
+  click("Keep going");
+  click("Question 2, answered");
+  expect(screen.getByRole("radio", { name: second.answers[0], checked: true })).toBeTruthy();
+});
+
 test("a full mock test: no hints during it, pass mark and review after it", () => {
   render(<App now={now} />);
   click("Take a mock test");
@@ -114,6 +213,7 @@ test("a full mock test: no hints during it, pass mark and review after it", () =
   beat();
   click("Finish and see the score");
   expect(screen.getByRole("heading", { name: "You passed this mock test" })).toBeTruthy();
+  expect(screen.getByText(/Not an official test/)).toBeTruthy();
   expect(screen.getByText("15 of 20")).toBeTruthy();
   expect(screen.getAllByText(/^Your answer:/)).toHaveLength(5);
   expect(headings()).toEqual(["Review what you missed (5)", "Review what you got right (15)"]);
@@ -267,21 +367,26 @@ test("a refresh in the middle keeps the test, its answers and its clock", () => 
   render(<App now={now} />);
   expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(first);
   expect(screen.getByRole("timer").textContent).toBe("44:00 left");
-  expect(document.querySelectorAll("[aria-pressed=true]")).toHaveLength(1);
+  expect(screen.getByRole("radio", { name: right()[0], checked: true })).toBeTruthy();
 });
 
-test("the timer warns at 5 minutes and ends the test on the last question", () => {
+test("the timer warns at 5 minutes and ends with all twenty missed on the last question", () => {
   vi.useFakeTimers();
   render(<App now={now} />);
   click("Take a mock test");
   for (let i = 0; i < 19; i++) click("Skip");
-  time += 41 * 60_000;
+  time += 40 * 60_000 - 1;
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(screen.queryByText("5 minutes or less left.")).toBeNull();
+  time++;
   act(() => void vi.advanceTimersByTime(1000));
   expect(screen.getByText("5 minutes or less left.")).toBeTruthy();
   time += 5 * 60_000;
   act(() => void vi.advanceTimersByTime(1000));
   expect(screen.getByText(/Time is up/)).toBeTruthy();
   expect(screen.getByText("0 of 20")).toBeTruthy();
+  expect(headings()).toEqual(["Review what you missed (20)"]);
+  expect(screen.getAllByRole("article")).toHaveLength(20);
 });
 
 test("practice shows the reason at once and brings a miss back at the end", () => {
@@ -996,6 +1101,356 @@ function devices() {
   };
 }
 
+/** Save a mock at the pass boundary. Question 15 decides the verdict. */
+function boundaryMock(passing: boolean) {
+  const d = devices();
+  click("Take a mock test");
+  const run: Run = d.round();
+  run.at = 14;
+  for (const [i, item] of run.items.slice(0, 15).entries()) {
+    const q = QUESTIONS.find((x) => x.id === item.id) as Question;
+    item.pick = q.answers[i < 14 || passing ? 0 : 1];
+  }
+  d.open({ "paperbeaver-run": JSON.stringify(run) });
+  click("Continue");
+  return { d, run };
+}
+
+test.each(["click", "digit"])("deadline rejects late answers by %s at the pass boundary", (input) => {
+  for (const passing of [true, false]) {
+    for (const offset of [-1, 0, 100]) {
+      const { d, run } = boundaryMock(passing);
+      const answer = right()[passing ? 1 : 0];
+      time = run.ends + offset;
+      if (input === "click") choose(answer);
+      else fireEvent.keyDown(window, { key: String(run.items[14].options.indexOf(answer) + 1) });
+      if (offset < 0) {
+        expect(d.round().items[14].pick).toBe(answer);
+        time = run.ends;
+        d.open({ ...localStorage });
+        click("See the score");
+      }
+      const pass = offset < 0 ? !passing : passing;
+      expect(location.hash).toBe("#result");
+      expect(screen.getByText(/Time is up/)).toBeTruthy();
+      expect(screen.getByRole("heading", { name: pass ? "You passed this mock test" : "Not a pass yet" })).toBeTruthy();
+      expect(d.history().mocks).toMatchObject([{ right: pass ? 15 : 14, at: run.ends }]);
+      expect(d.round().done.items[14].pick).toBe(offset < 0 ? answer : run.items[14].pick);
+    }
+  }
+});
+
+test.each(["Stop the test", "Finish"])("expiry wins over confirmation of %s", (action) => {
+  const { d, run } = boundaryMock(true);
+  if (action === "Finish") click("Question 20, unanswered");
+  click(action);
+  beat();
+  time = run.ends + 10;
+  click(action === "Finish" ? "Finish and see the score" : "Stop without a score");
+  expect(location.hash).toBe("#result");
+  expect(screen.getByText(/Time is up/)).toBeTruthy();
+  expect(d.history().mocks).toMatchObject([{ right: 15, at: run.ends }]);
+  expect(d.round().done.items).toEqual(run.items);
+});
+
+test.each(["Stop the test", "Finish"])("cancelling the confirmation restores focus after %s", (action) => {
+  const { d } = boundaryMock(true);
+  if (action === "Finish") click("Question 20, unanswered");
+  click(action);
+  beat();
+  click("Keep going");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2 }));
+  expect(d.round().at).toBe(action === "Finish" ? 19 : 14);
+});
+
+test("shortcut preserves intended selection after Next, Back and on Sync controls", async () => {
+  const { d, run } = boundaryMock(true);
+  click("I guessed");
+  const first = d.round().items[14];
+  click("Next");
+  fireEvent.keyDown(window, { key: "1", repeat: true });
+  expect(d.round().items[15].pick).toBeNull();
+  click("Back");
+  const key = String(run.items[14].options.indexOf(right()[1]) + 1);
+  fireEvent.keyDown(window, { key, repeat: true });
+  expect(d.round().items[14]).toEqual(first);
+  await d.copy();
+  control("Copy session").focus();
+  fireEvent.keyDown(document.activeElement as Element, { key });
+  expect(d.round().items[14]).toEqual(first);
+});
+
+test("shortcut preserves intended selection and retry count in practice", async () => {
+  const d = devices();
+  click("Start today’s questions");
+  choose(right()[0]);
+  click("Next");
+  const before = d.round();
+  const key = String(before.items[1].options.indexOf(right()[1]) + 1);
+  fireEvent.keyDown(window, { key, repeat: true });
+  await d.copy();
+  fireEvent.keyDown(control("Copy session"), { key });
+  expect(d.round()).toEqual(before);
+});
+
+test.each(["active", "finished"])("sync stale copy before local timeout review (%s)", async (kind) => {
+  const { d, run } = boundaryMock(false);
+  const original = { ...localStorage };
+  let stale = await d.copy();
+  choose(right()[0]);
+  const current = { ...localStorage };
+  time = run.ends;
+  if (kind === "finished") {
+    d.open(original);
+    click("See the score");
+    stale = await d.copy();
+  }
+  d.open(current);
+  const extra = QUESTIONS.find((q) => !run.items.some((item) => item.id === q.id)) as Question;
+  const transfer = JSON.stringify(answer(JSON.parse(stale), extra.id, true, time));
+  await d.paste(transfer);
+  click("See the score");
+  const check = () => {
+    expect(d.history().mocks).toMatchObject([{ right: 15 }]);
+    const cards = d.history().cards;
+    for (const { id } of run.items.slice(0, 15)) expect(cards[id]).toMatchObject({ right: 1, wrong: 0 });
+    expect(cards[extra.id]).toMatchObject({ right: 1 });
+  };
+  check();
+  d.open({ ...localStorage });
+  await d.paste(transfer);
+  check();
+});
+
+test.each([false, true])(
+  "sync later practice before or after seeing the score (retry right: %s)",
+  async (rightAgain) => {
+    const { d, run } = boundaryMock(false);
+    const original = { ...localStorage };
+    const q = asked();
+    choose(q.answers[0]);
+    const corrected = { ...localStorage };
+    time = run.ends;
+    d.open(original);
+    click("See the score");
+    click("Back to today");
+    click("Practice");
+    click("Repeat missed questions");
+    time += 60_000;
+    choose(q.answers[rightAgain ? 0 : 1]);
+    click("Stop here");
+    d.open({ ...localStorage });
+    const practice = await d.copy();
+    const results = [];
+    for (const pasteFirst of [false, true]) {
+      d.open(corrected);
+      if (pasteFirst) await d.paste(practice);
+      click("See the score");
+      if (!pasteFirst) await d.paste(practice);
+      expect(d.history().mocks).toMatchObject([{ right: 15 }]);
+      const card = d.history().cards[q.id];
+      expect(card).toMatchObject({ right: rightAgain ? 2 : 1, wrong: rightAgain ? 0 : 1, last: rightAgain, t: time });
+      results.push(card);
+      click("Back to today");
+      expect(!!screen.queryByRole("button", { name: "Repeat 1 missed question" })).toBe(!rightAgain);
+    }
+    expect(results[1]).toEqual(results[0]);
+  },
+);
+
+/** Copy a score after leaving the mock review for another practice round. */
+async function completedCopy(passing: boolean) {
+  const { d, run } = boundaryMock(!passing);
+  const old = { ...localStorage };
+  const q = asked();
+  choose(q.answers[passing ? 0 : 1]);
+  click("Question 20, unanswered");
+  click("Finish");
+  beat();
+  click("Finish and see the score");
+  click("Keep studying");
+  click("Stop here");
+  d.open({ ...localStorage });
+  const copy = await d.copy();
+  expect(JSON.parse(copy).round).toBeUndefined();
+  d.open(old);
+  return { d, run, q, copy };
+}
+
+test.each([true, false])(
+  "progress-only transfer verdict: sync completed mock without active round (pass: %s)",
+  async (passing) => {
+    const { d, run, copy } = await completedCopy(passing);
+    time = run.ends;
+    await d.paste(copy);
+    const verdict = passing ? "15 of 20, pass" : "14 of 20, not yet";
+    expect(screen.getByText(verdict)).toBeTruthy();
+    expect(d.round()).toBeNull();
+    d.open({ ...localStorage });
+    expect(screen.queryByRole("button", { name: "See the score" })).toBeNull();
+    expect(screen.getByText(verdict)).toBeTruthy();
+    expect(d.history().mocks).toMatchObject([{ right: passing ? 15 : 14 }]);
+  },
+);
+
+test("sync completed mock cannot be graded twice", async () => {
+  const { d, q, copy } = await completedCopy(false);
+  click("Continue");
+  await d.paste(copy);
+  if (screen.queryByRole("button", { name: "Flag for review" })) {
+    click("Flag for review");
+    click("Question 20, unanswered");
+    click("Flag for review");
+    click("Finish");
+    beat();
+    click("Finish and see the score");
+  }
+  d.open({ ...localStorage });
+  expect(d.round()).toBeNull();
+  expect(d.history().mocks).toMatchObject([{ right: 14 }]);
+  expect(d.history().cards[q.id]).toMatchObject({ right: 0, wrong: 1 });
+  for (const { right, wrong } of Object.values(d.history().cards as Progress["cards"])) expect(right + wrong).toBe(1);
+});
+
+test.each([true, false])("stale tab timeout revision uses the stored answer (pass: %s)", (passing) => {
+  vi.useFakeTimers();
+  const { d, run } = boundaryMock(!passing);
+  run.revision = (run.revision ?? 0) + 1;
+  run.items[14].pick = right()[passing ? 0 : 1];
+  localStorage.setItem("paperbeaver-run", JSON.stringify(run));
+  time = run.ends;
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(d.round().done.items[14].pick).toBe(run.items[14].pick);
+  expect(d.history().mocks).toMatchObject([{ right: passing ? 15 : 14, revision: run.revision }]);
+});
+
+test("storage permission lost at timeout still shows the verdict", () => {
+  vi.useFakeTimers();
+  const { run } = boundaryMock(true);
+  const denied = () => {
+    throw new DOMException("Blocked", "SecurityError");
+  };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(denied);
+  time = run.ends;
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(screen.getByText("15 of 20")).toBeTruthy();
+  expect(screen.getByText(/Time is up/)).toBeTruthy();
+  expect(screen.getAllByText(/does not save your progress/).length).toBeGreaterThan(0);
+});
+
+test.each([true, false])(
+  "sync completed mock without round preserves verdict after local timeout (pass: %s)",
+  async (passing) => {
+    const { d, run, copy } = await completedCopy(passing);
+    time = run.ends;
+    d.open({ ...localStorage });
+    click("See the score");
+    click("Back to today");
+    await d.paste(copy);
+    await d.paste(copy);
+    expect(d.round()).toBeNull();
+    d.open({ ...localStorage });
+    expect(screen.getByText(passing ? "15 of 20, pass" : "14 of 20, not yet")).toBeTruthy();
+    expect(d.history().mocks).toMatchObject([{ right: passing ? 15 : 14 }]);
+  },
+);
+
+test("equal revision transfers keep the review and stored grades together", async () => {
+  const { d, run } = boundaryMock(false);
+  const original = { ...localStorage };
+  const q = asked();
+  click("Flag for review");
+  const flagged = { ...localStorage };
+  d.open(original);
+  click("Continue");
+  choose(q.answers[0]);
+  const corrected = { ...localStorage };
+  time = run.ends;
+  const finished = async (snapshot: Record<string, string>) => {
+    d.open(snapshot);
+    click("See the score");
+    return { copy: await d.copy(), saved: { ...localStorage } };
+  };
+  const a = await finished(flagged);
+  const b = await finished(corrected);
+  for (const [local, incoming] of [
+    [a, b],
+    [b, a],
+  ]) {
+    d.open(local.saved);
+    await d.paste(incoming.copy);
+    await d.paste(incoming.copy);
+    d.open({ ...localStorage });
+    const { mocks, cards } = d.history();
+    expect(mocks).toHaveLength(1);
+    const pass = mocks[0].right === 15;
+    expect(d.round().done.items[14].pick).toBe(q.answers[pass ? 0 : 1]);
+    expect(cards[q.id].last).toBe(pass);
+    expect(Object.keys(cards)).toHaveLength(15);
+  }
+});
+
+test("sync retires a superseded score in a second tab that still shows the result", async () => {
+  const { d, run, copy } = await completedCopy(false);
+  time = run.ends;
+  d.open({ ...localStorage });
+  click("See the score");
+  expect(screen.getByText("15 of 20")).toBeTruthy();
+  localStorage.removeItem("paperbeaver-run");
+  localStorage.setItem("paperbeaver-progress", copy);
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-run", newValue: null }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-progress", newValue: copy }));
+  });
+  expect(screen.queryByText("15 of 20")).toBeNull();
+  expect(screen.getByText("14 of 20, not yet")).toBeTruthy();
+});
+
+test("equal revision and score with different blanks still grade only the reviewed answers", async () => {
+  const { d, run } = boundaryMock(true);
+  const other: Run = d.round();
+  other.items[14].pick = null;
+  const sixteenth = other.items[15];
+  sixteenth.pick = (QUESTIONS.find((x) => x.id === sixteenth.id) as Question).answers[0];
+  time = run.ends;
+  const finish = async (r: Run) => {
+    d.open({ "paperbeaver-run": JSON.stringify(r) });
+    click("See the score");
+    return { saved: { ...localStorage }, copy: await d.copy() };
+  };
+  const a = await finish(run);
+  const b = await finish(other);
+  for (const [local, incoming] of [
+    [a, b],
+    [b, a],
+  ]) {
+    d.open(local.saved);
+    await d.paste(incoming.copy);
+    d.open({ ...localStorage });
+    const { cards, mocks } = d.history();
+    expect(mocks).toMatchObject([{ right: 15 }]);
+    const picked = (d.round().done as Run).items.filter((x) => x.pick !== null).map((x) => x.id);
+    expect(Object.keys(cards).sort()).toEqual(picked.sort());
+  }
+});
+
+test("sync a new revision dismisses a confirmation about the previous answers", async () => {
+  const { d } = boundaryMock(true);
+  const before = { ...localStorage };
+  click("Question 1, answered");
+  const newer = await d.copy();
+  d.open(before);
+  click("Continue");
+  click("Question 20, unanswered");
+  click("Finish");
+  await d.paste(newer);
+  expect(d.round().at).toBe(0);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getAllByRole("radio").every((radio) => !radio.matches(":disabled"))).toBe(true);
+});
+
 test("sync practice both ways keeps picks, guesses and progress and rejects an older round", async () => {
   const d = devices();
   localStorage.setItem("unrelated", "do not copy");
@@ -1030,12 +1485,14 @@ test("sync mock both ways preserves the deadline and pending guesses, then impor
   const first = asked();
   choose(first.answers[0]);
   click("I guessed");
+  click("Flag for review");
   const mac = { ...localStorage };
   const active = await d.copy();
   time += 60_000;
   d.open();
   await d.paste();
   expect(screen.getByRole("timer").textContent).toBe("44:00 left");
+  expect(screen.getByRole("button", { name: "Flag for review", pressed: true })).toBeTruthy();
   expect(control("I guessed").getAttribute("aria-pressed")).toBe("true");
   expect(page()).not.toContain(first.why);
   click("Next");

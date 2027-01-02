@@ -170,6 +170,10 @@ export interface Card {
   /** The most recent mock. After more practice, remember its contribution to the totals. */
   round?: number;
   priorMockRight?: boolean;
+  /** Review days advanced since that mock, until a miss or a guess starts a new streak. */
+  reviewSteps?: number;
+  /** Schedule if the retained copy of this mock left this question blank. */
+  practiceOnly?: { box: number; first: string; t: number; guessed: boolean };
   box: number;
   due: string;
   right: number;
@@ -247,14 +251,21 @@ export interface Choice {
   guessed?: boolean;
 }
 
+function nextBox(box: number | undefined, guessed: boolean, early: boolean, right: boolean) {
+  // A second right answer on the same day proves short memory only: the box stays.
+  // A confident answer after a guess starts a new streak, with one more review tomorrow.
+  const next = guessed ? 1 : (box ?? 0) + Number(!early);
+  return right ? Math.min(GAPS.length - 1, next) : 0;
+}
+
 /** The card after an answer. A miss goes back to the first box and returns tomorrow. */
 export function grade(card: Card | undefined, right: boolean, now: number, choice: Choice = {}): Card {
   const today = localDay(now);
-  // A second right answer on the same day proves short memory only: the box stays.
   const early = card !== undefined && localDay(card.t) === today;
-  // A confident answer after a guess starts a new streak, with one more review tomorrow.
-  const next = card?.guess?.on ? 1 : early ? card.box : (card?.box ?? 0) + 1;
-  const box = right ? Math.min(GAPS.length - 1, next) : 0;
+  const box = nextBox(card?.box, !!card?.guess?.on, early, right);
+  const steps = card?.priorMockRight === undefined ? 0 : card.reviewSteps;
+  const prior = card?.practiceOnly;
+  const t = stamp(now, card);
   return {
     box,
     due: addDays(today, GAPS[box]),
@@ -264,10 +275,23 @@ export function grade(card: Card | undefined, right: boolean, now: number, choic
     ...(right && typeof choice.attempt === "number" && { attempt: choice.attempt }),
     ...(right && choice.guessed === true && { guess: { on: true, t: now } }),
     ...(choice.round !== undefined
-      ? { round: choice.round }
-      : card?.round !== undefined && { round: card.round, priorMockRight: card.priorMockRight ?? card.last }),
+      ? {
+          round: choice.round,
+          ...(card && { practiceOnly: { box: card.box, first: card.first, t: card.t, guessed: !!card.guess?.on } }),
+        }
+      : card?.round !== undefined && {
+          round: card.round,
+          priorMockRight: card.priorMockRight ?? card.last,
+          practiceOnly: {
+            box: nextBox(prior?.box, !!prior?.guessed, !!prior && localDay(prior.t) === today, right),
+            first: prior?.first ?? today,
+            t,
+            guessed: !!choice.guessed,
+          },
+          ...(right && !card.guess?.on && steps !== undefined && { reviewSteps: steps + Number(!early) }),
+        }),
     first: card?.first ?? today,
-    t: stamp(now, card),
+    t,
   };
 }
 export const answer = (p: Progress, id: string, right: boolean, now: number, choice: Choice = {}): Progress => ({
@@ -280,7 +304,9 @@ export function markGuess(p: Progress, id: string, on: boolean, now: number): Pr
   const card = p.cards[id];
   if (!card?.last) return p;
   const guess = { on, t: stamp(now, card.guess) };
-  return { ...p, cards: { ...p.cards, [id]: { ...card, guess } } };
+  const practiceOnly =
+    card.practiceOnly && card.priorMockRight !== undefined ? { ...card.practiceOnly, guessed: on } : card.practiceOnly;
+  return { ...p, cards: { ...p.cards, [id]: { ...card, guess, practiceOnly } } };
 }
 
 export function shuffle<T>(list: readonly T[], random = Math.random): T[] {
@@ -291,10 +317,8 @@ export function shuffle<T>(list: readonly T[], random = Math.random): T[] {
   }
   return a;
 }
-const trueFalse = (q: Question) => q.answers.length === 2;
-/** The answers in the order shown: true or false keeps its order, others are mixed. */
-export const options = (q: Question, random = Math.random) =>
-  trueFalse(q) ? q.answers.slice().sort().reverse() : shuffle(q.answers, random);
+/** Shuffle once per attempt. The saved item keeps this order when the round resumes. */
+export const options = (q: Question, random = Math.random) => shuffle(q.answers, random);
 
 export const missed = (p: Progress) =>
   bank(p)
@@ -305,11 +329,13 @@ export const unseen = (p: Progress) =>
     .filter((q) => !p.cards[q.id])
     .map((q) => q.id);
 const priority = (c: Card) => (!c.last || c.guess?.on ? -1 : c.box);
-export const due = (p: Progress, today: string) =>
-  bank(p)
-    .filter((q) => p.cards[q.id]?.guess?.on || p.cards[q.id]?.due <= today)
+export function due(p: Progress, today: string, random = Math.random): string[] {
+  const review = bank(p).filter((q) => p.cards[q.id]?.guess?.on || p.cards[q.id]?.due <= today);
+  // The stable sort keeps the shuffled order within each priority.
+  return shuffle(review, random)
     .sort((a, b) => priority(p.cards[a.id]) - priority(p.cards[b.id]))
     .map((q) => q.id);
+}
 
 export interface Today {
   review: string[];
@@ -342,7 +368,7 @@ export function today(p: Progress, now: number, random = Math.random): Today {
       random,
     );
   const fresh = [...level(1), ...level(2)].slice(0, Math.max(0, goal - met));
-  return { review: due(p, day), fresh, met, goal };
+  return { review: due(p, day, random), fresh, met, goal };
 }
 
 export const STUDY_BATCH = 20;
@@ -466,6 +492,18 @@ export function clean(raw: unknown): Progress {
         ...(num(c.round) && {
           round: c.round,
           ...(typeof c.priorMockRight === "boolean" && { priorMockRight: c.priorMockRight }),
+          ...(num(c.reviewSteps) && Number.isInteger(c.reviewSteps) && { reviewSteps: c.reviewSteps }),
+          ...(num(c.practiceOnly?.box) &&
+            GAPS[c.practiceOnly.box] !== undefined &&
+            isDay(c.practiceOnly.first) &&
+            num(c.practiceOnly.t) && {
+              practiceOnly: {
+                box: c.practiceOnly.box,
+                first: c.practiceOnly.first,
+                t: c.practiceOnly.t,
+                guessed: c.practiceOnly.guessed === true,
+              },
+            }),
         }),
         first: c.first,
         t: c.t,
@@ -488,6 +526,35 @@ export function clean(raw: unknown): Progress {
   return { v: 1, cards, mocks, plan, ticks, place };
 }
 
+/** Remove one old mock contribution while keeping later practice. */
+function dropGrade(cards: Progress["cards"], id: string) {
+  const { priorMockRight, round: _round, reviewSteps: _steps, practiceOnly, ...practice } = cards[id];
+  if (priorMockRight === undefined) {
+    delete cards[id];
+    return;
+  }
+  if (priorMockRight) practice.right--;
+  else practice.wrong--;
+  // Older copies lack a separate schedule. One remaining answer is enough to rebuild it.
+  const schedule =
+    practiceOnly ?? (practice.right + practice.wrong === 1 ? grade(undefined, practice.last, practice.t) : null);
+  if (schedule) {
+    practice.first = schedule.first;
+    practice.box = schedule.box;
+    practice.due = addDays(localDay(practice.t), GAPS[schedule.box]);
+  }
+  cards[id] = practice;
+}
+
+/** A newer open round still owns this grade. Keep other rounds and later practice. */
+export function withoutMock(p: Progress, round: number): Progress {
+  const cards = { ...p.cards };
+  for (const [id, card] of Object.entries(cards)) {
+    if (card.round === round) dropGrade(cards, id);
+  }
+  return { ...p, cards, mocks: p.mocks.filter((m) => m.round !== round) };
+}
+
 /** Two devices' progress as one: the newest change of each item wins, no mock is lost. */
 export function merge(a: Progress, b: Progress): Progress {
   // A device left behind can time out. Keep one score and discard grades from the losing copy,
@@ -500,24 +567,38 @@ export function merge(a: Progress, b: Progress): Progress {
     if (!old || later(m, old) > 0) mocks.set(key(m), m);
   }
   const cards = (p: Progress, other: Progress) => {
-    const stale = new Set(
-      p.mocks.filter((m) => m.round !== undefined && later(mocks.get(key(m)) as Mock, m) > 0).map((m) => m.round),
-    );
-    if (!stale.size) return p.cards;
+    const stale = new Set<number>();
+    const tied = new Set<number>();
+    for (const m of p.mocks) {
+      const winner = mocks.get(key(m)) as Mock;
+      if (m.round === undefined || winner === m) continue;
+      if (later(winner, m) > 0 || winner.right !== m.right) stale.add(m.round);
+      else tied.add(m.round);
+    }
+    if (!stale.size && !tied.size) return p.cards;
     const out = { ...p.cards };
     for (const [id, c] of Object.entries(out)) {
-      if (!stale.has(c.round)) continue;
+      if (c.round === undefined || (!stale.has(c.round) && !tied.has(c.round))) continue;
+      // Tied scores can have different blanks. Keep credits with the winning answer list.
+      const winner = other.cards[id];
+      if (!winner || winner.round !== c.round) {
+        dropGrade(out, id);
+        continue;
+      }
+      const right = winner.priorMockRight ?? winner.last;
+      if (tied.has(c.round) && right === (c.priorMockRight ?? c.last)) continue;
       if (c.priorMockRight === undefined) {
         delete out[id];
         continue;
       }
-      // Keep the later practice, but replace the one grade that came from the stale mock.
-      const winner = other.cards[id];
-      if (!winner || winner.round !== c.round) continue;
-      const right = winner.priorMockRight ?? winner.last;
       const difference = Number(right) - Number(c.priorMockRight);
-      // A single later answer can also be rescheduled exactly from the corrected grade.
-      const schedule = c.right + c.wrong === winner.right + winner.wrong + 1 ? grade(winner, c.last, c.t) : c;
+      // Replay the schedule from the winning grade without saving each practice date.
+      let schedule = c;
+      if (c.right + c.wrong === winner.right + winner.wrong + 1) schedule = grade(winner, c.last, c.t);
+      else if (c.reviewSteps !== undefined && winner.priorMockRight === undefined) {
+        const box = Math.min(GAPS.length - 1, winner.box + c.reviewSteps);
+        schedule = { ...c, box, due: addDays(localDay(c.t), GAPS[box]) };
+      }
       out[id] = {
         ...c,
         box: schedule.box,

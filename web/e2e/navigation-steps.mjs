@@ -223,6 +223,81 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await forward();
       await check((await p.locator("nav").count()) === 1 && !(await question()), "Forward after stop: no usable page");
     },
+    "the top of a question after a long explanation": async () => {
+      if (pressBack) return; // The Android emulator has a fixed size.
+      await fresh();
+      // Opening a fragment from the address bar can change WebKit's scroll restoration mode.
+      await p.goto(`${url}#practice`);
+      await settle();
+      await p.setViewportSize(desktop ? { width: 1163, height: 632 } : { width: 320, height: 568 });
+      await tap("Regions and provinces");
+      await p.locator(".options button").first().click();
+      await p.locator(".why").waitFor();
+      await p.getByText("Sync devices", { exact: true }).click();
+      await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      await check((await p.evaluate(() => scrollY)) > 0, "the explanation did not scroll");
+      await back();
+      await forward();
+      const visible = async (when) => {
+        const box = await p.locator(".session h1").boundingBox();
+        await check(box && box.y >= 0 && box.y + box.height <= 120, `${when}: title starts at ${box?.y}px`);
+        const top = await p.locator(".question").evaluate((e) => {
+          const rect = e.getBoundingClientRect();
+          return scrollY === 0 && e.contains(document.elementFromPoint(rect.left + 4, rect.top + 4));
+        });
+        await check(top, `${when}: the question is off screen or covered`);
+      };
+      await visible("return");
+      await tap("Next");
+      await settle();
+      await visible("next question");
+      await p.reload();
+      await visible("reload");
+    },
+    "review a flagged mock answer": async () => {
+      await fresh();
+      await tap("Take a mock test");
+      const radios = p.getByRole("radio");
+      const first = await question();
+      if (desktop) {
+        const current = p.locator(".numbers [aria-current]");
+        const outline = () => current.evaluate((el) => getComputedStyle(el).outline);
+        const resting = await outline();
+        await p.keyboard.press("Tab");
+        await current.focus();
+        await check((await outline()) !== resting, "keyboard focus is hidden on the current question");
+        const stop = control("Stop the test");
+        const box = await stop.boundingBox();
+        // A button that lifts on hover can lose the pointer and jump back every frame.
+        await p.mouse.move(box.x + 12, Math.ceil(box.y + box.height) - 1);
+        const stable = await stop.evaluate(async (button, y) => {
+          for (let i = 0; i < 10; i++) {
+            await new Promise(requestAnimationFrame);
+            if (Math.abs(button.getBoundingClientRect().y - y) > 0.1) return false;
+          }
+          return true;
+        }, box.y);
+        await check(stable, "the stop button moved away from the pointer at its bottom edge");
+      }
+      await tap("Flag for review");
+      await tap("Skip");
+      await p.getByRole("button", { name: "Question 1, unanswered, flagged" }).click();
+      await check((await question()) === first, "jumping to a flagged question lost it");
+      await radios.first().click();
+      if (desktop) {
+        await p.keyboard.press("ArrowDown");
+        await check(await radios.nth(1).isChecked(), "arrow key did not change the mock answer");
+        await p.keyboard.press("1");
+        await check(await radios.first().isChecked(), "number key did not change the mock answer");
+        await p.keyboard.press("ArrowDown");
+        await check(await radios.nth(1).isChecked(), "arrow key started from the old answer after a number key");
+        await p.keyboard.press("1");
+      }
+      await tap("Next");
+      await p.getByRole("button", { name: "Question 1, answered, flagged" }).click();
+      await check(await radios.first().isChecked(), "revisiting a flag lost the selection");
+      await check((await p.locator(".mark, .why").count()) === 0, "review gave a hint");
+    },
     "a mock test": async () => {
       await fresh();
       await tap("Take a mock test");
@@ -237,14 +312,14 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await check(!(await question()), "another round replaced the open test");
       await tap("Continue");
       await check((await question()) === q, "Continue opens another question");
-      await check((await p.locator("[aria-pressed=true]").count()) === 1, "Back lost the answer");
+      await check((await p.getByRole("radio", { checked: true }).count()) === 1, "Back lost the answer");
       await finishTest();
-      await at("result", /pass/i, "finish");
+      await at("result", /^Not a pass yet$/, "finish");
       await back();
       await check((await p.locator("nav [aria-current=page]").count()) === 1, "Back from the score: no view is open");
       await check(!(await question()), "Back from the score opens the finished test");
       await forward();
-      await at("result", /pass/i, "Forward to the score");
+      await at("result", /^Not a pass yet$/, "Forward to the score");
       await tap("Back to today");
       await settle();
       await at("today", VIEWS.Today[1], "Back to today");
@@ -266,12 +341,12 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await tap("Take a mock test");
       await p.locator(".option").first().click();
       await finishTest();
-      await at("result", /pass/i, "finish");
+      await at("result", /^Not a pass yet$/, "finish");
       const review = () => p.locator(".review").allInnerTexts();
       const before = await review();
       await check(before.length > 0, "the score page has no review list, so nothing is tested");
       await p.reload();
-      await at("result", /pass/i, "reload");
+      await at("result", /^Not a pass yet$/, "reload");
       await check((await review()).join() === before.join(), "reload loses the review list");
       await check((await control("Continue").count()) === 0, "a finished test is offered as open");
       await back();
@@ -279,7 +354,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await p.reload();
       await check((await p.getByText(/^\d+ of 20,/).count()) >= 1, "the score is gone");
       await forward();
-      await at("result", /pass/i, "Forward after a reload");
+      await at("result", /^Not a pass yet$/, "Forward after a reload");
       await check((await review()).join() === before.join(), "Forward after a reload loses the review list");
     },
     "stop from the finish question": async () => {

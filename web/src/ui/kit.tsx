@@ -3,7 +3,8 @@ import { type HTMLMotionProps, m } from "motion/react";
 import { forwardRef, type ReactNode, useState } from "react";
 
 type ButtonProps = HTMLMotionProps<"button"> & { kind?: "main" | "plain" | "quiet" | "option" };
-const press = { whileHover: { y: -1 }, whileTap: { scale: 0.98 }, transition: { duration: 0.15 } };
+// CSS changes colour on hover. Moving the hit area would drop the pointer at the bottom edge.
+const press = { whileTap: { scale: 0.98 }, transition: { duration: 0.15 } };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({ kind = "plain", className = "", ...rest }, ref) => (
   <m.button
@@ -14,6 +15,30 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({ kind = "plai
     {...rest}
   />
 ));
+
+/** A mock answer can change. Native radios support arrow keys and one tab stop per group. */
+export function RadioOption({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className={`btn option${checked ? " picked" : ""}`}>
+      <input
+        type="radio"
+        name="answer"
+        checked={checked}
+        onClick={(e) => e.currentTarget.focus({ preventScroll: true })}
+        onChange={onChange}
+      />
+      {children}
+    </label>
+  );
+}
 
 /** A link to a page of this app. A new tab, a new window and "copy link" work as on any site. */
 export function Go<T extends string>({

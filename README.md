@@ -72,12 +72,19 @@ The app merges study history, guesses, scores, dates, place and checklist ticks.
 to each question or setting wins. Keep the copy private. It contains no documents or application answers.
 If a different round is open, finish or stop it first. Use automatic time on both devices.
 A mock keeps its original deadline, even while you switch. A late return shows the score.
+If the other device has already moved on to practice, its copy may contain only the score.
+Look under **Your last mock tests** on Today. An older copy cannot reopen that finished test.
 
 ## Features
 
 - **Exam trainer.** `bin/paperbeaver` opens one HTML file. No server. Views: Today, Practice, Test day, Paperwork.
   It has 341 practice questions: 304 quote the official guide, and 37 about office holders quote an official page.
-  Mock tests, spaced review, a score estimate and a day plan.
+  Each new topic round shuffles its questions. Every attempt shuffles the choices, including
+  True and False. **Continue** keeps the same order, even after a reload or a device switch.
+  In a timed mock, use **Flag for review** and the numbered list to revisit a question.
+  You can skip a question, change an answer and check for blanks before finishing.
+  The clock keeps running. At zero, the mock scores the answers you chose before time ran out.
+  You can use the number keys to answer. Release the key before choosing another answer.
   After a mock test or practice round, review why each answer is right, even if you guessed.
   Tap **I guessed** after choosing a mock answer, after a correct practice answer or in the results.
   A correct guess keeps its point and returns in **Today**. Tap again to undo.
@@ -93,10 +100,35 @@ A mock keeps its original deadline, even while you switch. A late return shows t
   [privacy trade-off](docs/privacy.md#the-guided-application) first: your agent sees your answers.
 - **Agent access.** `bin/paperbeaver actions --json` lists every action.
 
-These are practice questions, not the real ones. paperbeaver is not from the Government of Canada, and
-nothing here is legal advice. Quotes are copied from the official study guide, *Discover Canada: The
-Rights and Responsibilities of Citizenship*, by Immigration, Refugees and Citizenship Canada (IRCC).
-They are not an official version, and IRCC did not review or endorse this app.
+## About paperbeaver
+
+**Independent practice only.** Immigration, Refugees and Citizenship Canada (IRCC) does not produce,
+review or endorse paperbeaver. The mock takes inspiration from IRCC’s
+[public test description](https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/study.html).
+It uses the published question types, timing and pass mark. We designed the interface, flags and
+review tools ourselves. Do not assume those controls will be available on test day.
+
+**Test confidentiality.** We do not copy or reconstruct any part of the real test, including its
+questions, answers, screens or code. We do not solicit or use feedback from real test sessions.
+Sharing confidential test material here is prohibited. This includes screenshots, recordings,
+notes and anything recalled from memory. Report issues with paperbeaver using public sources only.
+
+**IRCC test rules.** Close paperbeaver before the real test. Follow your invitation and the terms
+you accept. Work alone. IRCC’s [online test instructions](https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/test/online.html)
+say “Don’t look at any study materials.” They also prohibit using other devices during the test.
+
+**Copyright and attribution.** Our practice questions are based on public information. The guide
+excerpts are copies from IRCC’s [*Discover Canada: The Rights and Responsibilities of Citizenship*](https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online.html).
+Questions about office holders link to public sources. Canada’s *Copyright Act* covers
+[reproduction rights in section 3](https://laws-lois.justice.gc.ca/eng/acts/C-42/section-3.html)
+and [infringement in section 27](https://laws-lois.justice.gc.ca/eng/acts/C-42/section-27.html).
+The [Canada.ca terms](https://www.canada.ca/en/transparency/terms.html) set conditions for
+non-commercial reproduction, attribution and accuracy. Public access does not grant permission
+for every use. Third-party rights and separate terms can apply. We use our own branding and
+exclude the Canada wordmark, federal flag symbol and Arms of Canada.
+
+Use the official guide first. See [IRCC’s notice about third-party study tools](https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/notice.html).
+These sources were checked on 2027-01-02. This app provides no legal advice.
 
 ## Settings
 

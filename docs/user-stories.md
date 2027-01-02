@@ -24,6 +24,12 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | Case | Test |
 |---|---|
 | happy: every view works on phone and desktop | `tests/e2e/us-02-study.sh` |
+| See the unofficial practice label on questions and scores. Return from a scrolled round with the title and question visible, even after opening Practice from the address bar. | `web/src/test/app.test.tsx`: "an unofficial round", "a full mock test" and `tests/e2e/us-02-navigation.sh` |
+| Open About paperbeaver on any view. See the public sources, the ban on disclosing test content, test-day rules and copyright references without changing an answer. | `web/src/test/app.test.tsx`: "About explains public sources" |
+| Shuffle within each topic and between equally due reviews. Mix every answer list on a new attempt. Keep the order on reload and transfer. | `web/src/test/shuffle.test.tsx` and `web/src/test/core.test.ts`: "options shuffle", "today shuffles" |
+| Flag even a blank mock question, find it by number and change the answer. Flags travel with the mock and do not schedule future study. | `web/src/test/app.test.tsx`: "a mock lets me flag", "sync mock both ways" |
+| Use a number key to select a mock answer. The next arrow key moves from that answer. Held keys and Sync controls leave answers alone. See keyboard focus on the current number and return to the question after Keep going. | `web/src/test/app.test.tsx`: "a mock lets me flag", "shortcut preserves intended selection", "confirmation restores focus" and `tests/e2e/us-02-navigation.sh` |
+| Hover at the bottom of a button. The button stays under the pointer. | `tests/e2e/us-02-navigation.sh` and `web/e2e/comfort.mjs` |
 | Keep studying after Today or a mock, cover every question in one day, then review weaker and older answers | `web/src/test/core.test.ts`: "keep studying" and `web/src/test/app.test.tsx`: "Keep studying", "the last new questions" |
 | moving around: every view by tap, Back, Forward, reload, direct link, wrong link, new tab and keyboard | `tests/e2e/us-02-navigation.sh` |
 | Windows and Android: the same steps in Edge, Chrome and Firefox, and with the Back button of an Android phone | `.github/workflows/devices.yml` |
@@ -34,13 +40,18 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | mock test: 20 questions, 45 minutes, 15 to pass, no hints until the end, then explanations for all answers with misses first | `web/src/test/app.test.tsx`: "a full mock test" |
 | practice results: explain each question once, even after a perfect round or a retry. The first try counts. | `web/src/test/app.test.tsx`: "a perfect practice round", "a right retry stays a miss" |
 | Mark a correct guess for Today, undo a retry mark and protect newer answers. Keep the point and show no hints in a mock. | `web/src/test/core.test.ts`: "a guess" and `web/src/test/app.test.tsx`: "a practice guess", "a full mock test", "changing a mock answer", "a right retry", "a saved result" |
-| mock test: the timer ends the test on the last question | `web/src/test/app.test.tsx`: "the timer warns" |
+| At zero, score the last valid answers once, even during confirmation or when pasting an older copy. Keep each answer in study history. | `web/src/test/app.test.tsx`: "the timer warns", "deadline rejects late answers", "expiry wins over confirmation", "sync stale copy before local timeout review", "sync a new revision" |
 | spaced review: a right answer comes back later, a miss comes back tomorrow | `web/src/test/core.test.ts`: "a right answer comes back later" |
 | readiness: the estimate starts at guessing, and "ready" needs all three signs | `web/src/test/core.test.ts`: "the estimate starts at guessing" |
 | day plan: every question is met before the test day | `web/src/test/core.test.ts`: "the plan meets every question" |
 | 30-day window: the start day counts, and a day outside is refused | `web/src/test/core.test.ts`: "the window is 30 days"; `app.test.tsx`: "the dates" |
 | test-day list: the ticks stay after a reload | `web/src/test/app.test.tsx`: "test-day ticks" |
 | Switch devices in either direction. Resume practice or a timed mock with the same question, choices, guesses and deadline. Keep both histories, protect an open round and count a finished mock once. | `web/src/test/app.test.tsx` tests starting with "sync" |
+| After a mock times out, keep a later practice answer and its review date whether I sync before or after opening the score. | `web/src/test/app.test.tsx`: "sync later practice before or after seeing the score" |
+| Keep the score and review together when two copies disagree. Retire the superseded round on receipt of a newer score without answers. Preserve the review date after two further answers. | `web/src/test/app.test.tsx`: "sync completed mock", "equal revision" and `web/src/test/core.test.ts`: "sync corrected mock" |
+| On timeout, use the latest answer saved by another tab. If storage becomes unavailable, show the result with a warning. Respect deletions. | `web/src/test/app.test.tsx`: "stale tab timeout revision", "storage permission lost at timeout", "delete in one tab" |
+| Retire a superseded result in other open tabs. When two copies tie, credit only the answers in the retained review. | `web/src/test/app.test.tsx`: "sync retires a superseded score", "equal revision and score with different blanks" |
+| When the retained mock has a blank, schedule that question using its practice answers alone. | `web/src/test/core.test.ts`: "a tied blank" |
 | Import an older progress file. A wrong file changes nothing. | `web/src/test/app.test.tsx` test starting with "a progress file" |
 | my place: office questions are only for people there; each uncovered office is named with a link, and "ready" says so | `web/src/test/app.test.tsx`: "the place decides", "13 places", "no place chosen", "ready is never claimed"; `core.test.ts`: "local office holders", "missing-office line"; `app.test.tsx`: "Premier gap line"; `gaps.test.ts` |
 | listen: one address adds the official audio book to a podcast app, and every file is on canada.ca | `web/src/test/app.test.tsx`: "the audio book"; `node scripts/make-feed.mjs --check --live` |
