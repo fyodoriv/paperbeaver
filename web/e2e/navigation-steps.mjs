@@ -225,7 +225,10 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
     },
     "the top of a question after a long explanation": async () => {
       if (pressBack) return; // The Android emulator has a fixed size.
-      await fresh("practice");
+      await fresh();
+      // Opening a fragment from the address bar can change WebKit's scroll restoration mode.
+      await p.goto(`${url}#practice`);
+      await settle();
       await p.setViewportSize(desktop ? { width: 1163, height: 632 } : { width: 320, height: 568 });
       await tap("Regions and provinces");
       await p.locator(".options button").first().click();

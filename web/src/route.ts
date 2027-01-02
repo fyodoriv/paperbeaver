@@ -83,7 +83,11 @@ export function useRoute(allowed: (r: Route) => Route) {
 
   useEffect(() => {
     history.scrollRestoration = "manual";
-    const on = () => move(readAddress(), true);
+    const on = () => {
+      // A fragment opened from the address bar can reset this entry to automatic in WebKit.
+      if (history.scrollRestoration !== "manual") history.scrollRestoration = "manual";
+      move(readAddress(), true);
+    };
     // popstate: Back and Forward. hashchange: an address typed by hand.
     window.addEventListener("popstate", on);
     window.addEventListener("hashchange", on);
