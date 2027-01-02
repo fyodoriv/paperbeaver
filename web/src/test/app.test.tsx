@@ -1345,6 +1345,50 @@ test("equal revision transfers keep the review and stored grades together", asyn
   }
 });
 
+test("sync retires a superseded score in a second tab that still shows the result", async () => {
+  const { d, run, copy } = await completedCopy(false);
+  time = run.ends;
+  d.open({ ...localStorage });
+  click("See the score");
+  expect(screen.getByText("15 of 20")).toBeTruthy();
+  localStorage.removeItem("paperbeaver-run");
+  localStorage.setItem("paperbeaver-progress", copy);
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-run", newValue: null }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "paperbeaver-progress", newValue: copy }));
+  });
+  expect(screen.queryByText("15 of 20")).toBeNull();
+  expect(screen.getByText("14 of 20, not yet")).toBeTruthy();
+});
+
+test("equal revision and score with different blanks still grade only the reviewed answers", async () => {
+  const { d, run } = boundaryMock(true);
+  const other: Run = d.round();
+  other.items[14].pick = null;
+  const sixteenth = other.items[15];
+  sixteenth.pick = (QUESTIONS.find((x) => x.id === sixteenth.id) as Question).answers[0];
+  time = run.ends;
+  const finish = async (r: Run) => {
+    d.open({ "paperbeaver-run": JSON.stringify(r) });
+    click("See the score");
+    return { saved: { ...localStorage }, copy: await d.copy() };
+  };
+  const a = await finish(run);
+  const b = await finish(other);
+  for (const [local, incoming] of [
+    [a, b],
+    [b, a],
+  ]) {
+    d.open(local.saved);
+    await d.paste(incoming.copy);
+    d.open({ ...localStorage });
+    const { cards, mocks } = d.history();
+    expect(mocks).toMatchObject([{ right: 15 }]);
+    const picked = (d.round().done as Run).items.filter((x) => x.pick !== null).map((x) => x.id);
+    expect(Object.keys(cards).sort()).toEqual(picked.sort());
+  }
+});
+
 test("sync a new revision dismisses a confirmation about the previous answers", async () => {
   const { d } = boundaryMock(true);
   const before = { ...localStorage };

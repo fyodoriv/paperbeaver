@@ -496,18 +496,23 @@ export function clean(raw: unknown): Progress {
   return { v: 1, cards, mocks, plan, ticks, place };
 }
 
+/** Remove one old mock contribution while keeping later practice. */
+function dropGrade(cards: Progress["cards"], id: string) {
+  const { priorMockRight, round: _round, reviewSteps: _steps, ...practice } = cards[id];
+  if (priorMockRight === undefined) {
+    delete cards[id];
+    return;
+  }
+  if (priorMockRight) practice.right--;
+  else practice.wrong--;
+  cards[id] = practice;
+}
+
 /** A newer open round still owns this grade. Keep other rounds and later practice. */
 export function withoutMock(p: Progress, round: number): Progress {
   const cards = { ...p.cards };
   for (const [id, card] of Object.entries(cards)) {
-    if (card.round !== round) continue;
-    if (card.priorMockRight === undefined) delete cards[id];
-    else {
-      const { priorMockRight, round: _round, reviewSteps: _steps, ...practice } = card;
-      if (priorMockRight) practice.right--;
-      else practice.wrong--;
-      cards[id] = practice;
-    }
+    if (card.round === round) dropGrade(cards, id);
   }
   return { ...p, cards, mocks: p.mocks.filter((m) => m.round !== round) };
 }
@@ -524,26 +529,30 @@ export function merge(a: Progress, b: Progress): Progress {
     if (!old || later(m, old) > 0) mocks.set(key(m), m);
   }
   const cards = (p: Progress, other: Progress) => {
-    const stale = new Set(
-      p.mocks
-        .filter((m) => {
-          const winner = mocks.get(key(m)) as Mock;
-          return m.round !== undefined && (later(winner, m) > 0 || winner.right !== m.right);
-        })
-        .map((m) => m.round),
-    );
-    if (!stale.size) return p.cards;
+    const stale = new Set<number>();
+    const tied = new Set<number>();
+    for (const m of p.mocks) {
+      const winner = mocks.get(key(m)) as Mock;
+      if (m.round === undefined || winner === m) continue;
+      if (later(winner, m) > 0 || winner.right !== m.right) stale.add(m.round);
+      else tied.add(m.round);
+    }
+    if (!stale.size && !tied.size) return p.cards;
     const out = { ...p.cards };
     for (const [id, c] of Object.entries(out)) {
-      if (!stale.has(c.round)) continue;
+      if (c.round === undefined || (!stale.has(c.round) && !tied.has(c.round))) continue;
+      // Tied scores can have different blanks. Keep credits with the winning answer list.
+      const winner = other.cards[id];
+      if (!winner || winner.round !== c.round) {
+        dropGrade(out, id);
+        continue;
+      }
+      const right = winner.priorMockRight ?? winner.last;
+      if (tied.has(c.round) && right === (c.priorMockRight ?? c.last)) continue;
       if (c.priorMockRight === undefined) {
         delete out[id];
         continue;
       }
-      // Keep the later practice, but replace the one grade that came from the stale mock.
-      const winner = other.cards[id];
-      if (!winner || winner.round !== c.round) continue;
-      const right = winner.priorMockRight ?? winner.last;
       const difference = Number(right) - Number(c.priorMockRight);
       // Replay the schedule from the winning grade without saving each practice date.
       let schedule = c;

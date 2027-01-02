@@ -81,8 +81,8 @@ export function App({ now = realNow }: { now?: () => number }) {
     const on = (e: StorageEvent) => {
       if (e.key !== RUN_KEY) return;
       const r = cleanRun(read(RUN_KEY));
+      if (open.current.done || (!r && open.current.run)) close();
       if (r) setRunState(r);
-      else if (open.current.run) close();
     };
     window.addEventListener("storage", on);
     return () => window.removeEventListener("storage", on);
