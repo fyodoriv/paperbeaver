@@ -13,6 +13,7 @@ import {
   QUESTIONS,
   type Question,
 } from "../exam/core";
+import type { Run } from "../exam/Session";
 import { ACTIONS, GUIDES } from "../paperwork/Paperwork";
 
 const NOW = new Date(2028, 4, 2, 11).getTime();
@@ -322,18 +323,23 @@ test("a refresh in the middle keeps the test, its answers and its clock", () => 
   expect(screen.getByRole("radio", { name: right()[0], checked: true })).toBeTruthy();
 });
 
-test("the timer warns at 5 minutes and ends the test on the last question", () => {
+test("the timer warns at 5 minutes and ends with all twenty missed on the last question", () => {
   vi.useFakeTimers();
   render(<App now={now} />);
   click("Take a mock test");
   for (let i = 0; i < 19; i++) click("Skip");
-  time += 41 * 60_000;
+  time += 40 * 60_000 - 1;
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(screen.queryByText("5 minutes or less left.")).toBeNull();
+  time++;
   act(() => void vi.advanceTimersByTime(1000));
   expect(screen.getByText("5 minutes or less left.")).toBeTruthy();
   time += 5 * 60_000;
   act(() => void vi.advanceTimersByTime(1000));
   expect(screen.getByText(/Time is up/)).toBeTruthy();
   expect(screen.getByText("0 of 20")).toBeTruthy();
+  expect(headings()).toEqual(["Review what you missed (20)"]);
+  expect(screen.getAllByRole("article")).toHaveLength(20);
 });
 
 test("practice shows the reason at once and brings a miss back at the end", () => {
@@ -1047,6 +1053,142 @@ function devices() {
     history: () => JSON.parse(localStorage.getItem("paperbeaver-progress") ?? "null"),
   };
 }
+
+/** Save a mock at the pass boundary. Question 15 decides the verdict. */
+function boundaryMock(passing: boolean) {
+  const d = devices();
+  click("Take a mock test");
+  const run: Run = d.round();
+  run.at = 14;
+  for (const [i, item] of run.items.slice(0, 15).entries()) {
+    const q = QUESTIONS.find((x) => x.id === item.id) as Question;
+    item.pick = q.answers[i < 14 || passing ? 0 : 1];
+  }
+  d.open({ "paperbeaver-run": JSON.stringify(run) });
+  click("Continue");
+  return { d, run };
+}
+
+test.each(["click", "digit"])("deadline rejects late answers by %s at the pass boundary", (input) => {
+  for (const passing of [true, false]) {
+    for (const offset of [-1, 0, 100]) {
+      const { d, run } = boundaryMock(passing);
+      const answer = right()[passing ? 1 : 0];
+      time = run.ends + offset;
+      if (input === "click") choose(answer);
+      else fireEvent.keyDown(window, { key: String(run.items[14].options.indexOf(answer) + 1) });
+      if (offset < 0) {
+        expect(d.round().items[14].pick).toBe(answer);
+        time = run.ends;
+        d.open({ ...localStorage });
+        click("See the score");
+      }
+      const pass = offset < 0 ? !passing : passing;
+      expect(location.hash).toBe("#result");
+      expect(screen.getByText(/Time is up/)).toBeTruthy();
+      expect(screen.getByRole("heading", { name: pass ? "You passed this mock test" : "Not a pass yet" })).toBeTruthy();
+      expect(d.history().mocks).toMatchObject([{ right: pass ? 15 : 14, at: run.ends }]);
+      expect(d.round().done.items[14].pick).toBe(offset < 0 ? answer : run.items[14].pick);
+    }
+  }
+});
+
+test.each(["Stop the test", "Finish"])("expiry wins over confirmation of %s", (action) => {
+  const { d, run } = boundaryMock(true);
+  if (action === "Finish") click("Question 20, unanswered");
+  click(action);
+  beat();
+  time = run.ends + 10;
+  click(action === "Finish" ? "Finish and see the score" : "Stop without a score");
+  expect(location.hash).toBe("#result");
+  expect(screen.getByText(/Time is up/)).toBeTruthy();
+  expect(d.history().mocks).toMatchObject([{ right: 15, at: run.ends }]);
+  expect(d.round().done.items).toEqual(run.items);
+});
+
+test.each(["Stop the test", "Finish"])("cancelling the confirmation restores focus after %s", (action) => {
+  const { d } = boundaryMock(true);
+  if (action === "Finish") click("Question 20, unanswered");
+  click(action);
+  beat();
+  click("Keep going");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2 }));
+  expect(d.round().at).toBe(action === "Finish" ? 19 : 14);
+});
+
+test("shortcut preserves intended selection after Next, Back and on Sync controls", async () => {
+  const { d, run } = boundaryMock(true);
+  click("I guessed");
+  const first = d.round().items[14];
+  click("Next");
+  fireEvent.keyDown(window, { key: "1", repeat: true });
+  expect(d.round().items[15].pick).toBeNull();
+  click("Back");
+  const key = String(run.items[14].options.indexOf(right()[1]) + 1);
+  fireEvent.keyDown(window, { key, repeat: true });
+  expect(d.round().items[14]).toEqual(first);
+  await d.copy();
+  control("Copy session").focus();
+  fireEvent.keyDown(document.activeElement as Element, { key });
+  expect(d.round().items[14]).toEqual(first);
+});
+
+test("shortcut preserves intended selection and retry count in practice", async () => {
+  const d = devices();
+  click("Start today’s questions");
+  choose(right()[0]);
+  click("Next");
+  const before = d.round();
+  const key = String(before.items[1].options.indexOf(right()[1]) + 1);
+  fireEvent.keyDown(window, { key, repeat: true });
+  await d.copy();
+  fireEvent.keyDown(control("Copy session"), { key });
+  expect(d.round()).toEqual(before);
+});
+
+test.each(["active", "finished"])("sync stale copy before local timeout review (%s)", async (kind) => {
+  const { d, run } = boundaryMock(false);
+  const original = { ...localStorage };
+  let stale = await d.copy();
+  choose(right()[0]);
+  const current = { ...localStorage };
+  time = run.ends;
+  if (kind === "finished") {
+    d.open(original);
+    click("See the score");
+    stale = await d.copy();
+  }
+  d.open(current);
+  const extra = QUESTIONS.find((q) => !run.items.some((item) => item.id === q.id)) as Question;
+  const transfer = JSON.stringify(answer(JSON.parse(stale), extra.id, true, time));
+  await d.paste(transfer);
+  click("See the score");
+  const check = () => {
+    expect(d.history().mocks).toMatchObject([{ right: 15 }]);
+    const cards = d.history().cards;
+    for (const { id } of run.items.slice(0, 15)) expect(cards[id]).toMatchObject({ right: 1, wrong: 0 });
+    expect(cards[extra.id]).toMatchObject({ right: 1 });
+  };
+  check();
+  d.open({ ...localStorage });
+  await d.paste(transfer);
+  check();
+});
+
+test("sync a new revision dismisses a confirmation about the previous answers", async () => {
+  const { d } = boundaryMock(true);
+  const before = { ...localStorage };
+  click("Question 1, answered");
+  const newer = await d.copy();
+  d.open(before);
+  click("Continue");
+  click("Question 20, unanswered");
+  click("Finish");
+  await d.paste(newer);
+  expect(d.round().at).toBe(0);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getAllByRole("radio").every((radio) => !radio.matches(":disabled"))).toBe(true);
+});
 
 test("sync practice both ways keeps picks, guesses and progress and rejects an older round", async () => {
   const d = devices();

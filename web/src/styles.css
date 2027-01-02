@@ -671,6 +671,10 @@ input[type="date"] {
   outline: 2px solid var(--red);
   outline-offset: 1px;
 }
+.numbers [aria-current]:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
 .numbers svg {
   position: absolute;
   top: -6px;

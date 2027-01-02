@@ -215,7 +215,9 @@ export function Session({
 }) {
   const mock = run.mode === "mock";
   const [left, setLeft] = useState(() => run.ends - now());
-  const [asking, setAsking] = useState<"stop" | "finish" | null>(null);
+  // A confirmation applies only to the answers visible when it opened.
+  const [prompt, setPrompt] = useState<{ run: Run; action: "stop" | "finish" } | null>(null);
+  const asking = prompt?.run === run ? prompt.action : null;
   const it = run.items[run.at];
   const q = question(it.id) as Question;
   const shown = !mock && it.pick !== null;
@@ -231,10 +233,17 @@ export function Session({
   // A press is timed by its own tap: a busy page can handle it much later. The box's opening is timed
   // by when the page handled that click, so a touch the page already had cannot count as a later one.
   const asked = useRef(Number.NEGATIVE_INFINITY);
-  const settled = (tap: Tap) => tapTime(tap) - asked.current > 500;
+  // A click can arrive between the deadline and the next clock update.
+  const expired = () => {
+    if (!mock || now() < run.ends) return false;
+    finish({ ...run, timedOut: true });
+    return true;
+  };
+  const settled = (tap: Tap) => !expired() && tapTime(tap) - asked.current > 500;
   const ask = (question: "finish" | "stop", tap: Tap) => {
+    if (expired()) return;
     asked.current = tap.timeStamp;
-    setAsking(question);
+    setPrompt({ run, action: question });
   };
 
   useEffect(() => {
@@ -248,11 +257,12 @@ export function Session({
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [mock, run, now, finish]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new question moves the focus to it
+  // biome-ignore lint/correctness/useExhaustiveDependencies: focus a new question or return from Keep going
   useEffect(() => {
+    if (asking) return;
     heading.current?.focus({ preventScroll: true });
     window.scrollTo?.(0, 0);
-  }, [run.at]);
+  }, [run.at, asking]);
   useEffect(() => {
     if (shown) next.current?.focus({ preventScroll: true });
   }, [shown]);
@@ -264,7 +274,7 @@ export function Session({
   }, [asking]);
 
   const pick = (o: string) => {
-    if (shown || it.pick === o) return;
+    if (expired() || shown || it.pick === o) return;
     // A different choice is a new attempt. Discard any pending guess on the previous choice.
     const picked = { ...it, pick: o, attempt: Math.random(), guessed: undefined };
     const items = run.items.map((x, i) => (i === run.at ? picked : x));
@@ -276,12 +286,15 @@ export function Session({
     change({ ...run, items });
   };
   const go = (at: number) => {
+    if (expired()) return;
     if (at !== run.at) return change({ ...run, at });
     heading.current?.focus({ preventScroll: true });
     window.scrollTo?.(0, 0);
   };
-  const toggle = (key: "flagged" | "guessed") =>
+  const toggle = (key: "flagged" | "guessed") => {
+    if (expired()) return;
     change({ ...run, items: run.items.map((x, i) => (i === run.at ? { ...x, [key]: !x[key] } : x)) });
+  };
   const forward = (tap: Tap) => {
     if (!lastOne) go(run.at + 1);
     else if (mock) ask("finish", tap);
@@ -290,7 +303,8 @@ export function Session({
   const keys = useRef((_: KeyboardEvent) => {});
   keys.current = (e) => {
     if (e.target instanceof HTMLInputElement && e.target.type !== "radio") return;
-    if (asking || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (asking || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof Element && e.target !== document.body && !e.target.closest(".session")) return;
     const index = Number(e.key) - 1;
     if (shown || !it.options[index]) return;
     // Use the same control as a click so the next arrow key starts at this answer.
@@ -397,7 +411,7 @@ export function Session({
                 <p>Some questions are flagged. Choose Keep going to review them.</p>
               )}
               <div className="row">
-                <Button ref={stay} onClick={(e) => settled(e) && setAsking(null)}>
+                <Button ref={stay} onClick={(e) => settled(e) && setPrompt(null)}>
                   Keep going
                 </Button>
                 {asking === "finish" ? (

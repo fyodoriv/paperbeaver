@@ -25,7 +25,19 @@ import {
   question,
   ready,
   today,
+  withoutMock,
 } from "../exam/core";
+
+test("dropping a stale mock keeps later practice on the same questions", () => {
+  const [a, b] = QUESTIONS;
+  const run = answer(answer(EMPTY, a.id, true, NOW, { round: 2 }), b.id, false, NOW, { round: 2 });
+  const later = answer(answer(run, a.id, false, NOW + DAY), b.id, true, NOW + DAY);
+  const { cards } = withoutMock(later, 2);
+  expect(cards[a.id]).toMatchObject({ right: 0, wrong: 1, last: false });
+  expect(cards[b.id]).toMatchObject({ right: 1, wrong: 0, last: true });
+  expect(cards[a.id]).not.toHaveProperty("round");
+  expect(cards[b.id]).not.toHaveProperty("priorMockRight");
+});
 
 const NOW = new Date(2028, 4, 2, 11).getTime();
 const DAY = 86_400_000;

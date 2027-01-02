@@ -488,6 +488,22 @@ export function clean(raw: unknown): Progress {
   return { v: 1, cards, mocks, plan, ticks, place };
 }
 
+/** A newer open round still owns this grade. Keep other rounds and later practice. */
+export function withoutMock(p: Progress, round: number): Progress {
+  const cards = { ...p.cards };
+  for (const [id, card] of Object.entries(cards)) {
+    if (card.round !== round) continue;
+    if (card.priorMockRight === undefined) delete cards[id];
+    else {
+      const { priorMockRight, round: _round, ...practice } = card;
+      if (priorMockRight) practice.right--;
+      else practice.wrong--;
+      cards[id] = practice;
+    }
+  }
+  return { ...p, cards, mocks: p.mocks.filter((m) => m.round !== round) };
+}
+
 /** Two devices' progress as one: the newest change of each item wins, no mock is lost. */
 export function merge(a: Progress, b: Progress): Progress {
   // A device left behind can time out. Keep one score and discard grades from the losing copy,

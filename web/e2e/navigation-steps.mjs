@@ -260,6 +260,12 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       const radios = p.getByRole("radio");
       const first = await question();
       if (desktop) {
+        const current = p.locator(".numbers [aria-current]");
+        const outline = () => current.evaluate((el) => getComputedStyle(el).outline);
+        const resting = await outline();
+        await p.keyboard.press("Tab");
+        await current.focus();
+        await check((await outline()) !== resting, "keyboard focus is hidden on the current question");
         const stop = control("Stop the test");
         const box = await stop.boundingBox();
         // A button that lifts on hover can lose the pointer and jump back every frame.
@@ -308,12 +314,12 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await check((await question()) === q, "Continue opens another question");
       await check((await p.getByRole("radio", { checked: true }).count()) === 1, "Back lost the answer");
       await finishTest();
-      await at("result", /pass/i, "finish");
+      await at("result", /^Not a pass yet$/, "finish");
       await back();
       await check((await p.locator("nav [aria-current=page]").count()) === 1, "Back from the score: no view is open");
       await check(!(await question()), "Back from the score opens the finished test");
       await forward();
-      await at("result", /pass/i, "Forward to the score");
+      await at("result", /^Not a pass yet$/, "Forward to the score");
       await tap("Back to today");
       await settle();
       await at("today", VIEWS.Today[1], "Back to today");
@@ -335,12 +341,12 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await tap("Take a mock test");
       await p.locator(".option").first().click();
       await finishTest();
-      await at("result", /pass/i, "finish");
+      await at("result", /^Not a pass yet$/, "finish");
       const review = () => p.locator(".review").allInnerTexts();
       const before = await review();
       await check(before.length > 0, "the score page has no review list, so nothing is tested");
       await p.reload();
-      await at("result", /pass/i, "reload");
+      await at("result", /^Not a pass yet$/, "reload");
       await check((await review()).join() === before.join(), "reload loses the review list");
       await check((await control("Continue").count()) === 0, "a finished test is offered as open");
       await back();
@@ -348,7 +354,7 @@ export async function checkNavigation(ctx, url, { desktop, pressBack, say, label
       await p.reload();
       await check((await p.getByText(/^\d+ of 20,/).count()) >= 1, "the score is gone");
       await forward();
-      await at("result", /pass/i, "Forward after a reload");
+      await at("result", /^Not a pass yet$/, "Forward after a reload");
       await check((await review()).join() === before.join(), "Forward after a reload loses the review list");
     },
     "stop from the finish question": async () => {

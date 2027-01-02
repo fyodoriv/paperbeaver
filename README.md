@@ -81,7 +81,8 @@ A mock keeps its original deadline, even while you switch. A late return shows t
   True and False. **Continue** keeps the same order, even after a reload or a device switch.
   In a timed mock, use **Flag for review** and the numbered list to revisit a question.
   You can skip a question, change an answer and check for blanks before finishing.
-  The clock keeps running. Only the final answers count.
+  The clock keeps running. At zero, the mock scores the answers you chose before time ran out.
+  You can use the number keys to answer. Release the key before choosing another answer.
   After a mock test or practice round, review why each answer is right, even if you guessed.
   Tap **I guessed** after choosing a mock answer, after a correct practice answer or in the results.
   A correct guess keeps its point and returns in **Today**. Tap again to undo.

@@ -1,7 +1,19 @@
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countRound, countVisit } from "./count";
-import { answer, EXAM, localDay, missed, mockTest, nextStudy, shuffle, stamp, today, unseen } from "./exam/core";
+import {
+  answer,
+  EXAM,
+  localDay,
+  missed,
+  mockTest,
+  nextStudy,
+  shuffle,
+  stamp,
+  today,
+  unseen,
+  withoutMock,
+} from "./exam/core";
 import { Practice } from "./exam/Practice";
 import { cleanRun, gradeMock, isRight, makeItem, Result, type Run, Session } from "./exam/Session";
 import { sameRound, unpack, useSync } from "./exam/Sync";
@@ -196,6 +208,12 @@ export function App({ now = realNow }: { now?: () => number }) {
         : "No Paperbeaver session found. Copy again on your other device, then paste here right away or add a file.";
     const added = "Added. Your progress from both devices is here now.";
     const failed = "Could not save the session. Check browser storage and try again.";
+    const kept = "Progress merged. Kept the newer round on this device.";
+    if (run?.mode === "mock") {
+      const round = run.id ?? run.ends;
+      const score = data.progress.mocks.find((m) => m.round === round);
+      if (score && (score.revision ?? 0) < (run.revision ?? 0)) data.progress = withoutMock(data.progress, round);
+    }
     if (!data.round) return add(data.progress) ? added : failed;
     let { run: next, finished } = data.round;
     if (next.mode === "mock" && next.ends > now() + EXAM.minutes * 60_000)
@@ -207,6 +225,8 @@ export function App({ now = realNow }: { now?: () => number }) {
     if (runSaved && JSON.stringify(previous) !== JSON.stringify(run ?? (done && { done })))
       return "The round changed in another tab. Reload this page and try again.";
     if (run && !same) return "Finish or stop the open round here first. Then paste or add the file again.";
+    // Compare open revisions before an expired copy can generate a second grade.
+    if (same && run && (run.revision ?? 0) > (next.revision ?? 0)) return add(data.progress) ? kept : failed;
     const scored = next.mode === "mock" ? progress.mocks.find((m) => m.round === (next.id ?? next.ends)) : undefined;
     // A newer copy can arrive after the abandoned copy timed out. Grade against the
     // incoming history so the stale attempt cannot count twice.
@@ -229,9 +249,9 @@ export function App({ now = realNow }: { now?: () => number }) {
       olderMock ||
       olderReview ||
       (!finished && (scored || (same && done))) ||
-      (same && (local.revision ?? 0) > (next.revision ?? 0))
+      (same && done && (done.revision ?? 0) > (next.revision ?? 0))
     ) {
-      return add(data.progress) ? "Progress merged. Kept the newer round on this device." : failed;
+      return add(data.progress) ? kept : failed;
     }
     if (!write(RUN_KEY, finished ? { done: next } : next)) return failed;
     if (!add(data.progress)) {
