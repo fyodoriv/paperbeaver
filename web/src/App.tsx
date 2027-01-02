@@ -5,6 +5,7 @@ import {
   answer,
   EXAM,
   localDay,
+  merge,
   missed,
   mockTest,
   nextStudy,
@@ -212,7 +213,13 @@ export function App({ now = realNow }: { now?: () => number }) {
     if (run?.mode === "mock") {
       const round = run.id ?? run.ends;
       const score = data.progress.mocks.find((m) => m.round === round);
-      if (score && (score.revision ?? 0) < (run.revision ?? 0)) data.progress = withoutMock(data.progress, round);
+      if (score && (score.revision ?? 0) < (run.revision ?? 0)) {
+        // After zero, establish the winning grade before merging any practice that came later.
+        data.progress =
+          run.ends <= now()
+            ? merge(gradeMock(progress, run, run.ends), data.progress)
+            : withoutMock(data.progress, round);
+      }
     }
     if (!data.round) return add(data.progress) ? added : failed;
     let { run: next, finished } = data.round;

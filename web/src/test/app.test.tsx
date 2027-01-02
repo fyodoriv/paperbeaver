@@ -1175,6 +1175,42 @@ test.each(["active", "finished"])("sync stale copy before local timeout review (
   check();
 });
 
+test.each([false, true])(
+  "sync later practice before or after seeing the score (retry right: %s)",
+  async (rightAgain) => {
+    const { d, run } = boundaryMock(false);
+    const original = { ...localStorage };
+    const q = asked();
+    choose(q.answers[0]);
+    const corrected = { ...localStorage };
+    time = run.ends;
+    d.open(original);
+    click("See the score");
+    click("Back to today");
+    click("Practice");
+    click("Repeat missed questions");
+    time += 60_000;
+    choose(q.answers[rightAgain ? 0 : 1]);
+    click("Stop here");
+    d.open({ ...localStorage });
+    const practice = await d.copy();
+    const results = [];
+    for (const pasteFirst of [false, true]) {
+      d.open(corrected);
+      if (pasteFirst) await d.paste(practice);
+      click("See the score");
+      if (!pasteFirst) await d.paste(practice);
+      expect(d.history().mocks).toMatchObject([{ right: 15 }]);
+      const card = d.history().cards[q.id];
+      expect(card).toMatchObject({ right: rightAgain ? 2 : 1, wrong: rightAgain ? 0 : 1, last: rightAgain, t: time });
+      results.push(card);
+      click("Back to today");
+      expect(!!screen.queryByRole("button", { name: "Repeat 1 missed question" })).toBe(!rightAgain);
+    }
+    expect(results[1]).toEqual(results[0]);
+  },
+);
+
 test("sync a new revision dismisses a confirmation about the previous answers", async () => {
   const { d } = boundaryMock(true);
   const before = { ...localStorage };

@@ -56,6 +56,8 @@ export const score = (items: Item[]) => items.filter(isRight).length;
 /** Grade the picked answers once, against the history that went with the round. */
 export function gradeMock(p: Progress, r: Run, at: number): Progress {
   const round = r.id ?? r.ends;
+  // A transfer on Today can settle this revision before the learner opens its score.
+  if (p.mocks.some((m) => m.round === round && (m.revision ?? 0) >= (r.revision ?? 0))) return p;
   const picked = r.items.filter((x) => x.pick !== null);
   const next = picked.reduce((q, x) => answer(q, x.id, isRight(x), at, { ...x, round }), p);
   const mark = { at, right: score(r.items), of: r.items.length, round, revision: r.revision ?? 0 };

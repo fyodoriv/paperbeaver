@@ -46,6 +46,7 @@ The Mac app sends no telemetry and the website sends only [three anonymous count
 | 30-day window: the start day counts, and a day outside is refused | `web/src/test/core.test.ts`: "the window is 30 days"; `app.test.tsx`: "the dates" |
 | test-day list: the ticks stay after a reload | `web/src/test/app.test.tsx`: "test-day ticks" |
 | Switch devices in either direction. Resume practice or a timed mock with the same question, choices, guesses and deadline. Keep both histories, protect an open round and count a finished mock once. | `web/src/test/app.test.tsx` tests starting with "sync" |
+| After a mock times out, keep a later practice answer and its review date whether I sync before or after opening the score. | `web/src/test/app.test.tsx`: "sync later practice before or after seeing the score" |
 | Import an older progress file. A wrong file changes nothing. | `web/src/test/app.test.tsx` test starting with "a progress file" |
 | my place: office questions are only for people there; each uncovered office is named with a link, and "ready" says so | `web/src/test/app.test.tsx`: "the place decides", "13 places", "no place chosen", "ready is never claimed"; `core.test.ts`: "local office holders", "missing-office line"; `app.test.tsx`: "Premier gap line"; `gaps.test.ts` |
 | listen: one address adds the official audio book to a podcast app, and every file is on canada.ca | `web/src/test/app.test.tsx`: "the audio book"; `node scripts/make-feed.mjs --check --live` |
